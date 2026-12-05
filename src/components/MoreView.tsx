@@ -1,0 +1,160 @@
+interface MoreItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: string;
+  requiredXp?: number;
+}
+
+interface MoreSection {
+  title: string;
+  items: MoreItem[];
+}
+
+const MORE_SECTIONS: MoreSection[] = [
+  {
+    title: 'ЩОДЕННЕ ТА $TIME',
+    items: [
+      {
+        id: 'notes',
+        title: 'Нотатки',
+        subtitle: 'Думки, фото, відео, голосові записи та теги',
+        icon: '📝'
+      },
+      {
+        id: 'shop',
+        title: 'Магазин $TIME',
+        subtitle: 'Реклама за винагороду та розблокування слотів',
+        icon: '🪙'
+      },
+      {
+        id: 'awards',
+        title: 'Нагороди',
+        subtitle: 'Твої досягнення та відзнаки',
+        icon: '🏆'
+      }
+    ]
+  },
+  {
+    title: 'СТРАТЕГІЯ, ФОКУС І ФІНАНСИ',
+    items: [
+      {
+        id: 'finance',
+        title: 'Фінансовий потік',
+        subtitle: 'Доходи, витрати та баланс у 7 валютах',
+        icon: '💎',
+        requiredXp: 500
+      },
+      {
+        id: 'life-calendar',
+        title: 'Календар життя',
+        subtitle: 'Тижні життя, горизонти та довгострокові цілі',
+        icon: '📅'
+      },
+      {
+        id: 'timers',
+        title: 'Таймери',
+        subtitle: 'Фокус-таймер, секундомір і швидкі пресети',
+        icon: '⏱️',
+        requiredXp: 500
+      }
+    ]
+  },
+  {
+    title: 'ПРОСУНУТІ ІНСТРУМЕНТИ',
+    items: [
+      {
+        id: 'time-capsule',
+        title: 'Капсула часу',
+        subtitle: 'Запечатаний лист собі у майбутнє (3 міс - 5 років)',
+        icon: '⏳',
+        requiredXp: 850
+      },
+      {
+        id: 'startup-calc',
+        title: 'Калькулятори для стартапів',
+        subtitle: 'Стартап фінтех: unit-економіка, runway, беззбитковість',
+        icon: '🧮',
+        requiredXp: 850
+      }
+    ]
+  }
+];
+
+interface MoreViewProps {
+  xp: number;
+  onOpenItem?: (id: string) => void;
+}
+
+export function MoreView({ xp, onOpenItem }: MoreViewProps) {
+  return (
+    <div className="flex flex-col gap-4 pb-2">
+      {MORE_SECTIONS.map((section) => (
+        <div key={section.title} className="space-y-2">
+          <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-widest text-white/55">
+            {section.title}
+          </h2>
+
+          <div className="space-y-2.5">
+            {section.items.map((item) => {
+              const isLocked = item.requiredXp !== undefined && xp < item.requiredXp;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (!isLocked) onOpenItem?.(item.id);
+                  }}
+                  className={`tc-card flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-all hover:border-purple-400/45 ${
+                    isLocked ? 'opacity-80' : ''
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-purple-400/35 bg-purple-600/20 text-lg shadow-[0_0_18px_rgba(139,92,246,0.22)]">
+                      <span>{item.icon}</span>
+                      {isLocked && (
+                        <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-amber-400/60 bg-[#140c24] text-[0.6rem]">
+                          🔒
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="truncate text-[0.92rem] font-extrabold text-white">
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 text-[0.72rem] leading-snug text-white/55">
+                        {item.subtitle}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    {isLocked && item.requiredXp !== undefined && (
+                      <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[0.7rem] font-extrabold text-amber-300">
+                        {item.requiredXp} XP
+                      </span>
+                    )}
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-white/40"
+                    >
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
