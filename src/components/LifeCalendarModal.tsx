@@ -31,9 +31,46 @@ const MONTH_SHORT_UK = [
   'Груд'
 ];
 
+const MONTH_FULL_UK = [
+  'січень',
+  'лютий',
+  'березень',
+  'квітень',
+  'травень',
+  'червень',
+  'липень',
+  'серпень',
+  'вересень',
+  'жовтень',
+  'листопад',
+  'грудень'
+];
+
+const WEEKDAYS_MON_FIRST = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+
 const WEEKDAYS_SUN_FIRST = ['НД', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
 
 const EVENT_COLORS = ['#8b5cf6', '#ec4899', '#10b981', '#3b82f6', '#f59e0b'];
+
+function formatDisplayDate(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  if (!y || !m || !d) return iso;
+  return `${d}.${m}.${y}`;
+}
+
+function buildMonthGridMondayFirst(
+  year: number,
+  month: number
+): { date: Date; inMonth: boolean }[] {
+  const firstDay = new Date(year, month, 1);
+  const leading = (firstDay.getDay() + 6) % 7; // 0 = Monday .. 6 = Sunday
+  const gridStart = new Date(year, month, 1 - leading);
+  return Array.from({ length: 42 }, (_, idx) => {
+    const dt = new Date(gridStart);
+    dt.setDate(gridStart.getDate() + idx);
+    return { date: dt, inMonth: dt.getMonth() === month };
+  });
+}
 
 function toDateKey(d: Date): string {
   const y = d.getFullYear();
@@ -76,7 +113,17 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
 
   // Life Weeks Matrix state
   const [birthDate, setBirthDate] = useState('1998-05-14');
-  const [targetDate, setTargetDate] = useState('2042-05-14');
+  const [targetAge, setTargetAge] = useState(80);
+  const [isAgePickerOpen, setIsAgePickerOpen] = useState(false);
+  const targetDate = useMemo(() => {
+    const [y, m, d] = birthDate.split('-');
+    const year = Number(y) + targetAge;
+    return `${Number.isFinite(year) ? year : 2078}-${m ?? '05'}-${d ?? '14'}`;
+  }, [birthDate, targetAge]);
+  const setTargetDate = (iso: string) => {
+    const yr = Number(iso.split('-')[0]) - Number(birthDate.split('-')[0]);
+    if (Number.isFinite(yr)) setTargetAge(Math.min(90, Math.max(50, yr)));
+  };
   const [isChildhoodExpanded, setIsChildhoodExpanded] = useState(false);
   const [isEarlyAdultExpanded, setIsEarlyAdultExpanded] = useState(false);
   const [plannedWeeks, setPlannedWeeks] = useState<Record<number, string>>({});
@@ -93,6 +140,30 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
   const [eventStartHour, setEventStartHour] = useState(10);
   const [eventColor, setEventColor] = useState(EVENT_COLORS[0]);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+
+  // Custom Liquid Glass Date Picker state
+  const [pickerTarget, setPickerTarget] = useState<'birth' | 'target' | 'event' | null>(null);
+  const [pickerViewDate, setPickerViewDate] = useState<Date>(() => new Date('1998-05-14'));
+  const [isYearMonthMode, setIsYearMonthMode] = useState(false);
+  const [yearPageBase, setYearPageBase] = useState(1992);
+
+  const openCustomDatePicker = (kind: 'birth' | 'target' | 'event') => {
+    const raw =
+      kind === 'birth' ? birthDate : kind === 'target' ? targetDate : eventDateKey;
+    const parsed = new Date(`${raw}T12:00:00`);
+    const safe = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+    setPickerViewDate(new Date(safe.getFullYear(), safe.getMonth(), 1));
+    setYearPageBase(safe.getFullYear() - 5);
+    setIsYearMonthMode(false);
+    setPickerTarget(kind);
+  };
+
+  const applyPickedDate = (iso: string) => {
+    if (pickerTarget === 'birth') setBirthDate(iso);
+    else if (pickerTarget === 'target') setTargetDate(iso);
+    else if (pickerTarget === 'event') setEventDateKey(iso);
+    setPickerTarget(null);
+  };
 
   const weekScrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -490,35 +561,69 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
             </button>
           </div>
 
-          {/* Birth Date & Target Date Card */}
+          {/* Birth Date & Target Date Card (Custom Styled Liquid Glass Trigger) */}
           <div className="tc-card grid grid-cols-2 gap-3 p-3.5">
-            <label className="space-y-1.5">
+            <div className="space-y-1.5">
               <span className="block text-[0.7rem] font-semibold text-white/55">
                 Дата народження
               </span>
-              <div className="flex h-10 items-center rounded-xl border border-white/12 bg-black/50 px-2.5 focus-within:border-purple-400/60">
-                <input
-                  type="date"
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full bg-transparent font-mono text-[0.76rem] font-bold text-white [color-scheme:dark] focus:outline-none"
-                />
-              </div>
-            </label>
+              <button
+                type="button"
+                onClick={() => openCustomDatePicker('birth')}
+                className="flex h-10 w-full cursor-pointer items-center justify-between rounded-xl border border-white/12 bg-black/50 px-3 transition-all hover:border-purple-400/65 hover:bg-purple-500/10"
+              >
+                <span className="font-mono text-[0.78rem] font-bold text-white">
+                  {formatDisplayDate(birthDate)}
+                </span>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-purple-300"
+                >
+                  <rect x="3" y="4" width="18" height="18" rx="3" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+              </button>
+            </div>
 
-            <label className="space-y-1.5">
+            <div className="space-y-1.5">
               <span className="block text-[0.7rem] font-semibold text-white/55">
                 Орієнтир завершення
               </span>
-              <div className="flex h-10 items-center rounded-xl border border-white/12 bg-black/50 px-2.5 focus-within:border-purple-400/60">
-                <input
-                  type="date"
-                  value={targetDate}
-                  onChange={(e) => setTargetDate(e.target.value)}
-                  className="w-full bg-transparent font-mono text-[0.76rem] font-bold text-white [color-scheme:dark] focus:outline-none"
-                />
-              </div>
-            </label>
+              <button
+                type="button"
+                onClick={() => setIsAgePickerOpen(true)}
+                className="flex h-10 w-full cursor-pointer items-center justify-between rounded-xl border border-white/12 bg-black/50 px-3 transition-all hover:border-purple-400/65 hover:bg-purple-500/10"
+              >
+                <span className="font-mono text-[0.78rem] font-bold text-white">
+                  ~{targetAge} років
+                </span>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="text-purple-300"
+                >
+                  <rect x="3" y="4" width="18" height="18" rx="3" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+              </button>
+            </div>
           </div>
 
           {/* 3 Summary Cards: Прожито | Поточний | Залишилось */}
@@ -1254,33 +1359,58 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <label className="space-y-1">
+              <div className="space-y-2.5">
+                <div className="space-y-1">
                   <span className="text-[0.68rem] font-semibold text-white/55">Дата</span>
-                  <div className="flex h-10 items-center rounded-xl border border-white/12 bg-black/50 px-2.5">
-                    <input
-                      type="date"
-                      value={eventDateKey}
-                      onChange={(e) => setEventDateKey(e.target.value)}
-                      className="w-full bg-transparent font-mono text-[0.76rem] text-white [color-scheme:dark] focus:outline-none"
-                    />
-                  </div>
-                </label>
-
-                <label className="space-y-1">
-                  <span className="text-[0.68rem] font-semibold text-white/55">Початок</span>
-                  <select
-                    value={eventStartHour}
-                    onChange={(e) => setEventStartHour(Number(e.target.value))}
-                    className="h-10 w-full rounded-xl border border-white/12 bg-[#0c0719] px-2.5 font-mono text-[0.8rem] text-white focus:border-purple-400/60 focus:outline-none"
+                  <button
+                    type="button"
+                    onClick={() => openCustomDatePicker('event')}
+                    className="flex h-10 w-full cursor-pointer items-center justify-between rounded-xl border border-white/12 bg-black/50 px-3 transition-colors hover:border-purple-400/60"
                   >
-                    {Array.from({ length: 24 }, (_, h) => (
-                      <option key={h} value={h}>
-                        {String(h).padStart(2, '0')}:00
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <span className="font-mono text-[0.8rem] font-bold text-white">
+                      {formatDisplayDate(eventDateKey)}
+                    </span>
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-purple-300"
+                    >
+                      <rect x="3" y="4" width="18" height="18" rx="3" />
+                      <line x1="16" y1="2" x2="16" y2="6" />
+                      <line x1="8" y1="2" x2="8" y2="6" />
+                      <line x1="3" y1="10" x2="21" y2="10" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-[0.68rem] font-semibold text-white/55">Початок</span>
+                  <div className="no-scrollbar flex gap-1.5 overflow-x-auto py-0.5">
+                    {Array.from({ length: 24 }, (_, h) => {
+                      const active = eventStartHour === h;
+                      return (
+                        <button
+                          key={h}
+                          type="button"
+                          onClick={() => setEventStartHour(h)}
+                          className={`shrink-0 cursor-pointer rounded-xl border px-2.5 py-1.5 font-mono text-[0.74rem] font-bold transition-all ${
+                            active
+                              ? 'border-purple-300/70 bg-gradient-to-b from-[#a855f7] to-[#6d28d9] text-white shadow-[0_0_12px_rgba(168,85,247,0.55)]'
+                              : 'border-white/10 bg-black/45 text-white/65 hover:border-purple-400/40 hover:text-white'
+                          }`}
+                        >
+                          {String(h).padStart(2, '0')}:00
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               <div className="flex items-center justify-between pt-1">
@@ -1310,6 +1440,300 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
             </motion.div>
           </div>
         )}
+      </AnimatePresence>
+
+      {/* Target Age Picker (50–90 years) */}
+      <AnimatePresence>
+        {isAgePickerOpen && (
+          <div
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 px-5 backdrop-blur-md"
+            onClick={() => setIsAgePickerOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0, y: 10 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.92, opacity: 0, y: 10 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[320px] space-y-4 rounded-[28px] border border-purple-400/40 bg-gradient-to-b from-[#1d0e3d]/98 via-[#120828]/98 to-[#0a0517]/98 p-5 shadow-[0_24px_64px_rgba(0,0,0,0.85),0_0_42px_rgba(139,92,246,0.32)]"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[0.64rem] font-extrabold uppercase tracking-widest text-purple-300/80">
+                  Орієнтир завершення
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsAgePickerOpen(false)}
+                  className="cursor-pointer text-xs text-white/45 hover:text-white"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="text-center">
+                <p className="font-mono text-[2.6rem] font-black leading-none text-white drop-shadow-[0_0_18px_rgba(168,85,247,0.6)]">
+                  ~{targetAge}
+                </p>
+                <p className="mt-1 text-[0.78rem] font-semibold text-purple-200/75">
+                  років • до {formatDisplayDate(targetDate).slice(-4)} р.
+                </p>
+              </div>
+
+              <input
+                type="range"
+                min={50}
+                max={90}
+                step={1}
+                value={targetAge}
+                onChange={(e) => setTargetAge(Number(e.target.value))}
+                className="w-full cursor-pointer accent-purple-500"
+              />
+              <div className="flex justify-between font-mono text-[0.66rem] font-bold text-white/40">
+                <span>50</span>
+                <span>90</span>
+              </div>
+
+              <div className="grid grid-cols-5 gap-1.5">
+                {[50, 60, 70, 80, 90].map((age) => (
+                  <button
+                    key={age}
+                    type="button"
+                    onClick={() => setTargetAge(age)}
+                    className={`cursor-pointer rounded-xl border py-1.5 font-mono text-[0.8rem] font-bold transition-all ${
+                      targetAge === age
+                        ? 'border-purple-300/75 bg-gradient-to-b from-[#a855f7] to-[#6d28d9] text-white shadow-[0_0_12px_rgba(168,85,247,0.6)]'
+                        : 'border-white/10 bg-white/[0.04] text-white/70 hover:border-purple-400/45 hover:text-white'
+                    }`}
+                  >
+                    {age}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsAgePickerOpen(false)}
+                className="tc-btn-primary py-2.5 text-[0.76rem]"
+              >
+                Готово
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Custom TIME CAPITAL 3.0 Purple Liquid Glass Date Picker */}
+      <AnimatePresence>
+        {pickerTarget !== null &&
+          (() => {
+            const activeIso =
+              pickerTarget === 'birth'
+                ? birthDate
+                : pickerTarget === 'target'
+                  ? targetDate
+                  : eventDateKey;
+            const viewYear = pickerViewDate.getFullYear();
+            const viewMonth = pickerViewDate.getMonth();
+            const monthCells = buildMonthGridMondayFirst(viewYear, viewMonth);
+
+            return (
+              <div
+                className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 px-5 backdrop-blur-md"
+                onClick={() => setPickerTarget(null)}
+              >
+                <motion.div
+                  initial={{ scale: 0.92, opacity: 0, y: 10 }}
+                  animate={{ scale: 1, opacity: 1, y: 0 }}
+                  exit={{ scale: 0.92, opacity: 0, y: 10 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-[320px] rounded-[28px] border border-purple-400/40 bg-gradient-to-b from-[#1d0e3d]/98 via-[#120828]/98 to-[#0a0517]/98 p-4 shadow-[0_24px_64px_rgba(0,0,0,0.85),0_0_42px_rgba(139,92,246,0.32)] backdrop-blur-2xl"
+                >
+                  {/* Eyebrow */}
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[0.64rem] font-extrabold uppercase tracking-widest text-purple-300/80">
+                      {pickerTarget === 'birth'
+                        ? 'Дата народження'
+                        : pickerTarget === 'target'
+                          ? 'Орієнтир завершення'
+                          : 'Дата події'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPickerTarget(null)}
+                      className="cursor-pointer text-xs text-white/45 hover:text-white"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  {/* Header: Month Year Dropdown Toggle + Prev/Next */}
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsYearMonthMode((v) => !v)}
+                      className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-purple-400/35 bg-purple-500/15 px-3 py-1.5 text-[0.86rem] font-extrabold text-white transition-colors hover:border-purple-300/65 hover:bg-purple-500/25"
+                    >
+                      <span>
+                        {MONTH_FULL_UK[viewMonth]} {viewYear} р.
+                      </span>
+                      <span
+                        className={`text-[0.65rem] text-purple-200 transition-transform ${
+                          isYearMonthMode ? 'rotate-180' : ''
+                        }`}
+                      >
+                        ▾
+                      </span>
+                    </button>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isYearMonthMode) {
+                            setYearPageBase((p) => p - 12);
+                          } else {
+                            setPickerViewDate(new Date(viewYear, viewMonth - 1, 1));
+                          }
+                        }}
+                        aria-label="Назад"
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-purple-200 transition-colors hover:border-purple-400/55 hover:bg-purple-500/20 hover:text-white"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isYearMonthMode) {
+                            setYearPageBase((p) => p + 12);
+                          } else {
+                            setPickerViewDate(new Date(viewYear, viewMonth + 1, 1));
+                          }
+                        }}
+                        aria-label="Вперед"
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-purple-200 transition-colors hover:border-purple-400/55 hover:bg-purple-500/20 hover:text-white"
+                      >
+                        ↓
+                      </button>
+                    </div>
+                  </div>
+
+                  {isYearMonthMode ? (
+                    /* Fast Year + Month Selector */
+                    <div className="space-y-3 py-1">
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {Array.from({ length: 12 }, (_, idx) => {
+                          const yr = yearPageBase + idx;
+                          const isCurrentYr = yr === viewYear;
+                          return (
+                            <button
+                              key={yr}
+                              type="button"
+                              onClick={() => {
+                                setPickerViewDate(new Date(yr, viewMonth, 1));
+                              }}
+                              className={`cursor-pointer rounded-xl border py-1.5 font-mono text-[0.76rem] font-bold transition-all ${
+                                isCurrentYr
+                                  ? 'border-purple-300/75 bg-gradient-to-b from-[#a855f7] to-[#6d28d9] text-white shadow-[0_0_12px_rgba(168,85,247,0.6)]'
+                                  : 'border-white/10 bg-white/[0.04] text-white/75 hover:border-purple-400/45 hover:text-white'
+                              }`}
+                            >
+                              {yr}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5 border-t border-white/10 pt-2.5">
+                        {MONTH_SHORT_UK.map((mLabel, mIdx) => {
+                          const isCurrentMo = mIdx === viewMonth;
+                          return (
+                            <button
+                              key={mLabel}
+                              type="button"
+                              onClick={() => {
+                                setPickerViewDate(new Date(viewYear, mIdx, 1));
+                                setIsYearMonthMode(false);
+                              }}
+                              className={`cursor-pointer rounded-xl border py-1.5 text-[0.74rem] font-bold transition-all ${
+                                isCurrentMo
+                                  ? 'border-purple-300/75 bg-purple-500/35 text-white'
+                                  : 'border-white/10 bg-white/[0.04] text-white/70 hover:border-purple-400/45 hover:text-white'
+                              }`}
+                            >
+                              {mLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    /* Days Grid (Monday-First) */
+                    <>
+                      <div className="mb-1.5 grid grid-cols-7 text-center text-[0.7rem] font-bold text-purple-200/55">
+                        {WEEKDAYS_MON_FIRST.map((wd) => (
+                          <span key={wd}>{wd}</span>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-y-1 text-center">
+                        {monthCells.map((cell, idx) => {
+                          const iso = toDateKey(cell.date);
+                          const isSelected = iso === activeIso;
+                          const isToday = iso === todayKey;
+                          const dayOfWeek = cell.date.getDay();
+                          const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => applyPickedDate(iso)}
+                              className={`mx-auto flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl font-mono text-[0.82rem] font-bold transition-all ${
+                                isSelected
+                                  ? 'border border-purple-200/80 bg-gradient-to-b from-[#a855f7] to-[#6d28d9] text-white shadow-[0_0_16px_rgba(168,85,247,0.8)] scale-105'
+                                  : isToday
+                                    ? 'border border-amber-300/60 bg-amber-400/15 text-amber-200'
+                                    : !cell.inMonth
+                                      ? 'text-white/22 hover:bg-white/[0.05] hover:text-white/55'
+                                      : isWeekend
+                                        ? 'text-purple-300 hover:bg-purple-500/20 hover:text-white'
+                                        : 'text-white/90 hover:bg-purple-500/20 hover:text-white'
+                              }`}
+                            >
+                              {cell.date.getDate()}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+
+                  {/* Footer Actions */}
+                  <div className="mt-3.5 flex items-center justify-between border-t border-white/10 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (pickerTarget === 'birth') applyPickedDate('1998-05-14');
+                        else if (pickerTarget === 'target') applyPickedDate('2042-05-14');
+                        else applyPickedDate(todayKey);
+                      }}
+                      className="cursor-pointer rounded-full px-3 py-1 text-[0.75rem] font-bold text-purple-300/75 transition-colors hover:bg-white/[0.06] hover:text-white"
+                    >
+                      Скинути
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => applyPickedDate(todayKey)}
+                      className="cursor-pointer rounded-full border border-purple-400/45 bg-purple-500/20 px-3.5 py-1 text-[0.75rem] font-extrabold text-purple-100 transition-colors hover:bg-purple-500/35 hover:text-white"
+                    >
+                      Сьогодні
+                    </button>
+                  </div>
+                </motion.div>
+              </div>
+            );
+          })()}
       </AnimatePresence>
     </motion.div>
   );
