@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { VoiceRecorderWidget } from './VoiceRecorderWidget';
+import { addMemoriesToArchive } from '../utils/memoryArchive';
 
 type CapsuleScenarioId = 'sprint' | 'equator' | 'year' | 'horizon';
 
@@ -111,12 +113,14 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
   const [customMood, setCustomMood] = useState<string>('');
   const [message, setMessage] = useState<string>('');
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordSec, setRecordSec] = useState(0);
   const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
 
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const timerRef = useRef<number | null>(null);
 
@@ -188,7 +192,38 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
       daysLeft: scenario.days
     };
 
+    const mems: Parameters<typeof addMemoriesToArchive>[0] = [];
+    if (photoUrl) {
+      mems.push({
+        source: 'capsule',
+        sourceTitle: `Капсула часу · ${finalMood}`,
+        reflection: cleanMessage || undefined,
+        mediaType: 'photo',
+        mediaUrl: photoUrl
+      });
+    }
+    if (videoUrl) {
+      mems.push({
+        source: 'capsule',
+        sourceTitle: `Капсула часу · ${finalMood}`,
+        reflection: cleanMessage || undefined,
+        mediaType: 'video',
+        mediaUrl: videoUrl
+      });
+    }
+    if (voiceUrl) {
+      mems.push({
+        source: 'capsule',
+        sourceTitle: `Капсула часу · ${finalMood}`,
+        reflection: cleanMessage || undefined,
+        mediaType: 'audio',
+        mediaUrl: voiceUrl
+      });
+    }
+    addMemoriesToArchive(mems);
+
     setCapsules((prev) => [next, ...prev]);
+    setVideoUrl(null);
     setMessage('');
     setCustomMood('');
     setPhotoUrl(null);
@@ -545,9 +580,34 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) setPhotoUrl(URL.createObjectURL(f));
+                  e.target.value = '';
                 }}
                 className="hidden"
               />
+              <input
+                ref={videoInputRef}
+                type="file"
+                accept="video/*"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) setVideoUrl(URL.createObjectURL(f));
+                  e.target.value = '';
+                }}
+                className="hidden"
+              />
+
+              {videoUrl && (
+                <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-black">
+                  <video src={videoUrl} controls className="max-h-40 w-full" />
+                  <button
+                    type="button"
+                    onClick={() => setVideoUrl(null)}
+                    className="absolute right-2 top-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/75 text-xs text-white"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -555,27 +615,25 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
                   onClick={() => photoInputRef.current?.click()}
                   className="flex cursor-pointer items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.04] py-2.5 text-[0.78rem] font-bold text-white/85 transition-colors hover:border-purple-400/50 hover:text-white"
                 >
-                  <span>🖼️</span>
-                  <span>Додати фото</span>
+                  <span>📷</span>
+                  <span>Фото</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={handleToggleVoice}
-                  className={`flex cursor-pointer items-center justify-center gap-2 rounded-full border py-2.5 text-[0.78rem] font-bold transition-colors ${
-                    isRecording
-                      ? 'border-rose-400/70 bg-rose-500/20 text-rose-200'
-                      : 'border-white/12 bg-white/[0.04] text-white/85 hover:border-purple-400/50 hover:text-white'
-                  }`}
+                  onClick={() => videoInputRef.current?.click()}
+                  className="flex cursor-pointer items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.04] py-2.5 text-[0.78rem] font-bold text-white/85 transition-colors hover:border-purple-400/50 hover:text-white"
                 >
-                  <span>{isRecording ? '⏹️' : '🎙️'}</span>
-                  <span>
-                    {isRecording
-                      ? `Запис 0:${String(recordSec).padStart(2, '0')}`
-                      : 'Голос у майбутнє'}
-                  </span>
+                  <span>🎬</span>
+                  <span>Відео</span>
                 </button>
               </div>
+
+              <VoiceRecorderWidget
+                audioUrl={voiceUrl}
+                onChangeAudio={(url) => setVoiceUrl(url)}
+                label="Голос у майбутнє"
+              />
             </div>
 
             {/* Warning + Seal CTA */}

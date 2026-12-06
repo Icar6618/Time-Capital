@@ -21,6 +21,8 @@ import {
   TimeValuePeriod
 } from './components/FinancialFlowModal';
 import { TimeCapsuleModal } from './components/TimeCapsuleModal';
+import { HistoryAlbumModal } from './components/HistoryAlbumModal';
+import { StartupCalculatorsModal } from './components/StartupCalculatorsModal';
 import { TimersModal } from './components/TimersModal';
 import { AdminQuickRoute, SecretAdminModal } from './components/SecretAdminModal';
 import OnboardingApp, { OnboardingResult } from '../onboarding/src/App';
@@ -81,6 +83,8 @@ export default function App() {
   const [isFinanceOpen, setIsFinanceOpen] = useState(
     () => new URLSearchParams(window.location.search).get('open') === 'finance'
   );
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isStartupCalcOpen, setIsStartupCalcOpen] = useState(false);
   const [isTimeCapsuleOpen, setIsTimeCapsuleOpen] = useState(
     () => new URLSearchParams(window.location.search).get('open') === 'time-capsule'
   );
@@ -330,7 +334,11 @@ export default function App() {
     };
 
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('tc-hardware-back', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('tc-hardware-back', handlePopState);
+    };
   }, [
     isSecretAdminOpen,
     isQuickNoteOpen,
@@ -368,7 +376,7 @@ export default function App() {
   }
 
   return (
-    <main className="tc-screen">
+    <main className="tc-screen !pt-0">
       <div className="pointer-events-none absolute left-1/2 top-1/4 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {activeTab === 'home' && (
@@ -385,7 +393,7 @@ export default function App() {
       <section
         className={`relative flex flex-1 min-h-0 flex-col overflow-y-auto px-4 pb-28 ${
           activeTab === 'home'
-            ? 'pt-[118px]'
+            ? 'pt-[116px]'
             : 'pt-[max(env(safe-area-inset-top,0px),42px)]'
         }`}
       >
@@ -707,6 +715,8 @@ export default function App() {
               if (id === 'life-calendar') setIsLifeCalendarOpen(true);
               if (id === 'finance') setIsFinanceOpen(true);
               if (id === 'time-capsule') setIsTimeCapsuleOpen(true);
+              if (id === 'history') setIsHistoryOpen(true);
+              if (id === 'startup-calc') setIsStartupCalcOpen(true);
               if (id === 'timers') setIsTimersOpen(true);
             }}
           />
@@ -780,6 +790,10 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
+        {isHistoryOpen && <HistoryAlbumModal onClose={() => setIsHistoryOpen(false)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {isFinanceOpen && (
           <FinancialFlowModal
             streams={financeStreams}
@@ -794,6 +808,7 @@ export default function App() {
       <AnimatePresence>
         {isLifeCalendarOpen && (
           <LifeCalendarModal
+            scheduledDateKeys={scheduledQuestTasks.map((t) => t.dateKey)}
             onOpenWeekSchedule={(weekOffset) => {
               setTargetScheduleWeekOffset(weekOffset);
               setIsLifeCalendarOpen(false);
@@ -865,6 +880,12 @@ export default function App() {
             }
             onClose={() => setIsNotesListOpen(false)}
           />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isStartupCalcOpen && (
+          <StartupCalculatorsModal onClose={() => setIsStartupCalcOpen(false)} />
         )}
       </AnimatePresence>
 

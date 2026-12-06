@@ -397,26 +397,6 @@ export function AddTaskModal({
                 )}
               </div>
             )}
-
-            <div className="flex flex-wrap gap-1.5">
-              {DURATIONS.map((d) => {
-                const active = durationMin === d.min;
-                return (
-                  <button
-                    key={d.min}
-                    type="button"
-                    onClick={() => setDurationMin(d.min)}
-                    className={`cursor-pointer rounded-full border px-3 py-1 text-[0.72rem] font-bold transition-all ${
-                      active
-                        ? 'border-purple-300/60 bg-purple-600/45 text-white shadow-[0_0_12px_rgba(139,92,246,0.4)]'
-                        : 'border-white/12 bg-white/[0.04] text-white/65 hover:text-white'
-                    }`}
-                  >
-                    {d.label}
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
           {/* Category */}

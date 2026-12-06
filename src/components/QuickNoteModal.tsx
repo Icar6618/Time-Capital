@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { addMemoriesToArchive } from '../utils/memoryArchive';
 
 export interface NoteTagItem {
   name: string;
@@ -106,6 +107,7 @@ export function QuickNoteModal({
   const [isPinned, setIsPinned] = useState(Boolean(initialNote?.isPinned));
   const [attachments, setAttachments] = useState<MediaAttachment[]>([]);
   const [isRecording, setIsRecording] = useState(false);
+  const [isVoicePaused, setIsVoicePaused] = useState(false);
   const [recordSec, setRecordSec] = useState(0);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -330,6 +332,16 @@ export function QuickNoteModal({
       .trim();
 
     if (!noteTitle.trim() && !serialized && attachments.length === 0) return;
+
+    const mems: Parameters<typeof addMemoriesToArchive>[0] = attachments.map((att) => ({
+      source: 'note',
+      sourceTitle: noteTitle.trim() || 'Нотатка',
+      category: selectedTags[0],
+      reflection: serialized.slice(0, 140) || undefined,
+      mediaType: att.kind === 'image' ? 'photo' : att.kind === 'video' ? 'video' : 'audio',
+      mediaUrl: att.url
+    }));
+    addMemoriesToArchive(mems);
 
     onSaveNote({
       id: initialNote?.id ?? `n-${Date.now()}`,
@@ -794,9 +806,53 @@ export function QuickNoteModal({
               }`}
             >
               <span>{isRecording ? '⏹️' : '🎙️'}</span>
-              <span>{isRecording ? `0:${String(recordSec).padStart(2, '0')}` : 'Голос'}</span>
+              <span>{isRecording ? `Готово 0:${String(recordSec).padStart(2, '0')}` : 'Голос'}</span>
             </button>
           </div>
+
+          {isRecording && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-rose-400/40 bg-rose-950/30 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    isVoicePaused ? 'bg-amber-400' : 'animate-pulse bg-rose-500'
+                  }`}
+                />
+                <span className="font-mono text-[0.74rem] font-bold text-white">
+                  {isVoicePaused ? 'Пауза' : 'Запис'} 0:{String(recordSec).padStart(2, '0')}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rec = mediaRecorderRef.current;
+                    if (!rec) return;
+                    if (rec.state === 'recording') {
+                      rec.pause();
+                      setIsVoicePaused(true);
+                    } else if (rec.state === 'paused') {
+                      rec.resume();
+                      setIsVoicePaused(false);
+                    }
+                  }}
+                  className="cursor-pointer rounded-xl border border-amber-400/50 bg-amber-500/20 px-2.5 py-1 text-[0.7rem] font-extrabold text-amber-200"
+                >
+                  {isVoicePaused ? '▶ Продовжити' : '⏸ Пауза'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsVoicePaused(false);
+                    handleToggleVoice();
+                  }}
+                  className="cursor-pointer rounded-xl border border-purple-300/60 bg-purple-600/45 px-2.5 py-1 text-[0.7rem] font-extrabold text-white"
+                >
+                  ⏹ Готово
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         <button type="button" onClick={handleSave} className="tc-btn-primary shrink-0">

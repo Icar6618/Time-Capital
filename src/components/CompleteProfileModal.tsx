@@ -13,6 +13,72 @@ export function CompleteProfileModal({
   onClose
 }: CompleteProfileModalProps) {
   const [step, setStep] = useState<'username' | 'contacts' | 'permissions'>('username');
+  const [contactsStatus, setContactsStatus] = useState<string | null>(null);
+  const [isSyncingContacts, setIsSyncingContacts] = useState(false);
+
+  const handleSyncContacts = async () => {
+    setIsSyncingContacts(true);
+    setContactsStatus(null);
+
+    const win = window as unknown as {
+      TimeCapitalBridge?: { syncContacts?: () => void };
+      __onTimeCapitalContactsSynced?: (granted: boolean, jsonStr: string) => void;
+    };
+
+    // 1. Native Android APK bridge
+    if (win.TimeCapitalBridge?.syncContacts) {
+      win.__onTimeCapitalContactsSynced = (granted: boolean, jsonStr: string) => {
+        setIsSyncingContacts(false);
+        if (!granted) {
+          setContactsStatus('Не дозволено');
+          return;
+        }
+        try {
+          const list = JSON.parse(jsonStr) as { name: string; phone: string }[];
+          localStorage.setItem('tc3_synced_contacts', JSON.stringify(list));
+          setContactsStatus(`✅ Синхронізовано контактів: ${list.length}`);
+          setTimeout(() => setStep('permissions'), 900);
+        } catch {
+          setContactsStatus('Не дозволено');
+        }
+      };
+      win.TimeCapitalBridge.syncContacts();
+      return;
+    }
+
+    // 2. Web Contact Picker API (Android Chrome / supported browsers)
+    const nav = navigator as unknown as {
+      contacts?: {
+        select: (
+          props: string[],
+          opts?: { multiple?: boolean }
+        ) => Promise<{ name?: string[]; tel?: string[] }[]>;
+      };
+    };
+
+    if (nav.contacts?.select) {
+      try {
+        const picked = await nav.contacts.select(['name', 'tel'], { multiple: true });
+        const normalized = picked.map((c) => ({
+          name: c.name?.[0] ?? '',
+          phone: c.tel?.[0] ?? ''
+        }));
+        localStorage.setItem('tc3_synced_contacts', JSON.stringify(normalized));
+        setIsSyncingContacts(false);
+        setContactsStatus(`✅ Синхронізовано контактів: ${normalized.length}`);
+        setTimeout(() => setStep('permissions'), 900);
+        return;
+      } catch {
+        setIsSyncingContacts(false);
+        setContactsStatus('Не дозволено');
+        return;
+      }
+    }
+
+    // 3. Unsupported desktop browser
+    setIsSyncingContacts(false);
+    setContactsStatus('Не дозволено (доступно на телефоні)');
+  };
   const [value, setValue] = useState(initialNickname);
   const [isBooming, setIsBooming] = useState(false);
   const [perms, setPerms] = useState<
@@ -193,15 +259,31 @@ export function CompleteProfileModal({
             Синхронізуйте свої контакти, щоб знайти друзів у TIME CAPITAL!
           </h1>
 
-          <div className="flex flex-1 items-center justify-center">
+          <div className="flex flex-1 flex-col items-center justify-center gap-4">
             <div className="relative flex h-28 w-28 items-center justify-center rounded-3xl border border-amber-300/45 bg-gradient-to-br from-amber-300/25 via-purple-600/35 to-purple-950/80 shadow-[0_14px_40px_rgba(139,92,246,0.4)]">
               <span className="text-5xl">📒</span>
             </div>
+            {contactsStatus && (
+              <span
+                className={`rounded-full border px-3.5 py-1.5 text-[0.76rem] font-extrabold ${
+                  contactsStatus.startsWith('✅')
+                    ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
+                    : 'border-rose-400/45 bg-rose-500/15 text-rose-200'
+                }`}
+              >
+                {contactsStatus}
+              </span>
+            )}
           </div>
 
           <div className="space-y-2.5">
-            <button type="button" onClick={() => setStep('permissions')} className="tc-btn-primary">
-              Продовжити
+            <button
+              type="button"
+              disabled={isSyncingContacts}
+              onClick={handleSyncContacts}
+              className="tc-btn-primary disabled:opacity-50"
+            >
+              {isSyncingContacts ? 'Синхронізація...' : 'Продовжити'}
             </button>
             <button
               type="button"
@@ -284,18 +366,32 @@ export function CompleteProfileModal({
             </div>
           </div>
 
-          <div className="space-y-2.5">
-            <button type="button" onClick={handleFinishWithBoom} className="tc-btn-primary">
-              Продовжити
-            </button>
-            <button
-              type="button"
-              onClick={handleFinishWithBoom}
-              className="w-full cursor-pointer py-2 text-center text-[0.78rem] font-extrabold uppercase tracking-wider text-purple-300/80 transition-colors hover:text-white"
-            >
-              Не зараз
-            </button>
-          </div>
+          {(() => {
+            const allGranted =
+              perms.camera === 'granted' &&
+              perms.mic === 'granted' &&
+              perms.notifications === 'granted';
+            return (
+              <div className="space-y-2.5">
+                {!allGranted && (
+                  <p className="text-center text-[0.74rem] font-bold text-amber-300/90">
+                    ⚠️ Надайте всі 3 дозволи (Камера, Мікрофон, Повідомлення), щоб продовжити
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={!allGranted}
+                  onClick={() => {
+                    if (!allGranted) return;
+                    handleFinishWithBoom();
+                  }}
+                  className="tc-btn-primary disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Продовжити
+                </button>
+              </div>
+            );
+          })()}
         </div>
       )}
     </motion.div>

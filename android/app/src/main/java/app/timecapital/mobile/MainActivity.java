@@ -48,8 +48,12 @@ import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.database.Cursor;
 import android.os.Environment;
+import android.provider.ContactsContract;
 import android.provider.MediaStore;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import androidx.core.content.FileProvider;
 import android.net.Uri;
 import java.io.File;
@@ -63,6 +67,7 @@ import java.util.concurrent.Executor;
 public class MainActivity extends BridgeActivity {
 
     private static final int REQ_MEDIA_PERMS = 2001;
+    private static final int REQ_CONTACTS_PERM = 2002;
     private static final String WIDGET_PREFS = "tc_widgets_data";
     // Test Google AdMob Rewarded Ad Unit ID (replace with your production unit ID)
     private static final String REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917";
@@ -899,6 +904,82 @@ public class MainActivity extends BridgeActivity {
                 return true;
             } catch (Exception e) {
                 return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void syncContacts() {
+            runOnUiThread(() -> {
+                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_CONTACTS)
+                        == PackageManager.PERMISSION_GRANTED) {
+                    readAndDispatchContacts();
+                } else {
+                    ActivityCompat.requestPermissions(
+                            MainActivity.this,
+                            new String[]{Manifest.permission.READ_CONTACTS},
+                            REQ_CONTACTS_PERM
+                    );
+                }
+            });
+        }
+    }
+
+    private void readAndDispatchContacts() {
+        new Thread(() -> {
+            JSONArray arr = new JSONArray();
+            java.util.HashSet<String> seen = new java.util.HashSet<>();
+            try (Cursor cursor = getContentResolver().query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    new String[]{
+                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            ContactsContract.CommonDataKinds.Phone.NUMBER
+                    },
+                    null,
+                    null,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+            )) {
+                if (cursor != null) {
+                    int nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+                    int numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER);
+                    while (cursor.moveToNext() && arr.length() < 300) {
+                        String name = nameIdx >= 0 ? cursor.getString(nameIdx) : "";
+                        String phone = numIdx >= 0 ? cursor.getString(numIdx) : "";
+                        if (phone == null) continue;
+                        String clean = phone.replaceAll("\\s+", "");
+                        if (clean.isEmpty() || seen.contains(clean)) continue;
+                        seen.add(clean);
+                        JSONObject obj = new JSONObject();
+                        obj.put("name", name != null ? name.trim() : "");
+                        obj.put("phone", clean);
+                        arr.put(obj);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            final String jsonPayload = arr.toString();
+            runOnUiThread(() -> {
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    String safe = JSONObject.quote(jsonPayload);
+                    getBridge().getWebView().evaluateJavascript(
+                            "window.__onTimeCapitalContactsSynced && window.__onTimeCapitalContactsSynced(true, " + safe + ");",
+                            null
+                    );
+                }
+            });
+        }).start();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_CONTACTS_PERM) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                readAndDispatchContacts();
+            } else if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().evaluateJavascript(
+                        "window.__onTimeCapitalContactsSynced && window.__onTimeCapitalContactsSynced(false, '[]');",
+                        null
+                );
             }
         }
     }

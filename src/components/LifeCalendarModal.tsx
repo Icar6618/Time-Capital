@@ -13,6 +13,7 @@ interface CalendarEventItem {
 }
 
 interface LifeCalendarModalProps {
+  scheduledDateKeys?: string[];
   onOpenWeekSchedule?: (weekOffset: number) => void;
   onClose: () => void;
 }
@@ -109,7 +110,11 @@ function buildMonthGridSundayFirst(year: number, month: number): { date: Date; i
   });
 }
 
-export function LifeCalendarModal({ onOpenWeekSchedule, onClose }: LifeCalendarModalProps) {
+export function LifeCalendarModal({
+  scheduledDateKeys = [],
+  onOpenWeekSchedule,
+  onClose
+}: LifeCalendarModalProps) {
   const [activeTab, setActiveTab] = useState<CalendarTab>('life');
 
   // Life Weeks Matrix state
@@ -236,14 +241,29 @@ export function LifeCalendarModal({ onOpenWeekSchedule, onClose }: LifeCalendarM
     };
   }, [birthDate, targetDate]);
 
-  // Seed 2 subtle planned weeks ahead of current week if user hasn't set any yet
+  // Highlight ONLY weeks that have an actual user plan or at least 1 scheduled task
   const effectivePlannedWeeks = useMemo(() => {
-    const seeded: Record<number, string> = {
-      [lifeStats.currentWeekIdx + 1]: 'Ключовий спринт проєкту TIME CAPITAL',
-      [lifeStats.currentWeekIdx + 4]: 'Підбиття підсумків місяця та цілей'
-    };
-    return { ...seeded, ...plannedWeeks };
-  }, [lifeStats.currentWeekIdx, plannedWeeks]);
+    const result: Record<number, string> = { ...plannedWeeks };
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const todayMonOffset = (now.getDay() + 6) % 7;
+    const currentWeekMonday = new Date(now);
+    currentWeekMonday.setDate(now.getDate() - todayMonOffset);
+
+    for (const dk of scheduledDateKeys) {
+      const d = new Date(dk);
+      if (Number.isNaN(d.getTime())) continue;
+      d.setHours(0, 0, 0, 0);
+      const diffWeeks = Math.floor(
+        (d.getTime() - currentWeekMonday.getTime()) / (7 * 86400000)
+      );
+      const targetIdx = lifeStats.currentWeekIdx + diffWeeks;
+      if (targetIdx > lifeStats.currentWeekIdx && !result[targetIdx]) {
+        result[targetIdx] = 'Заплановані завдання в розкладі';
+      }
+    }
+    return result;
+  }, [lifeStats.currentWeekIdx, plannedWeeks, scheduledDateKeys]);
 
   const openWeekPlanner = (globalWeekIdx: number) => {
     if (globalWeekIdx < lifeStats.currentWeekIdx) return;

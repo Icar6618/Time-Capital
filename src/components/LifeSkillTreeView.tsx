@@ -6,6 +6,8 @@ import {
   SkillNodeType
 } from '../data/skillTreeData';
 import { ALL_300_SKILL_NODES } from '../data/challenges300';
+import { VoiceRecorderWidget } from './VoiceRecorderWidget';
+import { addMemoriesToArchive } from '../utils/memoryArchive';
 
 interface LifeSkillTreeViewProps {
   initialOpenQuestId?: string | null;
@@ -78,11 +80,13 @@ export function LifeSkillTreeView({
     }
   });
 
-  // Viewport Pan & Zoom
+  // Viewport Pan & Zoom (with 2-finger pinch-to-zoom support)
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(0.42);
   const isDraggingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
 
   // Filters & Search
@@ -204,15 +208,38 @@ export function LifeSkillTreeView({
     setSearch('');
   };
 
-  // Pointer Pan handlers
+  // Pointer Pan & 2-Finger Pinch-to-Zoom handlers
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
-    isDraggingRef.current = true;
-    dragStartRef.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y };
     e.currentTarget.setPointerCapture(e.pointerId);
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointersRef.current.size === 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchStartRef.current = { dist: Math.max(dist, 1), zoom };
+      isDraggingRef.current = false;
+    } else if (activePointersRef.current.size === 1) {
+      isDraggingRef.current = true;
+      dragStartRef.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y };
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!activePointersRef.current.has(e.pointerId)) return;
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointersRef.current.size === 2 && pinchStartRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const nextZoom = Math.min(
+        1.6,
+        Math.max(0.05, Number((pinchStartRef.current.zoom * (dist / pinchStartRef.current.dist)).toFixed(3)))
+      );
+      setZoom(nextZoom);
+      return;
+    }
+
     if (!isDraggingRef.current) return;
     const dx = e.clientX - dragStartRef.current.x;
     const dy = e.clientY - dragStartRef.current.y;
@@ -220,7 +247,17 @@ export function LifeSkillTreeView({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    isDraggingRef.current = false;
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchStartRef.current = null;
+    }
+    if (activePointersRef.current.size === 1) {
+      const remaining = Array.from(activePointersRef.current.values())[0];
+      isDraggingRef.current = true;
+      dragStartRef.current = { x: remaining.x, y: remaining.y, panX: pan.x, panY: pan.y };
+    } else {
+      isDraggingRef.current = false;
+    }
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
@@ -260,6 +297,51 @@ export function LifeSkillTreeView({
       const reward = DIFFICULTY_BADGE[node.difficulty];
       onClaimReward?.(reward.xp, reward.time);
       onQuestCompleted?.(node.id);
+
+      // Save all attached quest proofs into the Life History Family Album
+      const mems: Parameters<typeof addMemoriesToArchive>[0] = [];
+      (v.photos ?? []).forEach((url) =>
+        mems.push({
+          source: 'challenge',
+          sourceTitle: `${node.icon} ${node.title}`,
+          category: node.category,
+          reflection: v.proofNote.trim(),
+          mediaType: 'photo',
+          mediaUrl: url
+        })
+      );
+      if (v.videoUrl) {
+        mems.push({
+          source: 'challenge',
+          sourceTitle: `${node.icon} ${node.title}`,
+          category: node.category,
+          reflection: v.proofNote.trim(),
+          mediaType: 'video',
+          mediaUrl: v.videoUrl
+        });
+      }
+      if (v.audioUrl) {
+        mems.push({
+          source: 'challenge',
+          sourceTitle: `${node.icon} ${node.title}`,
+          category: node.category,
+          reflection: v.proofNote.trim(),
+          mediaType: 'audio',
+          mediaUrl: v.audioUrl
+        });
+      }
+      if (v.screenshotUrl) {
+        mems.push({
+          source: 'challenge',
+          sourceTitle: `${node.icon} ${node.title}`,
+          category: node.category,
+          reflection: v.proofNote.trim(),
+          mediaType: 'screenshot',
+          mediaUrl: v.screenshotUrl
+        });
+      }
+      addMemoriesToArchive(mems);
+
       showToast(`✨ Місію «${node.title}» виконано! (+${reward.xp} XP)`);
     }
     setSelectedNode(null);
@@ -450,6 +532,7 @@ export function LifeSkillTreeView({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
         className="relative h-[72vh] min-h-[620px] w-full touch-none select-none overflow-hidden rounded-3xl border border-purple-400/25 bg-[#070311] shadow-[inset_0_0_60px_rgba(88,28,135,0.28)]"
         style={{
@@ -1158,9 +1241,16 @@ export function LifeSkillTreeView({
                           />
                         )}
 
-                        {v.audioUrl && (
-                          <audio src={v.audioUrl} controls className="h-8 w-full" />
-                        )}
+                        <VoiceRecorderWidget
+                          audioUrl={v.audioUrl ?? null}
+                          onChangeAudio={(url) =>
+                            setVerifications((prev) => ({
+                              ...prev,
+                              [selectedNode.id]: { ...v, audioUrl: url ?? undefined }
+                            }))
+                          }
+                          label="Записати аудіозвіт (пауза / переслухати)"
+                        />
 
                         {v.screenshotUrl && (
                           <div className="relative overflow-hidden rounded-xl border border-white/15">

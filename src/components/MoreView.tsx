@@ -62,11 +62,16 @@ const MORE_SECTIONS: MoreSection[] = [
         icon: '⏳'
       },
       {
+        id: 'history',
+        title: 'Історія',
+        subtitle: 'Альбом твоїх спогадів, фото, відео та голосів',
+        icon: '📖'
+      },
+      {
         id: 'startup-calc',
         title: 'Калькулятори для стартапів',
-        subtitle: 'Стартап фінтех: unit-економіка, runway, беззбитковість',
-        icon: '🧮',
-        requiredXp: 850
+        subtitle: '40 фінтех-інструментів: unit-економіка, runway, беззбитковість',
+        icon: '🧮'
       }
     ]
   }
