@@ -15,24 +15,43 @@ export function CompleteProfileModal({
   const [step, setStep] = useState<'username' | 'contacts' | 'permissions'>('username');
   const [value, setValue] = useState(initialNickname);
   const [isBooming, setIsBooming] = useState(false);
-  const [perms, setPerms] = useState({ camera: false, mic: false, notifications: false });
-  const canSubmit = value.trim().length >= 2 && value.trim() !== initialNickname;
+  const [perms, setPerms] = useState<
+    Record<'camera' | 'mic' | 'notifications', 'idle' | 'granted' | 'denied'>
+  >({ camera: 'idle', mic: 'idle', notifications: 'idle' });
+  const canSubmit = value.trim().length >= 2;
 
   const requestPermission = async (key: 'camera' | 'mic' | 'notifications') => {
     try {
-      if (key === 'camera' && navigator.mediaDevices?.getUserMedia) {
+      if (key === 'camera') {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          setPerms((p) => ({ ...p, camera: 'denied' }));
+          return;
+        }
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
         stream.getTracks().forEach((t) => t.stop());
-      } else if (key === 'mic' && navigator.mediaDevices?.getUserMedia) {
+        setPerms((p) => ({ ...p, camera: 'granted' }));
+      } else if (key === 'mic') {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          setPerms((p) => ({ ...p, mic: 'denied' }));
+          return;
+        }
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         stream.getTracks().forEach((t) => t.stop());
-      } else if (key === 'notifications' && typeof Notification !== 'undefined') {
-        await Notification.requestPermission();
+        setPerms((p) => ({ ...p, mic: 'granted' }));
+      } else if (key === 'notifications') {
+        if (typeof Notification === 'undefined') {
+          setPerms((p) => ({ ...p, notifications: 'denied' }));
+          return;
+        }
+        const result = await Notification.requestPermission();
+        setPerms((p) => ({
+          ...p,
+          notifications: result === 'granted' ? 'granted' : 'denied'
+        }));
       }
     } catch {
-      // ignore if user blocks or browser denies in preview
+      setPerms((p) => ({ ...p, [key]: 'denied' }));
     }
-    setPerms((p) => ({ ...p, [key]: !p[key] }));
   };
 
   const handleFinishWithBoom = () => {
@@ -61,7 +80,7 @@ export function CompleteProfileModal({
       <div className="pointer-events-none absolute left-1/2 top-16 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {/* Top Back + Progress */}
-      <header className="relative z-10 flex shrink-0 items-center gap-3 px-4 pb-2 pt-3">
+      <header className="relative z-10 flex shrink-0 items-center gap-3 px-4 pb-2 pt-[max(env(safe-area-inset-top,0px),42px)]">
         <button
           type="button"
           onClick={onClose}
@@ -223,14 +242,20 @@ export function CompleteProfileModal({
                   }
                 ] as const
               ).map((item) => {
-                const granted = perms[item.key];
+                const status = perms[item.key];
+                const isGranted = status === 'granted';
+                const isDenied = status === 'denied';
                 return (
                   <button
                     key={item.key}
                     type="button"
                     onClick={() => requestPermission(item.key)}
                     className={`tc-card flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-all ${
-                      granted ? 'border-emerald-400/50 bg-emerald-500/10' : 'hover:border-purple-400/45'
+                      isGranted
+                        ? 'border-emerald-400/50 bg-emerald-500/10'
+                        : isDenied
+                          ? 'border-rose-400/50 bg-rose-500/10'
+                          : 'hover:border-purple-400/45'
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -243,13 +268,15 @@ export function CompleteProfileModal({
                       </div>
                     </div>
                     <span
-                      className={`rounded-full px-2.5 py-1 text-[0.68rem] font-extrabold uppercase ${
-                        granted
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[0.68rem] font-extrabold uppercase ${
+                        isGranted
                           ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-purple-500/20 text-purple-200'
+                          : isDenied
+                            ? 'bg-rose-500/20 text-rose-300'
+                            : 'bg-purple-500/20 text-purple-200'
                       }`}
                     >
-                      {granted ? 'Дозволено' : 'Дозволити'}
+                      {isGranted ? 'Дозволено' : isDenied ? 'Не дозволено' : 'Дозволити'}
                     </span>
                   </button>
                 );

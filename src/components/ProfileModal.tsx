@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChestReward, ChestRewardModal } from './ChestRewardModal';
+import { ImageCropModal } from './ImageCropModal';
 
 export interface ProfileAchievement {
   id: string;
@@ -84,6 +85,9 @@ export function ProfileModal({
 }: ProfileModalProps) {
   const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
   const [isChestOpen, setIsChestOpen] = useState(false);
+  const [cropDraft, setCropDraft] = useState<{ src: string; mode: 'avatar' | 'banner' } | null>(
+    null
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const bannerInputRef = useRef<HTMLInputElement | null>(null);
   const levelTapCountRef = useRef(0);
@@ -106,14 +110,16 @@ export function ProfileModal({
     const file = e.target.files?.[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
-    onChangeAvatar?.(url);
+    setCropDraft({ src: url, mode: 'avatar' });
+    e.target.value = '';
   };
 
   const handleBannerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
-    onChangeBanner?.(url);
+    setCropDraft({ src: url, mode: 'banner' });
+    e.target.value = '';
   };
 
   return (
@@ -130,7 +136,7 @@ export function ProfileModal({
       {/* Scrollable Content with Edge-to-Edge Profile Banner */}
       <div className="relative z-10 flex-1 overflow-y-auto pb-6">
         {/* Profile Cover Header (Шапка профілю) */}
-        <div className="relative h-36 w-full overflow-hidden border-b border-white/10 bg-gradient-to-br from-[#2a1154] via-[#16082f] to-[#0b0518]">
+        <div className="relative h-48 w-full overflow-hidden border-b border-white/10 bg-gradient-to-br from-[#2a1154] via-[#16082f] to-[#0b0518]">
           <input
             ref={bannerInputRef}
             type="file"
@@ -159,7 +165,7 @@ export function ProfileModal({
           )}
 
           {/* Top Floating Actions over Banner: Back (←) & Settings (⚙️) */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 pt-3">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top,0px),42px)]">
             <button
               type="button"
               onClick={onClose}
@@ -463,7 +469,7 @@ export function ProfileModal({
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="fixed inset-0 z-[65] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
           >
-            <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
+            <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
               <button
                 type="button"
                 onClick={() => setIsAchievementsOpen(false)}
@@ -549,6 +555,20 @@ export function ProfileModal({
             onClaim={(reward) => {
               onClaimChestReward?.(reward);
               setIsChestOpen(false);
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {cropDraft && (
+          <ImageCropModal
+            imageSrc={cropDraft.src}
+            mode={cropDraft.mode}
+            onCancel={() => setCropDraft(null)}
+            onConfirm={(cropped) => {
+              if (cropDraft.mode === 'avatar') onChangeAvatar?.(cropped);
+              else onChangeBanner?.(cropped);
+              setCropDraft(null);
             }}
           />
         )}

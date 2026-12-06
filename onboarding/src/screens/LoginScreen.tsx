@@ -7,25 +7,31 @@ interface LoginScreenProps {
   lang: AppLanguage;
   onBack: () => void;
   onGoRegistration: () => void;
+  onQuickLogin?: (email: string) => void;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function LoginScreen({ lang, onBack, onGoRegistration }: LoginScreenProps) {
+export function LoginScreen({ lang, onBack, onGoRegistration, onQuickLogin }: LoginScreenProps) {
   const t = TRANSLATIONS[lang].login;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const emailError = submitted && !EMAIL_RE.test(email.trim());
+  const isQuickTestAccount = email.trim() === '123' && password === '1234';
+  const emailError = submitted && !isQuickTestAccount && !EMAIL_RE.test(email.trim());
   const passwordError = submitted && password.length === 0;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
+    if (isQuickTestAccount) {
+      onQuickLogin?.(email.trim());
+      return;
+    }
     if (!EMAIL_RE.test(email.trim()) || password.length === 0) return;
-    // Real authentication will be connected together with the backend.
+    onQuickLogin?.(email.trim());
   };
 
   return (

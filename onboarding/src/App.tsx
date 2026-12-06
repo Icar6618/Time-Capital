@@ -11,6 +11,7 @@ import { EmailScreen } from './screens/EmailScreen';
 import { PasswordScreen } from './screens/PasswordScreen';
 import { LifeWeeksScreen } from './screens/LifeWeeksScreen';
 import { FirstNoteDraft, FirstNoteScreen } from './screens/FirstNoteScreen';
+import { FirstTaskScreen } from './screens/FirstTaskScreen';
 import { FirstNoteRewardScreen } from './screens/FirstNoteRewardScreen';
 import { StreakScreen } from './screens/StreakScreen';
 import { TimeCurrencyRewardScreen } from './screens/TimeCurrencyRewardScreen';
@@ -30,6 +31,7 @@ type ScreenId =
   | 'password'
   | 'lifeWeeks'
   | 'firstNote'
+  | 'firstTask'
   | 'firstNoteReward'
   | 'streak'
   | 'timeReward'
@@ -50,18 +52,19 @@ function readInitialLang(): AppLanguage {
 }
 
 const STEP_PROGRESS: Partial<Record<ScreenId, number>> = {
-  honestQuestion: 16,
-  birthDate: 30,
-  name: 44,
-  email: 58,
-  password: 72,
-  lifeWeeks: 86,
-  firstNote: 92,
-  firstNoteReward: 96,
-  streak: 97,
-  timeReward: 98,
-  widgetPrompt: 98,
-  referral: 99,
+  honestQuestion: 8,
+  birthDate: 15,
+  name: 23,
+  email: 31,
+  password: 38,
+  lifeWeeks: 46,
+  firstNote: 54,
+  firstTask: 62,
+  firstNoteReward: 69,
+  streak: 77,
+  timeReward: 85,
+  widgetPrompt: 92,
+  referral: 100,
   registration: 100
 };
 
@@ -72,6 +75,7 @@ export interface OnboardingResult {
   email: string;
   xp: number;
   timeBalance: number;
+  wantStreakWidget?: boolean;
 }
 
 export default function App({
@@ -81,7 +85,17 @@ export default function App({
 } = {}) {
   const [screen, setScreen] = useState<ScreenId>('welcome');
   const [lang, setLang] = useState<AppLanguage>(readInitialLang);
-  const [birthDate, setBirthDate] = useState<string>('2003-02-02');
+  const [birthDate, setBirthDate] = useState<string>(
+    () => localStorage.getItem('tc3_birth_date') || '2003-02-02'
+  );
+  const updateBirthDate = (val: string) => {
+    setBirthDate(val);
+    try {
+      localStorage.setItem('tc3_birth_date', val);
+    } catch {
+      // ignore
+    }
+  };
   const [lifeExpectancy, setLifeExpectancy] = useState<number>(73);
   const [firstName, setFirstName] = useState<string>('');
   const [lastName, setLastName] = useState<string>('');
@@ -92,6 +106,7 @@ export default function App({
   const [savedNotes, setSavedNotes] = useState<FirstNoteDraft[]>([]);
   const [xp, setXp] = useState<number>(0);
   const [timeBalance, setTimeBalance] = useState<number>(0);
+  const [wantStreakWidget, setWantStreakWidget] = useState(false);
   const [referralSource, setReferralSource] = useState<string>('');
   const [showFirstNotePrompt, setShowFirstNotePrompt] = useState(false);
 
@@ -131,6 +146,17 @@ export default function App({
         lang={lang}
         onBack={() => setScreen('authChoice')}
         onGoRegistration={() => setScreen('honestQuestion')}
+        onQuickLogin={(loginEmail) => {
+          onFinishOnboarding?.({
+            firstName: firstName || 'Віктор',
+            lastName: lastName || 'Малєєв',
+            nickname: nickname || 'timecapital',
+            email: loginEmail,
+            xp: Math.max(xp, 100),
+            timeBalance: Math.max(timeBalance, 50),
+            wantStreakWidget: true
+          });
+        }}
       />
     );
   }
@@ -161,8 +187,11 @@ export default function App({
       case 'firstNote':
         setScreen('lifeWeeks');
         break;
-      case 'firstNoteReward':
+      case 'firstTask':
         setScreen('firstNote');
+        break;
+      case 'firstNoteReward':
+        setScreen('firstTask');
         break;
       case 'streak':
         setScreen('firstNoteReward');
@@ -216,7 +245,7 @@ export default function App({
             <BirthDateScreen
               lang={lang}
               birthDate={birthDate}
-              onChangeBirthDate={setBirthDate}
+              onChangeBirthDate={updateBirthDate}
               onContinue={() => setScreen('name')}
             />
           )}
@@ -269,6 +298,13 @@ export default function App({
               lang={lang}
               onSaveNote={(note) => {
                 setSavedNotes((prev) => [note, ...prev]);
+                setScreen('firstTask');
+              }}
+            />
+          )}
+          {screen === 'firstTask' && (
+            <FirstTaskScreen
+              onCompleteTask={() => {
                 setScreen('firstNoteReward');
               }}
             />
@@ -300,8 +336,14 @@ export default function App({
           {screen === 'widgetPrompt' && (
             <WidgetPromptScreen
               lang={lang}
-              onContinue={() => setScreen('referral')}
-              onLater={() => setScreen('referral')}
+              onContinue={() => {
+                setWantStreakWidget(true);
+                setScreen('referral');
+              }}
+              onLater={() => {
+                setWantStreakWidget(false);
+                setScreen('referral');
+              }}
             />
           )}
           {screen === 'referral' && (
@@ -324,7 +366,8 @@ export default function App({
                     nickname,
                     email,
                     xp,
-                    timeBalance
+                    timeBalance,
+                    wantStreakWidget
                   });
                 } else {
                   setScreen('registration');

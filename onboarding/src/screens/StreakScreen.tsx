@@ -4,18 +4,58 @@ import { AppLanguage, TRANSLATIONS } from '../i18n';
 
 interface StreakScreenProps {
   lang: AppLanguage;
+  streakCount?: number;
+  frozenDates?: number[];
+  dayOffset?: number;
   onContinue: () => void;
 }
 
-export function StreakScreen({ lang, onContinue }: StreakScreenProps) {
+const WEEKDAYS_UK = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+const WEEKDAYS_EN = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const MONTHS_UK = [
+  'січень',
+  'лютий',
+  'березень',
+  'квітень',
+  'травень',
+  'червень',
+  'липень',
+  'серпень',
+  'вересень',
+  'жовтень',
+  'листопад',
+  'грудень'
+];
+const MONTHS_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December'
+];
+
+export function StreakScreen({
+  lang,
+  streakCount = 1,
+  frozenDates = [],
+  dayOffset = 0,
+  onContinue
+}: StreakScreenProps) {
   const t = TRANSLATIONS[lang].streakStep;
   const [sharedFeedback, setSharedFeedback] = useState(false);
 
   const handleShare = async () => {
     const shareText =
       lang === 'en'
-        ? 'I just lit my Day 1 flame in TIME CAPITAL!'
-        : 'Я щойно запалив вогник 1 дня серії в TIME CAPITAL!';
+        ? `I just lit my Day ${streakCount} flame in TIME CAPITAL!`
+        : `Я щойно запалив вогник ${streakCount} дня серії в TIME CAPITAL!`;
     try {
       if (navigator.share) {
         await navigator.share({ title: 'TIME CAPITAL', text: shareText });
@@ -29,18 +69,38 @@ export function StreakScreen({ lang, onContinue }: StreakScreenProps) {
     setTimeout(() => setSharedFeedback(false), 1800);
   };
 
-  const weekDays = useMemo(() => {
-    const today = new Date();
-    return Array.from({ length: 7 }, (_, idx) => {
-      const d = new Date(today);
-      d.setDate(today.getDate() - (6 - idx));
-      return {
-        label: t.weekdays[d.getDay()],
-        dateNum: d.getDate(),
-        isToday: idx === 6
-      };
-    });
-  }, [t.weekdays]);
+  const today = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + dayOffset);
+    return d;
+  }, [dayOffset]);
+
+  const viewYear = today.getFullYear();
+  const viewMonth = today.getMonth();
+  const todayDate = today.getDate();
+
+  const calendarCells = useMemo(() => {
+    const firstDay = new Date(viewYear, viewMonth, 1);
+    const startOffset = (firstDay.getDay() + 6) % 7;
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const cells: Array<number | null> = [];
+    for (let i = 0; i < startOffset; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+    return cells;
+  }, [viewYear, viewMonth]);
+
+  const isDateInStreak = (day: number | null) => {
+    if (day === null || streakCount <= 0) return false;
+    const cellTime = new Date(viewYear, viewMonth, day).getTime();
+    const diffDays = Math.round((today.getTime() - cellTime) / 86400000);
+    return diffDays >= 0 && diffDays < streakCount;
+  };
+
+  const isDateFrozen = (day: number | null) => {
+    if (day === null) return false;
+    return frozenDates.includes(day);
+  };
 
   return (
     <section className="relative z-10 flex flex-1 min-h-0 flex-col justify-between px-5 pb-2 pt-3">
@@ -182,7 +242,7 @@ export function StreakScreen({ lang, onContinue }: StreakScreenProps) {
           className="flex items-baseline justify-center gap-2.5"
         >
           <span className="bg-gradient-to-b from-amber-200 via-amber-400 to-orange-500 bg-clip-text text-[2.7rem] font-black leading-none text-transparent drop-shadow-[0_4px_18px_rgba(249,115,22,0.45)]">
-            1
+            {streakCount}
           </span>
           <span className="bg-gradient-to-r from-amber-200 to-orange-400 bg-clip-text text-[1.15rem] font-black uppercase tracking-widest text-transparent drop-shadow-[0_2px_12px_rgba(249,115,22,0.35)]">
             {t.dayStreak}
@@ -207,45 +267,100 @@ export function StreakScreen({ lang, onContinue }: StreakScreenProps) {
           {t.subtitle}
         </motion.p>
 
-        {/* 7-Day Week Strip */}
+        {/* Monthly Streak Calendar with Next-Day Ignition Animation */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 2.6, duration: 0.4 }}
-          className="tc-card mt-6 w-full max-w-sm p-3.5"
+          transition={{ delay: 2.55, duration: 0.4 }}
+          className="tc-card mt-5 w-full max-w-sm p-3.5"
         >
-          <div className="mb-2.5 flex items-center justify-between text-[0.66rem] font-extrabold uppercase tracking-wider">
-            <span className="text-white/55">{t.weekHeader}</span>
-            <span className="font-mono text-amber-300">1/7</span>
+          <div className="mb-2.5 flex items-center justify-between px-1">
+            <span className="text-[0.8rem] font-extrabold capitalize text-white">
+              {lang === 'en' ? MONTHS_EN[viewMonth] : MONTHS_UK[viewMonth]} {viewYear}
+              {lang === 'en' ? '' : ' р.'}
+            </span>
+            <span className="font-mono text-[0.7rem] font-extrabold text-amber-300">
+              🔥 {streakCount} {lang === 'en' ? 'd' : 'дн.'}
+            </span>
           </div>
 
-          <div className="grid grid-cols-7 gap-1.5">
-            {weekDays.map((day, idx) => (
-              <motion.div
-                key={`${day.label}-${day.dateNum}`}
-                initial={day.isToday ? { scale: 0.85 } : undefined}
-                animate={day.isToday ? { scale: 1 } : undefined}
-                transition={day.isToday ? { delay: 2.75, type: 'spring', stiffness: 260, damping: 16 } : undefined}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl border py-2 ${
-                  day.isToday
-                    ? 'border-amber-400/70 bg-amber-500/15 shadow-[0_0_18px_rgba(245,158,11,0.28)]'
-                    : 'border-white/8 bg-black/35'
-                }`}
-              >
-                <span
-                  className={`text-[0.65rem] font-bold ${
-                    day.isToday ? 'text-amber-300' : 'text-white/45'
-                  }`}
-                >
-                  {day.label} {day.dateNum}
-                </span>
-                {day.isToday ? (
-                  <span className="text-sm leading-none">🔥</span>
-                ) : (
-                  <span className="text-[0.7rem] text-white/25">-</span>
-                )}
-              </motion.div>
+          <div className="grid grid-cols-7 gap-y-1.5 text-center">
+            {(lang === 'en' ? WEEKDAYS_EN : WEEKDAYS_UK).map((wd) => (
+              <span key={wd} className="pb-0.5 text-[0.62rem] font-bold text-white/45">
+                {wd}
+              </span>
             ))}
+            {calendarCells.map((day, idx) => {
+              if (day === null) return <span key={`empty-${idx}`} className="h-7" />;
+              const isFrozen = isDateFrozen(day);
+              const isFire = !isFrozen && isDateInStreak(day);
+              const isTodayCell = day === todayDate;
+
+              const col = idx % 7;
+              const prevDay = col > 0 ? calendarCells[idx - 1] : null;
+              const nextDay =
+                col < 6 && idx + 1 < calendarCells.length ? calendarCells[idx + 1] : null;
+
+              const prevFire = !isDateFrozen(prevDay) && isDateInStreak(prevDay);
+              const nextFire = !isDateFrozen(nextDay) && isDateInStreak(nextDay);
+
+              if (!isFire && !isFrozen) {
+                return (
+                  <span
+                    key={day}
+                    className="mx-auto flex h-7 w-7 items-center justify-center rounded-full font-mono text-[0.7rem] font-bold text-white/45"
+                  >
+                    {day}
+                  </span>
+                );
+              }
+
+              if (isFrozen) {
+                return (
+                  <div key={day} className="relative flex h-7 items-center justify-center">
+                    <div className="relative z-10 flex h-7 w-7 items-center justify-center rounded-full border border-cyan-200/80 bg-gradient-to-b from-sky-300 via-cyan-400 to-blue-500 font-mono text-[0.72rem] font-black text-white shadow-[0_0_12px_rgba(56,189,248,0.55)]">
+                      <span>{day}</span>
+                      <span className="pointer-events-none absolute -bottom-1 -right-1 text-[8px] leading-none">
+                        ❄️
+                      </span>
+                    </div>
+                  </div>
+                );
+              }
+
+              const isSingleFire = !prevFire && !nextFire;
+              const shapeClass = isSingleFire
+                ? 'mx-auto w-7 rounded-full border border-amber-200/60'
+                : !prevFire && nextFire
+                  ? 'rounded-l-full border-y border-l border-amber-200/60'
+                  : prevFire && !nextFire
+                    ? 'rounded-r-full border-y border-r border-amber-200/60'
+                    : 'rounded-none border-y border-amber-200/60';
+
+              return (
+                <div key={day} className="relative flex h-7 items-center justify-center">
+                  <motion.div
+                    initial={isTodayCell ? { scale: 0.55, opacity: 0.2 } : undefined}
+                    animate={isTodayCell ? { scale: [0.55, 1.18, 1], opacity: 1 } : undefined}
+                    transition={
+                      isTodayCell
+                        ? { delay: 2.75, duration: 0.55, times: [0, 0.6, 1], ease: [0.22, 1, 0.36, 1] }
+                        : undefined
+                    }
+                    className={`relative z-10 flex h-7 w-full items-center justify-center bg-gradient-to-b from-amber-400 to-orange-500 font-mono text-[0.72rem] font-black text-white shadow-[0_0_12px_rgba(245,158,11,0.35)] ${shapeClass}`}
+                  >
+                    {prevFire && nextFire && day % 2 === 0 && (
+                      <span className="pointer-events-none absolute -top-0.5 right-0.5 text-[6px] text-amber-100/90">
+                        ✦
+                      </span>
+                    )}
+                    <span className="relative z-10 drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]">
+                      {day}
+                    </span>
+                  </motion.div>
+                </div>
+              );
+            })}
           </div>
         </motion.div>
       </div>

@@ -74,7 +74,7 @@ export function SettingsModal({
       <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {/* Header */}
-      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-3.5">
+      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/10 px-5 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
         <span className="w-14" />
         <h1 className="text-[1.02rem] font-extrabold tracking-tight text-white">
           Налаштування

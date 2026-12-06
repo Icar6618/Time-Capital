@@ -208,7 +208,7 @@ export function TimersModal({ onClose }: TimersModalProps) {
       <div className="pointer-events-none absolute left-1/2 top-10 h-64 w-64 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {/* Header */}
-      <header className="relative z-20 flex shrink-0 items-center justify-between px-4 pb-2.5 pt-3.5">
+      <header className="relative z-20 flex shrink-0 items-center justify-between px-4 pb-2.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
         <div className="flex items-center gap-3">
           <button
             type="button"

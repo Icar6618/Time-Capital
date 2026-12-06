@@ -13,6 +13,7 @@ interface CalendarEventItem {
 }
 
 interface LifeCalendarModalProps {
+  onOpenWeekSchedule?: (weekOffset: number) => void;
   onClose: () => void;
 }
 
@@ -108,11 +109,13 @@ function buildMonthGridSundayFirst(year: number, month: number): { date: Date; i
   });
 }
 
-export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
+export function LifeCalendarModal({ onOpenWeekSchedule, onClose }: LifeCalendarModalProps) {
   const [activeTab, setActiveTab] = useState<CalendarTab>('life');
 
   // Life Weeks Matrix state
-  const [birthDate, setBirthDate] = useState('1998-05-14');
+  const [birthDate, setBirthDate] = useState(
+    () => localStorage.getItem('tc3_birth_date') || '2003-02-02'
+  );
   const [targetAge, setTargetAge] = useState(80);
   const [isAgePickerOpen, setIsAgePickerOpen] = useState(false);
   const targetDate = useMemo(() => {
@@ -161,7 +164,14 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
   };
 
   const applyPickedDate = (iso: string) => {
-    if (pickerTarget === 'birth') setBirthDate(iso);
+    if (pickerTarget === 'birth') {
+      setBirthDate(iso);
+      try {
+        localStorage.setItem('tc3_birth_date', iso);
+      } catch {
+        // ignore
+      }
+    }
     else if (pickerTarget === 'target') setTargetDate(iso);
     else if (pickerTarget === 'event') setEventDateKey(iso);
     setPickerTarget(null);
@@ -342,7 +352,13 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
                 key={w}
                 type="button"
                 disabled={isPast}
-                onClick={() => openWeekPlanner(globalIdx)}
+                onClick={() => {
+                  if (onOpenWeekSchedule) {
+                    onOpenWeekSchedule(globalIdx - lifeStats.currentWeekIdx);
+                  } else {
+                    openWeekPlanner(globalIdx);
+                  }
+                }}
                 title={
                   isCurrent
                     ? `Поточний тиждень #${globalIdx + 1}`
@@ -411,7 +427,7 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
 
       {/* Top Header */}
       {activeTab === 'life' ? (
-        <header className="relative z-20 flex shrink-0 items-center justify-between px-4 pb-2 pt-3.5">
+        <header className="relative z-20 flex shrink-0 items-center justify-between px-4 pb-2 pt-[max(env(safe-area-inset-top,0px),42px)]">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -443,7 +459,7 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
           </span>
         </header>
       ) : (
-        <header className="relative z-20 flex shrink-0 items-center justify-between px-4 pb-2 pt-3.5">
+        <header className="relative z-20 flex shrink-0 items-center justify-between px-4 pb-2 pt-[max(env(safe-area-inset-top,0px),42px)]">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -728,6 +744,39 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
               </p>
             </div>
 
+            {/* Matrix Legend */}
+            <div className="grid grid-cols-2 gap-2.5 border-b border-white/10 pb-3.5 pt-1 text-[0.7rem]">
+              <div className="flex items-center gap-2 text-white/60">
+                <span className="flex h-4 w-4 items-center justify-center rounded-[4px] border border-purple-500/40 bg-purple-900/35 text-purple-300">
+                  <svg
+                    width="8"
+                    height="8"
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  >
+                    <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
+                    <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
+                  </svg>
+                </span>
+                <span>Прожитий тиждень</span>
+              </div>
+              <div className="flex items-center gap-2 text-white/80">
+                <span className="h-4 w-4 rounded-[4px] border border-purple-200 bg-[#9d6bff] shadow-[0_0_8px_rgba(168,85,247,0.85)]" />
+                <span>Поточний [ЗАРАЗ]</span>
+              </div>
+              <div className="flex items-center gap-2 text-emerald-300">
+                <span className="h-4 w-4 rounded-[4px] border border-emerald-400/80 bg-emerald-500/20" />
+                <span>Запланований</span>
+              </div>
+              <div className="flex items-center gap-2 text-white/55">
+                <span className="h-4 w-4 rounded-[4px] border border-white/10 bg-white/[0.04]" />
+                <span>Майбутній тиждень</span>
+              </div>
+            </div>
+
             {/* Collapsible Роки 0–15 */}
             <div className="rounded-2xl border border-white/10 bg-black/35">
               <button
@@ -831,39 +880,6 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
                   { length: Math.max(1, lifeStats.totalYears - visibleMainStart + 1) },
                   (_, i) => renderYearWeekGrid(visibleMainStart + i)
                 )}
-              </div>
-
-              {/* Matrix Legend */}
-              <div className="grid grid-cols-2 gap-2.5 border-t border-white/10 pt-3.5 text-[0.7rem]">
-                <div className="flex items-center gap-2 text-white/60">
-                  <span className="flex h-4 w-4 items-center justify-center rounded-[4px] border border-purple-500/40 bg-purple-900/35 text-purple-300">
-                    <svg
-                      width="8"
-                      height="8"
-                      viewBox="0 0 12 12"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                    >
-                      <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
-                      <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
-                    </svg>
-                  </span>
-                  <span>Прожитий тиждень</span>
-                </div>
-                <div className="flex items-center gap-2 text-white/80">
-                  <span className="h-4 w-4 rounded-[4px] border border-purple-200 bg-[#9d6bff] shadow-[0_0_8px_rgba(168,85,247,0.85)]" />
-                  <span>Поточний [ЗАРАЗ]</span>
-                </div>
-                <div className="flex items-center gap-2 text-emerald-300">
-                  <span className="h-4 w-4 rounded-[4px] border border-emerald-400/80 bg-emerald-500/20" />
-                  <span>Запланований</span>
-                </div>
-                <div className="flex items-center gap-2 text-white/55">
-                  <span className="h-4 w-4 rounded-[4px] border border-white/10 bg-white/[0.04]" />
-                  <span>Майбутній тиждень</span>
-                </div>
               </div>
             </div>
           </div>
@@ -1233,80 +1249,7 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
         </div>
       )}
 
-      {/* Bottom Mode Switcher: Життя | Рік | Місяць | Тиждень | День */}
-      <footer className="relative z-20 grid shrink-0 grid-cols-5 border-t border-white/10 bg-[#0c061b]/95 px-2 py-2 backdrop-blur-xl">
-        {(
-          [
-            { id: 'life', label: 'Життя' },
-            { id: 'year', label: 'Рік' },
-            { id: 'month', label: 'Місяць' },
-            { id: 'week', label: 'Тиждень' },
-            { id: 'day', label: 'День' }
-          ] as { id: CalendarTab; label: string }[]
-        ).map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex cursor-pointer flex-col items-center gap-1 py-0.5 transition-colors ${
-                active ? 'text-purple-300' : 'text-white/40 hover:text-white/75'
-              }`}
-            >
-              {tab.id === 'life' && (
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                  <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                  <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                  <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                </svg>
-              )}
-              {tab.id === 'year' && (
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="4" width="18" height="17" rx="3" />
-                  <circle cx="8" cy="10" r="1" fill="currentColor" />
-                  <circle cx="12" cy="10" r="1" fill="currentColor" />
-                  <circle cx="16" cy="10" r="1" fill="currentColor" />
-                  <circle cx="8" cy="15" r="1" fill="currentColor" />
-                  <circle cx="12" cy="15" r="1" fill="currentColor" />
-                  <circle cx="16" cy="15" r="1" fill="currentColor" />
-                </svg>
-              )}
-              {tab.id === 'month' && (
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="4" width="18" height="17" rx="3" />
-                  <line x1="7" y1="10" x2="17" y2="10" />
-                  <line x1="7" y1="15" x2="14" y2="15" />
-                </svg>
-              )}
-              {tab.id === 'week' && (
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="4" width="18" height="17" rx="3" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
-              )}
-              {tab.id === 'day' && (
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="4" width="18" height="17" rx="3" />
-                  <text
-                    x="12"
-                    y="16"
-                    textAnchor="middle"
-                    fontSize="9"
-                    fontWeight="bold"
-                    fill="currentColor"
-                    stroke="none"
-                  >
-                    {nowTime.getDate()}
-                  </text>
-                </svg>
-              )}
-              <span className="text-[0.65rem] font-bold">{tab.label}</span>
-            </button>
-          );
-        })}
-      </footer>
+      {/* Life Calendar is focused purely on Life Weeks; Day/Week/Month/Year live in ScheduleView */}
 
       {/* Week Goal Planner Modal (on tapping a future week square in Матриця тижнів) */}
       <AnimatePresence>

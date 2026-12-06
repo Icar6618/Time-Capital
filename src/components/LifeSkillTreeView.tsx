@@ -1,0 +1,1464 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  SkillDifficulty,
+  SkillNode,
+  SkillNodeType
+} from '../data/skillTreeData';
+import { ALL_300_SKILL_NODES } from '../data/challenges300';
+
+interface LifeSkillTreeViewProps {
+  initialOpenQuestId?: string | null;
+  onClearInitialQuest?: () => void;
+  onClaimReward?: (addXp: number, addTime: number) => void;
+  onQuestCompleted?: (questNodeId: string) => void;
+  onAddToSchedule?: (task: {
+    dateKey: string;
+    title: string;
+    startTime: string;
+    durationMin: number;
+    questNodeId?: string;
+  }) => void;
+}
+
+type NodeStatus = 'locked' | 'available' | 'completed';
+
+interface VerificationState {
+  checks: [boolean, boolean, boolean];
+  proofNote: string;
+  photos?: string[];
+  videoUrl?: string;
+  audioUrl?: string;
+  screenshotUrl?: string;
+}
+
+const STORAGE_NODES_KEY = 'tc3_skill_tree_nodes_v4_web';
+const STORAGE_COMPLETED_KEY = 'tc3_skill_tree_completed_v4_web';
+
+const DIFFICULTY_BADGE: Record<SkillDifficulty, { cls: string; xp: number; time: number }> = {
+  Beginner: {
+    cls: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300',
+    xp: 60,
+    time: 120
+  },
+  Intermediate: {
+    cls: 'border-amber-400/55 bg-amber-500/15 text-amber-300',
+    xp: 160,
+    time: 320
+  },
+  Hardcore: {
+    cls: 'border-rose-500/70 bg-rose-500/20 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.35)]',
+    xp: 450,
+    time: 1000
+  }
+};
+
+export function LifeSkillTreeView({
+  initialOpenQuestId,
+  onClearInitialQuest,
+  onClaimReward,
+  onQuestCompleted,
+  onAddToSchedule
+}: LifeSkillTreeViewProps) {
+  const [nodes, setNodes] = useState<SkillNode[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_NODES_KEY);
+      return raw ? (JSON.parse(raw) as SkillNode[]) : ALL_300_SKILL_NODES;
+    } catch {
+      return ALL_300_SKILL_NODES;
+    }
+  });
+
+  const [completedIds, setCompletedIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_COMPLETED_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : ['hub'];
+    } catch {
+      return ['hub'];
+    }
+  });
+
+  // Viewport Pan & Zoom
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(0.42);
+  const isDraggingRef = useRef(false);
+  const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+
+  // Filters & Search
+  const [search, setSearch] = useState('');
+  const [branchFilter, setBranchFilter] = useState<string>('Усі');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'available' | 'completed'>('all');
+  const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
+
+  // Quest Details Modal + 3-step verification + schedule picker
+  const [selectedNode, setSelectedNode] = useState<SkillNode | null>(null);
+  const [verifications, setVerifications] = useState<Record<string, VerificationState>>({});
+  const [isSchedulePickerOpen, setIsSchedulePickerOpen] = useState(false);
+  const [scheduleDate, setScheduleDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [scheduleTime, setScheduleTime] = useState('10:00');
+  const [activeSubPicker, setActiveSubPicker] = useState<'date' | 'time' | null>(null);
+  const [calMonthDate, setCalMonthDate] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+
+  // Editor Modal (+ Add Node) & Import/Export toast
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newCategory, setNewCategory] = useState('Кулінарія');
+  const [newDescription, setNewDescription] = useState('');
+  const [newParentId, setNewParentId] = useState('hub');
+  const [newType, setNewType] = useState<SkillNodeType>('normal');
+  const [newDifficulty, setNewDifficulty] = useState<SkillDifficulty>('Beginner');
+  const [newIcon, setNewIcon] = useState('🎯');
+  const [newX, setNewX] = useState(0);
+  const [newY, setNewY] = useState(-180);
+  const [openDropdown, setOpenDropdown] = useState<
+    'parent' | 'category' | 'type' | 'difficulty' | null
+  >(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_NODES_KEY, JSON.stringify(nodes));
+    } catch {
+      // ignore
+    }
+  }, [nodes]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_COMPLETED_KEY, JSON.stringify(completedIds));
+    } catch {
+      // ignore
+    }
+  }, [completedIds]);
+
+  useEffect(() => {
+    if (!initialOpenQuestId) return;
+    const found = nodes.find((n) => n.id === initialOpenQuestId);
+    if (found) {
+      setZoom(0.95);
+      setPan({ x: -found.x * 0.95, y: -found.y * 0.95 });
+      setFocusedNodeId(found.id);
+      setSelectedNode(found);
+      onClearInitialQuest?.();
+    }
+  }, [initialOpenQuestId, nodes, onClearInitialQuest]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2400);
+  };
+
+  const completedSet = useMemo(() => new Set(completedIds), [completedIds]);
+
+  // Bidirectional adjacency map so player can move in any direction across connected quests
+  const adjacency = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    const link = (a: string, b: string) => {
+      if (!map.has(a)) map.set(a, new Set());
+      if (!map.has(b)) map.set(b, new Set());
+      map.get(a)!.add(b);
+      map.get(b)!.add(a);
+    };
+    for (const node of nodes) {
+      for (const pid of node.parentIds) {
+        link(node.id, pid);
+      }
+    }
+    return map;
+  }, [nodes]);
+
+  const getNodeStatus = (node: SkillNode): NodeStatus => {
+    if (completedSet.has(node.id)) return 'completed';
+    const neighbors = adjacency.get(node.id);
+    if (!neighbors || neighbors.size === 0) return 'available';
+    for (const nid of neighbors) {
+      if (completedSet.has(nid)) return 'available';
+    }
+    return 'locked';
+  };
+
+  const branches = useMemo(() => {
+    const cats = Array.from(new Set(nodes.map((n) => n.category).filter((c) => c !== 'Старт')));
+    return ['Усі', ...cats];
+  }, [nodes]);
+
+  const searchMatches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    return nodes
+      .filter((n) =>
+        `${n.title} ${n.category} ${n.tags.join(' ')}`.toLowerCase().includes(q)
+      )
+      .slice(0, 5);
+  }, [nodes, search]);
+
+  const centerOnNode = (node: SkillNode) => {
+    setZoom(0.95);
+    setPan({ x: -node.x * 0.95, y: -node.y * 0.95 });
+    setFocusedNodeId(node.id);
+    setSearch('');
+  };
+
+  // Pointer Pan handlers
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    isDraggingRef.current = true;
+    dragStartRef.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    setPan({ x: dragStartRef.current.panX + dx, y: dragStartRef.current.panY + dy });
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    isDraggingRef.current = false;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.15 : 0.85;
+    setZoom((z) => Math.min(1.6, Math.max(0.05, Number((z * factor).toFixed(3)))));
+  };
+
+  // 3-Step Verification helpers
+  const getVerification = (nodeId: string): VerificationState =>
+    verifications[nodeId] ?? { checks: [false, false, false], proofNote: '' };
+
+  const toggleVerificationStep = (nodeId: string, stepIdx: 0 | 1 | 2) => {
+    setVerifications((prev) => {
+      const cur = prev[nodeId] ?? { checks: [false, false, false], proofNote: '' };
+      const nextChecks: [boolean, boolean, boolean] = [...cur.checks] as [
+        boolean,
+        boolean,
+        boolean
+      ];
+      nextChecks[stepIdx] = !nextChecks[stepIdx];
+      return { ...prev, [nodeId]: { ...cur, checks: nextChecks } };
+    });
+  };
+
+  const handleCompleteMission = (node: SkillNode) => {
+    const v = getVerification(node.id);
+    const all3Checked = v.checks[0] && v.checks[1] && v.checks[2];
+    const hasProof = v.proofNote.trim().length >= 5;
+    if (!all3Checked || !hasProof) return;
+
+    if (!completedSet.has(node.id)) {
+      setCompletedIds((prev) => [...prev, node.id]);
+      const reward = DIFFICULTY_BADGE[node.difficulty];
+      onClaimReward?.(reward.xp, reward.time);
+      onQuestCompleted?.(node.id);
+      showToast(`✨ Місію «${node.title}» виконано! (+${reward.xp} XP)`);
+    }
+    setSelectedNode(null);
+  };
+
+  // Add Node in Editor
+  const handleAddNode = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim() || !newDescription.trim()) return;
+    const id = `custom_${Date.now()}`;
+    const created: SkillNode = {
+      id,
+      x: Number(newX) || 0,
+      y: Number(newY) || -180,
+      parentIds: [newParentId],
+      category: newCategory,
+      title: newTitle.trim(),
+      description: newDescription.trim(),
+      type: newType,
+      difficulty: newDifficulty,
+      icon: newIcon.trim() || '🎯',
+      tags: ['#власний'],
+      verificationSteps: [
+        'Підготувати все необхідне та розпочати',
+        'Виконати основний критерій квесту',
+        'Зафіксувати результат та власні враження'
+      ]
+    };
+    setNodes((prev) => [...prev, created]);
+    setIsEditorOpen(false);
+    setNewTitle('');
+    setNewDescription('');
+    centerOnNode(created);
+    showToast(`🌳 Вузол «${created.title}» додано на мапу!`);
+  };
+
+  // Export / Import JSON
+  const handleExportJson = () => {
+    const payload = JSON.stringify({ nodes, completedIds }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'life-skill-tree.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('📤 Мапу експортовано в JSON');
+  };
+
+  const handleImportJson = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (Array.isArray(parsed.nodes)) {
+          setNodes(parsed.nodes);
+          if (Array.isArray(parsed.completedIds)) setCompletedIds(parsed.completedIds);
+          showToast('📥 Мапу успішно імпортовано!');
+        }
+      } catch {
+        showToast('⚠️ Помилка формату JSON');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  // Edges computation
+  const edges = useMemo(() => {
+    const map = new Map(nodes.map((n) => [n.id, n]));
+    const list: { from: SkillNode; to: SkillNode; state: NodeStatus }[] = [];
+    for (const node of nodes) {
+      const toStatus = getNodeStatus(node);
+      for (const pid of node.parentIds) {
+        const parent = map.get(pid);
+        if (!parent) continue;
+        const fromDone = completedSet.has(parent.id);
+        const state: NodeStatus =
+          fromDone && toStatus === 'completed'
+            ? 'completed'
+            : fromDone || toStatus === 'completed'
+              ? 'available'
+              : 'locked';
+        list.push({ from: parent, to: node, state });
+      }
+    }
+    return list;
+  }, [nodes, completedSet]);
+
+  const completedCount = completedIds.filter((id) => id !== 'hub').length;
+  const totalCount = Math.max(1, nodes.length - 1);
+
+  return (
+    <div className="flex flex-col gap-3 pb-4">
+      {/* Top Bar: Search + Editor + Export/Import */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex-1">
+            <div className="flex items-center gap-2 rounded-2xl border border-white/12 bg-black/45 px-3 py-2 focus-within:border-purple-400/65">
+              <span className="text-xs text-white/45">🔍</span>
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Знайти квест на мапі..."
+                className="w-full bg-transparent text-[0.78rem] text-white placeholder:text-white/35 focus:outline-none"
+              />
+            </div>
+
+            {searchMatches.length > 0 && (
+              <div className="absolute left-0 right-0 top-11 z-40 overflow-hidden rounded-2xl border border-purple-400/40 bg-[#120824]/95 shadow-2xl backdrop-blur-xl">
+                {searchMatches.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => centerOnNode(m)}
+                    className="flex w-full cursor-pointer items-center justify-between border-b border-white/8 px-3 py-2 text-left text-[0.76rem] last:border-b-0 hover:bg-purple-500/20"
+                  >
+                    <span className="font-bold text-white">
+                      {m.icon} {m.title}
+                    </span>
+                    <span className="text-[0.65rem] text-purple-300">{m.category}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsEditorOpen(true)}
+            className="shrink-0 cursor-pointer rounded-2xl border border-purple-300/55 bg-purple-600/35 px-3 py-2 text-[0.72rem] font-extrabold text-white shadow-[0_0_14px_rgba(139,92,246,0.4)] hover:bg-purple-600/50"
+          >
+            + Вузол
+          </button>
+        </div>
+
+        {/* Branch + Status Filters */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+          {branches.map((b) => (
+            <button
+              key={b}
+              type="button"
+              onClick={() => setBranchFilter(b)}
+              className={`shrink-0 whitespace-nowrap cursor-pointer rounded-full border px-2.5 py-1 text-[0.68rem] font-bold transition-all ${
+                branchFilter === b
+                  ? 'border-purple-300/70 bg-purple-600/40 text-white'
+                  : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white'
+              }`}
+            >
+              {b}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            {(
+              [
+                { id: 'all', label: 'Усі' },
+                { id: 'available', label: 'Доступні' },
+                { id: 'completed', label: 'Мій маршрут' }
+              ] as const
+            ).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setStatusFilter(s.id)}
+                className={`cursor-pointer rounded-full border px-2.5 py-1 text-[0.66rem] font-bold transition-all ${
+                  statusFilter === s.id
+                    ? 'border-amber-400/65 bg-amber-500/20 text-amber-200'
+                    : 'border-white/10 bg-white/[0.03] text-white/55 hover:text-white'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="shrink-0 rounded-full border border-amber-400/30 bg-black/50 px-2.5 py-1 font-mono text-[0.66rem] font-bold text-amber-300">
+            ⭐ Пройдено: {completedCount}/{totalCount}
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive Pan/Zoom RPG Canvas */}
+      <div
+        ref={viewportRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onWheel={handleWheel}
+        className="relative h-[72vh] min-h-[620px] w-full touch-none select-none overflow-hidden rounded-3xl border border-purple-400/25 bg-[#070311] shadow-[inset_0_0_60px_rgba(88,28,135,0.28)]"
+        style={{
+          backgroundImage:
+            'radial-gradient(rgba(168,85,247,0.16) 1px, transparent 1px)',
+          backgroundSize: '24px 24px',
+          backgroundPosition: `${pan.x}px ${pan.y}px`
+        }}
+      >
+        {/* Zoom Controls (Top Right) */}
+        <div className="absolute right-3 top-3 z-20 flex items-center gap-1 rounded-full border border-white/12 bg-black/65 p-1 backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.max(0.05, Number((z * 0.72).toFixed(3))))}
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-sm font-black text-white/80 hover:bg-white/10"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPan({ x: 0, y: 0 });
+              setZoom(0.42);
+            }}
+            className="cursor-pointer px-1.5 font-mono text-[0.66rem] font-bold text-purple-200 hover:text-white"
+          >
+            ⌖
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.min(1.6, Number((z * 1.28).toFixed(3))))}
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-sm font-black text-white/80 hover:bg-white/10"
+          >
+            +
+          </button>
+        </div>
+
+        {/* Transformed World Container (Origin at center of canvas) */}
+        <div
+          className="absolute left-1/2 top-1/2"
+          style={{
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+            transformOrigin: '0 0'
+          }}
+        >
+          {/* SVG Edges */}
+          <svg
+            width="6400"
+            height="6400"
+            viewBox="-3200 -3200 6400 6400"
+            className="pointer-events-none absolute -left-[3200px] -top-[3200px] overflow-visible"
+          >
+            {edges.map(({ from, to, state }) => {
+              const dimmed =
+                branchFilter !== 'Усі' &&
+                to.category !== branchFilter &&
+                from.category !== branchFilter;
+              const stroke =
+                state === 'completed'
+                  ? '#f59e0b'
+                  : state === 'available'
+                    ? '#a855f7'
+                    : 'rgba(255,255,255,0.14)';
+              return (
+                <line
+                  key={`${from.id}-${to.id}`}
+                  x1={from.x}
+                  y1={from.y}
+                  x2={to.x}
+                  y2={to.y}
+                  stroke={stroke}
+                  strokeWidth={state === 'completed' ? 4 : state === 'available' ? 2.5 : 1.8}
+                  strokeDasharray={state === 'locked' ? '5 5' : undefined}
+                  opacity={dimmed ? 0.15 : 1}
+                  style={
+                    state === 'completed'
+                      ? { filter: 'drop-shadow(0 0 8px rgba(245,158,11,0.85))' }
+                      : undefined
+                  }
+                />
+              );
+            })}
+          </svg>
+
+          {/* RPG Nodes */}
+          {nodes.map((node) => {
+            const status = getNodeStatus(node);
+            const isDimmedByBranch =
+              branchFilter !== 'Усі' && node.category !== branchFilter && node.id !== 'hub';
+            const isDimmedByStatus =
+              (statusFilter === 'available' && status !== 'available') ||
+              (statusFilter === 'completed' && status !== 'completed');
+            const dimmed = isDimmedByBranch || isDimmedByStatus;
+            const isFocused = focusedNodeId === node.id;
+            const isHardcore = node.difficulty === 'Hardcore' || node.type === 'boss';
+
+            const sizeCls =
+              node.type === 'boss'
+                ? 'h-16 w-16'
+                : node.type === 'milestone'
+                  ? 'h-12 w-12'
+                  : 'h-11 w-11';
+
+            const shapeCls =
+              node.type === 'milestone'
+                ? 'rotate-45 rounded-xl'
+                : node.type === 'boss'
+                  ? 'rounded-2xl'
+                  : 'rounded-full';
+
+            const stateCls =
+              status === 'completed'
+                ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-orange-600 text-white shadow-[0_0_24px_rgba(245,158,11,0.75)]'
+                : status === 'available'
+                  ? isHardcore
+                    ? 'border-rose-400 bg-rose-950/90 text-white shadow-[0_0_22px_rgba(244,63,94,0.75)] animate-pulse'
+                    : 'border-purple-300 bg-purple-950/90 text-white shadow-[0_0_20px_rgba(168,85,247,0.65)]'
+                  : 'border-white/15 bg-[#120b22]/90 text-white/35';
+
+            return (
+              <div
+                key={node.id}
+                style={{
+                  left: node.x,
+                  top: node.y,
+                  transform: 'translate(-50%, -50%)',
+                  opacity: dimmed ? 0.2 : 1
+                }}
+                className="absolute flex flex-col items-center"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedNode(node);
+                    setFocusedNodeId(node.id);
+                  }}
+                  className={`relative flex cursor-pointer items-center justify-center border-2 transition-transform hover:scale-110 ${sizeCls} ${shapeCls} ${stateCls} ${
+                    isFocused ? 'ring-4 ring-amber-300/60' : ''
+                  }`}
+                >
+                  <span
+                    className={`${node.type === 'milestone' ? '-rotate-45' : ''} ${
+                      node.type === 'boss' ? 'text-2xl' : 'text-lg'
+                    }`}
+                  >
+                    {status === 'locked' ? '🔒' : node.icon}
+                  </span>
+                </button>
+                <span
+                  className={`mt-2 max-w-[115px] truncate rounded-full bg-black/75 px-2 py-0.5 text-center text-[0.66rem] font-bold backdrop-blur-sm ${
+                    status === 'completed'
+                      ? 'text-amber-300'
+                      : isHardcore && status === 'available'
+                        ? 'text-rose-300'
+                        : 'text-white/80'
+                  }`}
+                >
+                  {node.title}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Toast */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="rounded-2xl border border-amber-400/45 bg-amber-500/15 px-3.5 py-2 text-center text-[0.76rem] font-bold text-amber-200"
+          >
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Quest Details & 3-Step Verification Modal */}
+      <AnimatePresence>
+        {selectedNode && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[95] mx-auto flex max-w-[430px] items-end justify-center bg-black/75 p-4 backdrop-blur-md sm:items-center"
+          >
+            {(() => {
+              const status = getNodeStatus(selectedNode);
+              const v = getVerification(selectedNode.id);
+              const checksDone = v.checks.filter(Boolean).length;
+              const canConfirm = checksDone === 3 && v.proofNote.trim().length >= 5;
+              const diff = DIFFICULTY_BADGE[selectedNode.difficulty];
+
+              return (
+                <motion.div
+                  initial={{ y: 24, scale: 0.96 }}
+                  animate={{ y: 0, scale: 1 }}
+                  exit={{ y: 24, scale: 0.96 }}
+                  className="tc-card max-h-[85vh] w-full space-y-3.5 overflow-y-auto border-purple-400/40 bg-[#100622]/95 p-5 shadow-2xl"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-black/45 text-2xl">
+                        {selectedNode.icon}
+                      </span>
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[0.65rem] font-extrabold uppercase tracking-wider text-purple-300">
+                            {selectedNode.category}
+                          </span>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[0.62rem] font-extrabold ${diff.cls}`}
+                          >
+                            {selectedNode.difficulty}
+                          </span>
+                        </div>
+                        <h3 className="mt-0.5 text-[1rem] font-extrabold text-white">
+                          {selectedNode.title}
+                        </h3>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedNode(null)}
+                      className="cursor-pointer text-white/50 hover:text-white"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <p className="text-[0.8rem] leading-relaxed text-white/75">
+                    {selectedNode.description}
+                  </p>
+
+                  {/* Add Quest to Schedule */}
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsSchedulePickerOpen((v) => !v)}
+                      className="flex w-full cursor-pointer items-center justify-between rounded-2xl border border-purple-400/35 bg-purple-500/12 px-3.5 py-2 text-[0.76rem] font-extrabold text-purple-200 transition-colors hover:bg-purple-500/20"
+                    >
+                      <span>📅 Додати завдання у свій розклад</span>
+                      <span className="text-[0.65rem]">{isSchedulePickerOpen ? '▲' : '▼'}</span>
+                    </button>
+
+                    {isSchedulePickerOpen && (
+                      <div className="space-y-2.5 rounded-2xl border border-white/10 bg-black/45 p-3">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <span className="block text-[0.64rem] font-bold text-white/55">
+                              Дата
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActiveSubPicker((p) => (p === 'date' ? null : 'date'))
+                              }
+                              className={`flex w-full cursor-pointer items-center justify-between rounded-xl border px-2.5 py-2 font-mono text-[0.76rem] font-bold transition-colors ${
+                                activeSubPicker === 'date'
+                                  ? 'border-purple-400/75 bg-purple-600/20 text-white shadow-[0_0_12px_rgba(168,85,247,0.35)]'
+                                  : 'border-white/12 bg-black/55 text-white hover:border-purple-400/45'
+                              }`}
+                            >
+                              <span>
+                                {scheduleDate.split('-').reverse().join('.')}
+                              </span>
+                              <span className="text-purple-300">📅</span>
+                            </button>
+                          </div>
+
+                          <div className="space-y-1">
+                            <span className="block text-[0.64rem] font-bold text-white/55">
+                              Час початку
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActiveSubPicker((p) => (p === 'time' ? null : 'time'))
+                              }
+                              className={`flex w-full cursor-pointer items-center justify-between rounded-xl border px-2.5 py-2 font-mono text-[0.76rem] font-bold transition-colors ${
+                                activeSubPicker === 'time'
+                                  ? 'border-purple-400/75 bg-purple-600/20 text-white shadow-[0_0_12px_rgba(168,85,247,0.35)]'
+                                  : 'border-white/12 bg-black/55 text-white hover:border-purple-400/45'
+                              }`}
+                            >
+                              <span>{scheduleTime}</span>
+                              <span className="text-purple-300">🕒</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Custom Purple Liquid Glass Calendar Picker */}
+                        {activeSubPicker === 'date' &&
+                          (() => {
+                            const y = calMonthDate.getFullYear();
+                            const m = calMonthDate.getMonth();
+                            const monthsUk = [
+                              'Січень',
+                              'Лютий',
+                              'Березень',
+                              'Квітень',
+                              'Травень',
+                              'Червень',
+                              'Липень',
+                              'Серпень',
+                              'Вересень',
+                              'Жовтень',
+                              'Листопад',
+                              'Грудень'
+                            ];
+                            const firstOffset = (new Date(y, m, 1).getDay() + 6) % 7;
+                            const totalDays = new Date(y, m + 1, 0).getDate();
+                            const cells: Array<number | null> = [
+                              ...Array(firstOffset).fill(null),
+                              ...Array.from({ length: totalDays }, (_, i) => i + 1)
+                            ];
+                            return (
+                              <div className="rounded-2xl border border-purple-400/40 bg-[#120726]/95 p-3 shadow-[0_12px_32px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+                                <div className="mb-2 flex items-center justify-between">
+                                  <button
+                                    type="button"
+                                    onClick={() => setCalMonthDate(new Date(y, m - 1, 1))}
+                                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-xs text-white/80 hover:border-purple-400/50"
+                                  >
+                                    ‹
+                                  </button>
+                                  <span className="text-[0.76rem] font-extrabold text-white">
+                                    {monthsUk[m]} {y}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setCalMonthDate(new Date(y, m + 1, 1))}
+                                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-xs text-white/80 hover:border-purple-400/50"
+                                  >
+                                    ›
+                                  </button>
+                                </div>
+                                <div className="grid grid-cols-7 gap-1 text-center">
+                                  {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'].map((wd) => (
+                                    <span
+                                      key={wd}
+                                      className="pb-1 text-[0.6rem] font-bold text-white/45"
+                                    >
+                                      {wd}
+                                    </span>
+                                  ))}
+                                  {cells.map((day, i) => {
+                                    if (!day) return <span key={`e-${i}`} />;
+                                    const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(
+                                      day
+                                    ).padStart(2, '0')}`;
+                                    const isSel = iso === scheduleDate;
+                                    return (
+                                      <button
+                                        key={iso}
+                                        type="button"
+                                        onClick={() => {
+                                          setScheduleDate(iso);
+                                          setActiveSubPicker(null);
+                                        }}
+                                        className={`mx-auto flex h-7 w-7 cursor-pointer items-center justify-center rounded-full font-mono text-[0.7rem] font-bold transition-all ${
+                                          isSel
+                                            ? 'bg-gradient-to-b from-[#9d6bff] to-[#6d28d9] text-white shadow-[0_0_14px_rgba(139,92,246,0.75)]'
+                                            : 'text-white/75 hover:bg-purple-500/25 hover:text-white'
+                                        }`}
+                                      >
+                                        {day}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })()}
+
+                        {/* Custom Purple Liquid Glass 2-Column Time Picker */}
+                        {activeSubPicker === 'time' &&
+                          (() => {
+                            const [curH, curM] = scheduleTime.split(':');
+                            const hours = Array.from({ length: 24 }, (_, i) =>
+                              String(i).padStart(2, '0')
+                            );
+                            const mins = Array.from({ length: 12 }, (_, i) =>
+                              String(i * 5).padStart(2, '0')
+                            );
+                            return (
+                              <div className="grid grid-cols-2 gap-2 rounded-2xl border border-purple-400/40 bg-[#120726]/95 p-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+                                <div>
+                                  <p className="mb-1 text-center text-[0.6rem] font-extrabold uppercase tracking-wider text-purple-300/80">
+                                    Години
+                                  </p>
+                                  <div className="max-h-36 space-y-1 overflow-y-auto pr-1 [scrollbar-width:none]">
+                                    {hours.map((h) => {
+                                      const active = h === curH;
+                                      return (
+                                        <button
+                                          key={h}
+                                          type="button"
+                                          onClick={() => setScheduleTime(`${h}:${curM}`)}
+                                          className={`w-full cursor-pointer rounded-xl py-1.5 font-mono text-[0.76rem] font-bold transition-all ${
+                                            active
+                                              ? 'bg-gradient-to-r from-[#8b5cf6] to-[#6d28d9] text-white shadow-[0_0_12px_rgba(139,92,246,0.55)]'
+                                              : 'text-white/65 hover:bg-white/[0.06] hover:text-white'
+                                          }`}
+                                        >
+                                          {h}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                                <div>
+                                  <p className="mb-1 text-center text-[0.6rem] font-extrabold uppercase tracking-wider text-purple-300/80">
+                                    Хвилини
+                                  </p>
+                                  <div className="max-h-36 space-y-1 overflow-y-auto pr-1 [scrollbar-width:none]">
+                                    {mins.map((m) => {
+                                      const active = m === curM;
+                                      return (
+                                        <button
+                                          key={m}
+                                          type="button"
+                                          onClick={() => {
+                                            setScheduleTime(`${curH}:${m}`);
+                                            setActiveSubPicker(null);
+                                          }}
+                                          className={`w-full cursor-pointer rounded-xl py-1.5 font-mono text-[0.76rem] font-bold transition-all ${
+                                            active
+                                              ? 'bg-gradient-to-r from-[#8b5cf6] to-[#6d28d9] text-white shadow-[0_0_12px_rgba(139,92,246,0.55)]'
+                                              : 'text-white/65 hover:bg-white/[0.06] hover:text-white'
+                                          }`}
+                                        >
+                                          {m}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })()}
+
+                        {(() => {
+                          const now = new Date();
+                          const todayIso = `${now.getFullYear()}-${String(
+                            now.getMonth() + 1
+                          ).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                          const [sh, sm] = scheduleTime.split(':').map(Number);
+                          const chosenMin = (sh || 0) * 60 + (sm || 0);
+                          const nowMin = now.getHours() * 60 + now.getMinutes();
+                          const isPastDate = scheduleDate < todayIso;
+                          const isPastTimeToday = scheduleDate === todayIso && chosenMin < nowMin;
+                          const isInvalidTime = isPastDate || isPastTimeToday;
+                          const nowLabel = `${String(now.getHours()).padStart(2, '0')}:${String(
+                            now.getMinutes()
+                          ).padStart(2, '0')}`;
+
+                          const tomorrow = new Date(now);
+                          tomorrow.setDate(now.getDate() + 1);
+                          const tomorrowIso = `${tomorrow.getFullYear()}-${String(
+                            tomorrow.getMonth() + 1
+                          ).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+
+                          return (
+                            <>
+                              {isInvalidTime && (
+                                <div className="space-y-2 rounded-xl border border-amber-400/45 bg-amber-500/12 p-2.5 text-[0.72rem] leading-snug text-amber-200">
+                                  <p>
+                                    ⚠️ Якщо плануєте виконати завдання сьогодні, час не може бути
+                                    меншим за поточний ({nowLabel}). Ви можете змінити час або
+                                    поставити завдання на завтра.
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => setScheduleDate(tomorrowIso)}
+                                    className="cursor-pointer rounded-full border border-purple-300/50 bg-purple-600/35 px-3 py-1 text-[0.68rem] font-extrabold text-white hover:bg-purple-600/55"
+                                  >
+                                    📅 Поставити на завтра
+                                  </button>
+                                </div>
+                              )}
+
+                              <button
+                                type="button"
+                                disabled={isInvalidTime}
+                                onClick={() => {
+                                  if (isInvalidTime) return;
+                                  onAddToSchedule?.({
+                                    dateKey: scheduleDate,
+                                    title: `${selectedNode.icon} ${selectedNode.title}`,
+                                    startTime: scheduleTime,
+                                    durationMin: 60,
+                                    questNodeId: selectedNode.id
+                                  });
+                                  setActiveSubPicker(null);
+                                  setIsSchedulePickerOpen(false);
+                                  showToast(
+                                    `📅 Додано в розклад на ${scheduleDate} о ${scheduleTime}`
+                                  );
+                                }}
+                                className="w-full cursor-pointer rounded-xl border border-purple-300/55 bg-purple-600/40 py-2 text-[0.74rem] font-extrabold text-white hover:bg-purple-600/55 disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                Запланувати в розкладі
+                              </button>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    )}
+                  </div>
+
+                  {status === 'locked' ? (
+                    <div className="rounded-2xl border border-white/12 bg-black/40 p-3.5 text-center text-[0.78rem] font-bold text-white/55">
+                      🔒 Заблоковано. Спочатку виконай попередній квест у цій гілці.
+                    </div>
+                  ) : status === 'completed' ? (
+                    <div className="rounded-2xl border border-amber-400/45 bg-amber-500/15 p-3.5 text-center text-[0.8rem] font-extrabold text-amber-200">
+                      ✅ Місію виконано! Шлях відкрито далі.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 rounded-2xl border border-white/12 bg-black/40 p-3.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[0.7rem] font-extrabold uppercase tracking-wider text-amber-300">
+                          Перевірка (3 обов’язкові дії)
+                        </span>
+                        <span className="font-mono text-[0.7rem] font-bold text-white/65">
+                          {checksDone}/3
+                        </span>
+                      </div>
+
+                      {selectedNode.verificationSteps.map((step, idx) => {
+                        const checked = v.checks[idx as 0 | 1 | 2];
+                        return (
+                          <button
+                            key={step}
+                            type="button"
+                            onClick={() =>
+                              toggleVerificationStep(selectedNode.id, idx as 0 | 1 | 2)
+                            }
+                            className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[0.76rem] transition-all ${
+                              checked
+                                ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-100'
+                                : 'border-white/10 bg-white/[0.03] text-white/75 hover:border-purple-400/40'
+                            }`}
+                          >
+                            <span
+                              className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border text-[0.65rem] font-black ${
+                                checked
+                                  ? 'border-emerald-300 bg-emerald-500 text-white'
+                                  : 'border-white/30 bg-black/30 text-transparent'
+                              }`}
+                            >
+                              ✓
+                            </span>
+                            <span>{step}</span>
+                          </button>
+                        );
+                      })}
+
+                      <input
+                        type="text"
+                        value={v.proofNote}
+                        onChange={(e) =>
+                          setVerifications((prev) => ({
+                            ...prev,
+                            [selectedNode.id]: { ...v, proofNote: e.target.value }
+                          }))
+                        }
+                        placeholder="Коротке підтвердження / враження (мін. 5 симв.)..."
+                        className="w-full rounded-xl border border-white/12 bg-black/50 px-3 py-2 text-[0.76rem] text-white placeholder:text-white/35 focus:border-amber-400/60 focus:outline-none"
+                      />
+
+                      {/* Rich Media Proofs: 4-5 Photos, Video, Audio, Screenshot */}
+                      <div className="space-y-2">
+                        <p className="text-[0.64rem] font-bold uppercase tracking-wider text-white/55">
+                          Докази (на вибір або все разом):
+                        </p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <label className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/12 bg-white/[0.04] px-2 py-1.5 text-[0.68rem] font-bold text-white/80 hover:border-purple-400/50">
+                            <span>📷 Фото ({v.photos?.length ?? 0}/5)</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              multiple
+                              className="hidden"
+                              onChange={(e) => {
+                                const files = Array.from(e.target.files ?? []).slice(
+                                  0,
+                                  5 - (v.photos?.length ?? 0)
+                                );
+                                const urls = files.map((f) => URL.createObjectURL(f));
+                                if (urls.length > 0) {
+                                  setVerifications((prev) => ({
+                                    ...prev,
+                                    [selectedNode.id]: {
+                                      ...v,
+                                      photos: [...(v.photos ?? []), ...urls].slice(0, 5)
+                                    }
+                                  }));
+                                }
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+
+                          <label className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/12 bg-white/[0.04] px-2 py-1.5 text-[0.68rem] font-bold text-white/80 hover:border-purple-400/50">
+                            <span>🎬 {v.videoUrl ? 'Відео ✓' : 'Відеоролик'}</span>
+                            <input
+                              type="file"
+                              accept="video/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) {
+                                  setVerifications((prev) => ({
+                                    ...prev,
+                                    [selectedNode.id]: {
+                                      ...v,
+                                      videoUrl: URL.createObjectURL(f)
+                                    }
+                                  }));
+                                }
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+
+                          <label className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/12 bg-white/[0.04] px-2 py-1.5 text-[0.68rem] font-bold text-white/80 hover:border-purple-400/50">
+                            <span>🎙️ {v.audioUrl ? 'Аудіо ✓' : 'Аудіозвіт'}</span>
+                            <input
+                              type="file"
+                              accept="audio/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) {
+                                  setVerifications((prev) => ({
+                                    ...prev,
+                                    [selectedNode.id]: {
+                                      ...v,
+                                      audioUrl: URL.createObjectURL(f)
+                                    }
+                                  }));
+                                }
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+
+                          <label className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/12 bg-white/[0.04] px-2 py-1.5 text-[0.68rem] font-bold text-white/80 hover:border-purple-400/50">
+                            <span>🖼️ {v.screenshotUrl ? 'Скріншот ✓' : 'Скріншот'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) {
+                                  setVerifications((prev) => ({
+                                    ...prev,
+                                    [selectedNode.id]: {
+                                      ...v,
+                                      screenshotUrl: URL.createObjectURL(f)
+                                    }
+                                  }));
+                                }
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                        </div>
+
+                        {/* Previews */}
+                        {v.photos && v.photos.length > 0 && (
+                          <div className="grid grid-cols-5 gap-1.5">
+                            {v.photos.map((src, pIdx) => (
+                              <div key={src} className="relative h-12 overflow-hidden rounded-lg border border-white/15">
+                                <img src={src} alt="Фото" className="h-full w-full object-cover" />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setVerifications((prev) => ({
+                                      ...prev,
+                                      [selectedNode.id]: {
+                                        ...v,
+                                        photos: (v.photos ?? []).filter((_, i) => i !== pIdx)
+                                      }
+                                    }))
+                                  }
+                                  className="absolute right-0.5 top-0.5 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full bg-black/75 text-[9px] text-white"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {v.videoUrl && (
+                          <video
+                            src={v.videoUrl}
+                            controls
+                            className="max-h-28 w-full rounded-xl border border-white/15 bg-black"
+                          />
+                        )}
+
+                        {v.audioUrl && (
+                          <audio src={v.audioUrl} controls className="h-8 w-full" />
+                        )}
+
+                        {v.screenshotUrl && (
+                          <div className="relative overflow-hidden rounded-xl border border-white/15">
+                            <img
+                              src={v.screenshotUrl}
+                              alt="Скріншот"
+                              className="max-h-24 w-full object-cover"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={!canConfirm}
+                        onClick={() => handleCompleteMission(selectedNode)}
+                        className="tc-btn-primary w-full py-2.5 text-[0.8rem] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Виконати місію (+{diff.xp} XP)
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              );
+            })()}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Editor Modal: + Додати вузол */}
+      <AnimatePresence>
+        {isEditorOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[95] mx-auto flex max-w-[430px] items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          >
+            <form
+              onSubmit={handleAddNode}
+              className="tc-card w-full space-y-3 border-purple-400/40 bg-[#100622] p-5"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-[0.98rem] font-extrabold text-white">+ Додати вузол на мапу</h3>
+                <button
+                  type="button"
+                  onClick={() => setIsEditorOpen(false)}
+                  className="cursor-pointer text-white/50 hover:text-white"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="grid grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={newIcon}
+                  onChange={(e) => setNewIcon(e.target.value)}
+                  className="col-span-3 rounded-xl border border-white/12 bg-black/45 py-2 text-center text-lg text-white focus:outline-none"
+                />
+                <input
+                  type="text"
+                  required
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="Назва квесту..."
+                  className="col-span-9 rounded-xl border border-white/12 bg-black/45 px-3 py-2 text-[0.8rem] text-white placeholder:text-white/35 focus:outline-none"
+                />
+              </div>
+
+              <textarea
+                rows={2}
+                required
+                value={newDescription}
+                onChange={(e) => setNewDescription(e.target.value)}
+                placeholder="Опис критерію виконання..."
+                className="w-full resize-none rounded-xl border border-white/12 bg-black/45 p-2.5 text-[0.78rem] text-white placeholder:text-white/35 focus:outline-none"
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                {/* Custom Parent Node Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenDropdown((d) => (d === 'parent' ? null : 'parent'))
+                    }
+                    className="flex w-full cursor-pointer items-center justify-between gap-1 rounded-xl border border-purple-400/35 bg-[#170a2e] px-2.5 py-2 text-left text-[0.74rem] font-bold text-white transition-colors hover:border-purple-300/60"
+                  >
+                    <span className="truncate">
+                      Від: {nodes.find((n) => n.id === newParentId)?.title ?? 'Початок шляху'}
+                    </span>
+                    <span className="text-[0.6rem] text-purple-300">▼</span>
+                  </button>
+                  {openDropdown === 'parent' && (
+                    <div className="absolute left-0 right-0 top-10 z-50 max-h-48 overflow-y-auto rounded-2xl border border-purple-400/45 bg-[#110624]/98 p-1 shadow-[0_14px_36px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+                      {nodes.map((n) => {
+                        const active = newParentId === n.id;
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              setNewParentId(n.id);
+                              setOpenDropdown(null);
+                            }}
+                            className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-left text-[0.72rem] transition-colors ${
+                              active
+                                ? 'bg-purple-600/35 font-extrabold text-white'
+                                : 'text-white/75 hover:bg-white/[0.06] hover:text-white'
+                            }`}
+                          >
+                            <span className="truncate">
+                              {n.icon} {n.title}
+                            </span>
+                            {active && <span className="text-purple-300">✓</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Custom Category Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenDropdown((d) => (d === 'category' ? null : 'category'))
+                    }
+                    className="flex w-full cursor-pointer items-center justify-between gap-1 rounded-xl border border-purple-400/35 bg-[#170a2e] px-2.5 py-2 text-left text-[0.74rem] font-bold text-white transition-colors hover:border-purple-300/60"
+                  >
+                    <span className="truncate">{newCategory}</span>
+                    <span className="text-[0.6rem] text-purple-300">▼</span>
+                  </button>
+                  {openDropdown === 'category' && (
+                    <div className="absolute left-0 right-0 top-10 z-50 overflow-hidden rounded-2xl border border-purple-400/45 bg-[#110624]/98 p-1 shadow-[0_14px_36px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+                      {branches
+                        .filter((b) => b !== 'Усі')
+                        .map((b) => {
+                          const active = newCategory === b;
+                          return (
+                            <button
+                              key={b}
+                              type="button"
+                              onClick={() => {
+                                setNewCategory(b);
+                                setOpenDropdown(null);
+                              }}
+                              className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-left text-[0.72rem] transition-colors ${
+                                active
+                                  ? 'bg-purple-600/35 font-extrabold text-white'
+                                  : 'text-white/75 hover:bg-white/[0.06] hover:text-white'
+                              }`}
+                            >
+                              <span>{b}</span>
+                              {active && <span className="text-purple-300">✓</span>}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {/* Custom Node Type Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setOpenDropdown((d) => (d === 'type' ? null : 'type'))}
+                    className="flex w-full cursor-pointer items-center justify-between gap-1 rounded-xl border border-purple-400/35 bg-[#170a2e] px-2.5 py-2 text-left text-[0.74rem] font-bold text-white transition-colors hover:border-purple-300/60"
+                  >
+                    <span className="truncate">
+                      {newType === 'normal'
+                        ? 'Коло (Базовий)'
+                        : newType === 'milestone'
+                          ? 'Ромб (Етап)'
+                          : 'Щит (Бос)'}
+                    </span>
+                    <span className="text-[0.6rem] text-purple-300">▼</span>
+                  </button>
+                  {openDropdown === 'type' && (
+                    <div className="absolute left-0 right-0 top-10 z-50 overflow-hidden rounded-2xl border border-purple-400/45 bg-[#110624]/98 p-1 shadow-[0_14px_36px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+                      {(
+                        [
+                          { id: 'normal', label: '⚪ Коло (Базовий)' },
+                          { id: 'milestone', label: '🔷 Ромб (Етап)' },
+                          { id: 'boss', label: '🛡️ Щит (Бос)' }
+                        ] as const
+                      ).map((opt) => {
+                        const active = newType === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setNewType(opt.id);
+                              setOpenDropdown(null);
+                            }}
+                            className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-left text-[0.72rem] transition-colors ${
+                              active
+                                ? 'bg-purple-600/35 font-extrabold text-white'
+                                : 'text-white/75 hover:bg-white/[0.06] hover:text-white'
+                            }`}
+                          >
+                            <span>{opt.label}</span>
+                            {active && <span className="text-purple-300">✓</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Custom Difficulty Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenDropdown((d) => (d === 'difficulty' ? null : 'difficulty'))
+                    }
+                    className="flex w-full cursor-pointer items-center justify-between gap-1 rounded-xl border border-purple-400/35 bg-[#170a2e] px-2.5 py-2 text-left text-[0.74rem] font-bold text-white transition-colors hover:border-purple-300/60"
+                  >
+                    <span
+                      className={
+                        newDifficulty === 'Hardcore'
+                          ? 'text-rose-300'
+                          : newDifficulty === 'Intermediate'
+                            ? 'text-amber-300'
+                            : 'text-emerald-300'
+                      }
+                    >
+                      {newDifficulty}
+                    </span>
+                    <span className="text-[0.6rem] text-purple-300">▼</span>
+                  </button>
+                  {openDropdown === 'difficulty' && (
+                    <div className="absolute left-0 right-0 top-10 z-50 overflow-hidden rounded-2xl border border-purple-400/45 bg-[#110624]/98 p-1 shadow-[0_14px_36px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+                      {(
+                        [
+                          { id: 'Beginner', label: 'Beginner', cls: 'text-emerald-300' },
+                          { id: 'Intermediate', label: 'Intermediate', cls: 'text-amber-300' },
+                          { id: 'Hardcore', label: 'Hardcore', cls: 'text-rose-300' }
+                        ] as const
+                      ).map((opt) => {
+                        const active = newDifficulty === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setNewDifficulty(opt.id);
+                              setOpenDropdown(null);
+                            }}
+                            className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-left text-[0.72rem] font-bold transition-colors ${
+                              active ? 'bg-purple-600/35' : 'hover:bg-white/[0.06]'
+                            } ${opt.cls}`}
+                          >
+                            <span>{opt.label}</span>
+                            {active && <span className="text-purple-300">✓</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[0.68rem] text-white/55">
+                  Координата X
+                  <input
+                    type="number"
+                    value={newX}
+                    onChange={(e) => setNewX(Number(e.target.value))}
+                    className="mt-1 w-full rounded-xl border border-white/12 bg-black/45 px-2.5 py-1.5 font-mono text-[0.78rem] text-white"
+                  />
+                </label>
+                <label className="text-[0.68rem] text-white/55">
+                  Координата Y
+                  <input
+                    type="number"
+                    value={newY}
+                    onChange={(e) => setNewY(Number(e.target.value))}
+                    className="mt-1 w-full rounded-xl border border-white/12 bg-black/45 px-2.5 py-1.5 font-mono text-[0.78rem] text-white"
+                  />
+                </label>
+              </div>
+
+              <button type="submit" className="tc-btn-primary w-full py-2.5 text-[0.8rem]">
+                Додати на мапу
+              </button>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

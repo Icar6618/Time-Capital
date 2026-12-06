@@ -1,8 +1,16 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 
+interface ExistingScheduleTask {
+  dateKey: string;
+  title: string;
+  startTime: string;
+  durationMin: number;
+}
+
 interface AddTaskModalProps {
   selectedDateKey: string;
+  existingTasks?: ExistingScheduleTask[];
   onSave: (task: {
     dateKey: string;
     title: string;
@@ -40,7 +48,12 @@ function toDateKey(d: Date): string {
   ).padStart(2, '0')}`;
 }
 
-export function AddTaskModal({ selectedDateKey, onSave, onClose }: AddTaskModalProps) {
+export function AddTaskModal({
+  selectedDateKey,
+  existingTasks = [],
+  onSave,
+  onClose
+}: AddTaskModalProps) {
   const [targetDateKey, setTargetDateKey] = useState(selectedDateKey);
   const [showOtherDays, setShowOtherDays] = useState(false);
   const [icon, setIcon] = useState('🎯');
@@ -68,7 +81,16 @@ export function AddTaskModal({ selectedDateKey, onSave, onClose }: AddTaskModalP
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const [sh, sm] = startTime.split(':').map(Number);
   const startMinutes = (sh || 0) * 60 + (sm || 0);
+  const endMinutes = startMinutes + durationMin;
   const isPastTimeToday = targetDateKey === todayKey && startMinutes < nowMinutes;
+
+  const conflictingTask = existingTasks.find((t) => {
+    if (t.dateKey !== targetDateKey) return false;
+    const [th, tm] = t.startTime.split(':').map(Number);
+    const tStart = (th || 0) * 60 + (tm || 0);
+    const tEnd = tStart + t.durationMin;
+    return startMinutes < tEnd && endMinutes > tStart;
+  });
   const nowTimeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(
     now.getMinutes()
   ).padStart(2, '0')}`;
@@ -111,7 +133,7 @@ export function AddTaskModal({ selectedDateKey, onSave, onClose }: AddTaskModalP
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || isPastTimeToday) return;
+    if (!title.trim() || isPastTimeToday || conflictingTask) return;
     onSave({
       dateKey: targetDateKey,
       title: title.trim(),
@@ -651,12 +673,25 @@ export function AddTaskModal({ selectedDateKey, onSave, onClose }: AddTaskModalP
           </div>
         </div>
 
+        {/* Conflict Warning */}
+        {conflictingTask && (
+          <div className="mx-4 mb-2 rounded-2xl border border-rose-400/45 bg-rose-500/15 px-3.5 py-2.5 text-[0.74rem] font-semibold leading-snug text-rose-200">
+            ⚠️ Цей час уже зайнято завданням «{conflictingTask.title}» (
+            {conflictingTask.startTime} – {addMinutes(conflictingTask.startTime, conflictingTask.durationMin)}).
+            Оберіть інший час.
+          </div>
+        )}
+
         {/* Bottom Actions */}
         <div className="grid shrink-0 grid-cols-2 gap-2.5 border-t border-white/10 px-4 py-3">
           <button type="button" onClick={onClose} className="tc-btn-secondary py-3 text-[0.78rem]">
             Скасувати
           </button>
-          <button type="submit" className="tc-btn-primary py-3 text-[0.78rem]">
+          <button
+            type="submit"
+            disabled={Boolean(conflictingTask) || isPastTimeToday}
+            className="tc-btn-primary py-3 text-[0.78rem] disabled:cursor-not-allowed disabled:opacity-45"
+          >
             Зберегти
           </button>
         </div>

@@ -112,20 +112,26 @@ export function BottomNav({ activeTab, onChangeTab, tabBadges }: BottomNavProps)
         type="button"
         whileTap={{ scale: 0.93 }}
         onClick={() => onChangeTab('more')}
-        className={`pointer-events-auto relative flex h-[56px] w-[56px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border backdrop-blur-xl transition-all ${
-          isMoreActive
-            ? 'border-purple-300/70 bg-gradient-to-b from-[#7c3aed]/75 to-[#3b0764]/90 text-white shadow-[0_4px_24px_rgba(139,92,246,0.6)]'
-            : 'border-white/15 bg-[#120b24]/85 text-white/65 shadow-[0_12px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] hover:text-white'
+        className={`pointer-events-auto relative flex h-[60px] w-[60px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-full border border-white/15 bg-[#120b24]/85 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl transition-colors ${
+          isMoreActive ? 'text-white' : 'text-white/60 hover:text-white/90'
         }`}
       >
+        {isMoreActive && (
+          <motion.div
+            initial={{ scale: 0.85, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            className="absolute inset-1.5 rounded-full border border-purple-300/45 bg-gradient-to-b from-[#9d6bff]/55 to-[#6d28d9]/80 shadow-[0_4px_20px_rgba(139,92,246,0.55),inset_0_1px_0_rgba(255,255,255,0.3)]"
+          />
+        )}
         <motion.span
           animate={{ rotate: isMoreActive ? 45 : 0, scale: isMoreActive ? 1.06 : 1 }}
           transition={{ type: 'spring', stiffness: 380, damping: 22 }}
-          className="flex items-center justify-center"
+          className="relative z-10 flex items-center justify-center"
         >
           <TabIcon id="more" active={isMoreActive} />
         </motion.span>
-        <span className="text-[0.64rem] font-bold tracking-tight">Ще</span>
+        <span className="relative z-10 text-[0.64rem] font-bold tracking-tight">Ще</span>
 
         {moreBadgeCount > 0 && (
           <motion.span

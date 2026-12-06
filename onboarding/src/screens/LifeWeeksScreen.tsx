@@ -172,11 +172,11 @@ export function LifeWeeksScreen({
             </div>
           </div>
 
-          {/* Larger life weeks matrix filling stretched card */}
-          <div className="flex flex-1 min-h-0 items-center rounded-2xl border border-white/8 bg-black/40 p-2.5">
+          {/* Larger life weeks matrix filling stretched card with scroll if needed */}
+          <div className="flex flex-1 min-h-0 items-start overflow-y-auto rounded-2xl border border-white/8 bg-black/40 p-3">
             <div
-              className="grid w-full gap-[2.5px]"
-              style={{ gridTemplateColumns: 'repeat(36, minmax(0, 1fr))' }}
+              className="grid w-full gap-[4px]"
+              style={{ gridTemplateColumns: 'repeat(20, minmax(0, 1fr))' }}
             >
               {Array.from({ length: gridCells.maxCells }, (_, idx) => {
                 const isLivedInSpan = idx < gridCells.activeCellIdx;

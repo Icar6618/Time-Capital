@@ -187,7 +187,11 @@ export function NotesListModal({
     .filter((n) => {
       if (viewingHidden) return Boolean(n.isHidden);
       if (n.isHidden) return false;
-      return selectedTag === 'Усі' || n.tag === selectedTag;
+      return (
+        selectedTag === 'Усі' ||
+        n.tag === selectedTag ||
+        Boolean(n.tags && n.tags.includes(selectedTag))
+      );
     })
     .sort((a, b) => {
       const pinDiff = Number(b.isPinned) - Number(a.isPinned);
@@ -447,7 +451,7 @@ export function NotesListModal({
       <div className="pointer-events-none absolute left-1/2 top-10 h-64 w-64 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {/* Top Action Bar */}
-      <header className="relative z-20 flex shrink-0 items-center justify-between px-4 pb-1 pt-3.5">
+      <header className="relative z-20 flex shrink-0 items-center justify-between px-4 pb-1 pt-[max(env(safe-area-inset-top,0px),42px)]">
         {isSelectionMode ? (
           <>
             <button
@@ -581,7 +585,7 @@ export function NotesListModal({
           >
             <div className="pointer-events-none absolute left-1/2 top-12 h-60 w-60 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
-            <header className="relative z-10 flex shrink-0 items-center justify-between px-4 pb-3 pt-4">
+            <header className="relative z-10 flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
               <button
                 type="button"
                 onClick={() => setIsSettingsMenuOpen(false)}
@@ -1241,7 +1245,7 @@ export function NotesListModal({
             type="button"
             onClick={() => setBottomSection('notes')}
             className={`flex cursor-pointer flex-col items-center gap-1 py-1 transition-colors ${
-              bottomSection === 'notes' ? 'text-purple-300' : 'text-white/40 hover:text-white/75'
+              bottomSection === 'notes' ? 'text-white' : 'text-white/40 hover:text-white/75'
             }`}
           >
             <svg
@@ -1284,7 +1288,7 @@ export function NotesListModal({
             type="button"
             onClick={() => setBottomSection('tasks')}
             className={`flex cursor-pointer flex-col items-center gap-1 py-1 transition-colors ${
-              bottomSection === 'tasks' ? 'text-purple-300' : 'text-white/40 hover:text-white/75'
+              bottomSection === 'tasks' ? 'text-white' : 'text-white/40 hover:text-white/75'
             }`}
           >
             <svg
@@ -1353,7 +1357,11 @@ export function NotesListModal({
               {/* Scrollable Folders List */}
               <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
                 {tags.map((tag) => {
-                  const count = notes.filter((n) => !n.isHidden && n.tag === tag.name).length;
+                  const count = notes.filter(
+                    (n) =>
+                      !n.isHidden &&
+                      (n.tag === tag.name || Boolean(n.tags && n.tags.includes(tag.name)))
+                  ).length;
                   const isBeingEdited = editingFolderOriginalName === tag.name;
                   return (
                     <div

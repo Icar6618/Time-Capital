@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { AddTaskModal } from './AddTaskModal';
+import { ScheduleTemplatesModal } from './ScheduleTemplatesModal';
 
 export interface ScheduleTask {
   id: string;
@@ -9,6 +10,7 @@ export interface ScheduleTask {
   startTime: string;
   durationMin: number;
   done: boolean;
+  questNodeId?: string;
 }
 
 function toDateKey(d: Date): string {
@@ -29,12 +31,33 @@ function addMinutes(timeStr: string, mins: number): string {
 
 interface ScheduleViewProps {
   onQuickNoteClick?: () => void;
+  onTaskCompleted?: () => void;
+  extraTasks?: ScheduleTask[];
+  initialWeekOffset?: number | null;
+  onClearInitialWeekOffset?: () => void;
+  onOpenQuest?: (questNodeId: string) => void;
+  onOpenLifeCalendar?: () => void;
 }
 
-export function ScheduleView({ onQuickNoteClick }: ScheduleViewProps) {
+export function ScheduleView({
+  onQuickNoteClick,
+  onTaskCompleted,
+  extraTasks = [],
+  initialWeekOffset,
+  onClearInitialWeekOffset,
+  onOpenQuest,
+  onOpenLifeCalendar
+}: ScheduleViewProps) {
   const todayMonIndex = (new Date().getDay() + 6) % 7;
+  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'year'>('week');
   const [weekOffset, setWeekOffset] = useState<number>(0);
   const [selectedDay, setSelectedDay] = useState<number>(todayMonIndex);
+  const [customDateKey, setCustomDateKey] = useState<string | null>(null);
+  const [viewMonthDate, setViewMonthDate] = useState<Date>(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const [viewYearNum, setViewYearNum] = useState<number>(() => new Date().getFullYear());
   const [filter, setFilter] = useState<'upcoming' | 'done' | 'all'>('upcoming');
   const [tasks, setTasks] = useState<ScheduleTask[]>([
     {
@@ -48,6 +71,34 @@ export function ScheduleView({ onQuickNoteClick }: ScheduleViewProps) {
   ]);
 
   const [isAdding, setIsAdding] = useState(false);
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
+
+  useEffect(() => {
+    if (initialWeekOffset === null || initialWeekOffset === undefined) return;
+    setWeekOffset(initialWeekOffset);
+    setSelectedDay(0);
+    onClearInitialWeekOffset?.();
+  }, [initialWeekOffset, onClearInitialWeekOffset]);
+
+  useEffect(() => {
+    if (extraTasks.length === 0) return;
+    setTasks((prev) => {
+      const extraById = new Map(extraTasks.map((t) => [t.id, t]));
+      let changed = false;
+      const updated = prev.map((t) => {
+        const match = extraById.get(t.id);
+        if (match && match.done && !t.done) {
+          changed = true;
+          return { ...t, done: true };
+        }
+        return t;
+      });
+      const existingIds = new Set(prev.map((t) => t.id));
+      const fresh = extraTasks.filter((t) => !existingIds.has(t.id));
+      if (fresh.length > 0) return [...updated, ...fresh];
+      return changed ? updated : prev;
+    });
+  }, [extraTasks]);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const weekDates = useMemo(() => {
@@ -75,7 +126,10 @@ export function ScheduleView({ onQuickNoteClick }: ScheduleViewProps) {
     weekDates[6].monthNum
   ).padStart(2, '0')}`;
 
-  const selectedDateKey = weekDates[selectedDay]?.dateKey ?? toDateKey(new Date());
+  const selectedDateKey =
+    viewMode === 'week'
+      ? weekDates[selectedDay]?.dateKey ?? toDateKey(new Date())
+      : customDateKey ?? weekDates[selectedDay]?.dateKey ?? toDateKey(new Date());
   const dayTasks = tasks.filter((t) => t.dateKey === selectedDateKey);
   const upcomingCount = dayTasks.filter((t) => !t.done).length;
   const doneCount = dayTasks.filter((t) => t.done).length;
@@ -87,7 +141,11 @@ export function ScheduleView({ onQuickNoteClick }: ScheduleViewProps) {
   });
 
   const handleToggleDone = (id: string) => {
+    const target = tasks.find((t) => t.id === id);
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+    if (target && !target.done) {
+      onTaskCompleted?.();
+    }
   };
 
   const handleDeleteTask = (id: string) => {
@@ -96,14 +154,38 @@ export function ScheduleView({ onQuickNoteClick }: ScheduleViewProps) {
 
   return (
     <div className="flex flex-col gap-3">
+      {/* Unified Mode Switcher: Weekly Schedule | Life Calendar */}
+      <div className="grid shrink-0 grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-1">
+        <button
+          type="button"
+          className="cursor-pointer rounded-xl border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 py-2 text-[0.76rem] font-extrabold text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
+        >
+          📅 Розклад тижня
+        </button>
+        <button
+          type="button"
+          onClick={onOpenLifeCalendar}
+          className="cursor-pointer rounded-xl py-2 text-[0.76rem] font-extrabold text-white/60 transition-colors hover:bg-white/[0.04] hover:text-white"
+        >
+          ⏳ Календар життя
+        </button>
+      </div>
+
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between gap-2">
         <h1 className="text-[1.15rem] font-extrabold tracking-tight text-white">
-          Розклад тижня
+          {viewMode === 'day'
+            ? 'Розклад дня'
+            : viewMode === 'month'
+              ? 'Розклад місяця'
+              : viewMode === 'year'
+                ? `Розклад ${viewYearNum} року`
+                : 'Розклад тижня'}
         </h1>
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => setIsTemplatesOpen(true)}
             className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-3.5 text-[0.76rem] font-bold text-white/90 transition-colors hover:border-purple-400/50 hover:text-white active:scale-95"
           >
             <span>⚡</span>
@@ -132,8 +214,210 @@ export function ScheduleView({ onQuickNoteClick }: ScheduleViewProps) {
         </div>
       </div>
 
+      {/* Period Selector: День | Тиждень | Місяць | Рік */}
+      <div className="grid shrink-0 grid-cols-4 gap-1 rounded-2xl border border-white/10 bg-black/35 p-1">
+        {(
+          [
+            { id: 'day', label: 'День' },
+            { id: 'week', label: 'Тиждень' },
+            { id: 'month', label: 'Місяць' },
+            { id: 'year', label: 'Рік' }
+          ] as const
+        ).map((m) => {
+          const active = viewMode === m.id;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => {
+                setViewMode(m.id);
+                if (m.id === 'week') setCustomDateKey(null);
+              }}
+              className={`cursor-pointer rounded-xl py-1.5 text-[0.72rem] font-extrabold transition-all ${
+                active
+                  ? 'border border-purple-400/55 bg-purple-600/35 text-white shadow-[0_0_12px_rgba(139,92,246,0.35)]'
+                  : 'text-white/55 hover:text-white'
+              }`}
+            >
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Month View Calendar Grid */}
+      {viewMode === 'month' &&
+        (() => {
+          const y = viewMonthDate.getFullYear();
+          const m = viewMonthDate.getMonth();
+          const monthsUk = [
+            'Січень',
+            'Лютий',
+            'Березень',
+            'Квітень',
+            'Травень',
+            'Червень',
+            'Липень',
+            'Серпень',
+            'Вересень',
+            'Жовтень',
+            'Листопад',
+            'Грудень'
+          ];
+          const firstOffset = (new Date(y, m, 1).getDay() + 6) % 7;
+          const totalDays = new Date(y, m + 1, 0).getDate();
+          const cells: Array<number | null> = [
+            ...Array(firstOffset).fill(null),
+            ...Array.from({ length: totalDays }, (_, i) => i + 1)
+          ];
+          return (
+            <div className="tc-card space-y-2.5 p-3.5">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setViewMonthDate(new Date(y, m - 1, 1))}
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-xs text-white/75 hover:border-purple-400/50"
+                >
+                  ‹
+                </button>
+                <span className="text-[0.82rem] font-extrabold text-white">
+                  {monthsUk[m]} {y}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setViewMonthDate(new Date(y, m + 1, 1))}
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-xs text-white/75 hover:border-purple-400/50"
+                >
+                  ›
+                </button>
+              </div>
+              <div className="grid grid-cols-7 gap-1 text-center">
+                {WEEKDAY_SHORT.map((wd) => (
+                  <span key={wd} className="pb-1 text-[0.62rem] font-bold text-white/45">
+                    {wd}
+                  </span>
+                ))}
+                {cells.map((day, i) => {
+                  if (!day) return <span key={`me-${i}`} />;
+                  const dk = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                  const hasTasks = tasks.some((t) => t.dateKey === dk);
+                  const active = selectedDateKey === dk;
+                  return (
+                    <button
+                      key={dk}
+                      type="button"
+                      onClick={() => setCustomDateKey(dk)}
+                      className={`relative mx-auto flex h-8 w-8 cursor-pointer flex-col items-center justify-center rounded-full font-mono text-[0.72rem] font-bold transition-all ${
+                        active
+                          ? 'bg-gradient-to-b from-[#9d6bff] to-[#6d28d9] text-white shadow-[0_0_14px_rgba(139,92,246,0.65)]'
+                          : 'text-white/75 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <span>{day}</span>
+                      {hasTasks && (
+                        <span className="absolute bottom-0.5 h-1 w-1 rounded-full bg-emerald-400" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
+
+      {/* Year View Grid */}
+      {viewMode === 'year' && (
+        <div className="tc-card space-y-3 p-3.5">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setViewYearNum((y) => y - 1)}
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-xs text-white/75"
+            >
+              ‹
+            </button>
+            <span className="font-mono text-[0.86rem] font-extrabold text-white">
+              {viewYearNum} рік
+            </span>
+            <button
+              type="button"
+              onClick={() => setViewYearNum((y) => y + 1)}
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-xs text-white/75"
+            >
+              ›
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              'Січень',
+              'Лютий',
+              'Березень',
+              'Квітень',
+              'Травень',
+              'Червень',
+              'Липень',
+              'Серпень',
+              'Вересень',
+              'Жовтень',
+              'Листопад',
+              'Грудень'
+            ].map((mLabel, mIdx) => {
+              const prefix = `${viewYearNum}-${String(mIdx + 1).padStart(2, '0')}-`;
+              const count = tasks.filter((t) => t.dateKey.startsWith(prefix)).length;
+              return (
+                <button
+                  key={mLabel}
+                  type="button"
+                  onClick={() => {
+                    setViewMonthDate(new Date(viewYearNum, mIdx, 1));
+                    setViewMode('month');
+                  }}
+                  className="cursor-pointer rounded-2xl border border-white/10 bg-black/35 p-2.5 text-left transition-colors hover:border-purple-400/55"
+                >
+                  <p className="text-[0.74rem] font-extrabold text-white">{mLabel}</p>
+                  <p className="mt-1 font-mono text-[0.64rem] text-purple-300">
+                    {count > 0 ? `${count} завд.` : 'Порожньо'}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Day View Compact Switcher */}
+      {viewMode === 'day' && (
+        <div className="tc-card flex items-center justify-between px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              const d = new Date(selectedDateKey);
+              d.setDate(d.getDate() - 1);
+              setCustomDateKey(toDateKey(d));
+            }}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-sm text-white/75 hover:border-purple-400/50"
+          >
+            ‹
+          </button>
+          <span className="font-mono text-[0.82rem] font-extrabold text-white">
+            {selectedDateKey.split('-').reverse().join('.')}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const d = new Date(selectedDateKey);
+              d.setDate(d.getDate() + 1);
+              setCustomDateKey(toDateKey(d));
+            }}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-sm text-white/75 hover:border-purple-400/50"
+          >
+            ›
+          </button>
+        </div>
+      )}
+
       {/* Week Range + 7 Day Pills + Filter Tabs inside unified Liquid Glass card */}
-      <div className="tc-card shrink-0 space-y-3 p-3.5">
+      <div className={`tc-card shrink-0 space-y-3 p-3.5 ${viewMode !== 'week' ? 'hidden' : ''}`}>
         <div className="flex items-center justify-between px-0.5">
           <button
             type="button"
@@ -245,14 +529,28 @@ export function ScheduleView({ onQuickNoteClick }: ScheduleViewProps) {
                 </div>
 
                 {/* Task Card */}
-                <div className="tc-card flex-1 space-y-3 p-3.5">
+                <div
+                  onClick={() => {
+                    if (task.questNodeId && onOpenQuest) {
+                      onOpenQuest(task.questNodeId);
+                    }
+                  }}
+                  className={`tc-card flex-1 space-y-3 p-3.5 transition-all ${
+                    task.questNodeId
+                      ? 'cursor-pointer border-purple-400/35 hover:border-purple-300/70'
+                      : ''
+                  }`}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-0.5 text-[0.66rem] font-bold text-white/75">
                       Зараз | {task.durationMin} хв
                     </span>
                     <button
                       type="button"
-                      onClick={() => setConfirmDeleteId(task.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmDeleteId(task.id);
+                      }}
                       aria-label="Видалити"
                       className="cursor-pointer text-xs text-white/40 hover:text-rose-400"
                     >
@@ -331,11 +629,40 @@ export function ScheduleView({ onQuickNoteClick }: ScheduleViewProps) {
         </div>
       )}
 
+      {/* Schedule Templates Modal */}
+      <AnimatePresence>
+        {isTemplatesOpen && (
+          <ScheduleTemplatesModal
+            currentDayTasks={dayTasks.map((t) => ({
+              title: t.title,
+              startTime: t.startTime,
+              durationMin: t.durationMin
+            }))}
+            onApplyTemplate={(blocks) => {
+              setTasks((prev) => [
+                ...prev.filter((t) => t.dateKey !== selectedDateKey),
+                ...blocks.map((b, idx) => ({
+                  id: `tpl-${Date.now()}-${idx}`,
+                  dateKey: selectedDateKey,
+                  title: `${b.icon} ${b.title}`,
+                  startTime: b.startTime,
+                  durationMin: b.durationMin,
+                  done: false
+                }))
+              ]);
+              setIsTemplatesOpen(false);
+            }}
+            onClose={() => setIsTemplatesOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
       {/* Add Task Modal */}
       <AnimatePresence>
         {isAdding && (
           <AddTaskModal
             selectedDateKey={selectedDateKey}
+            existingTasks={tasks}
             onClose={() => setIsAdding(false)}
             onSave={(data) => {
               setTasks((prev) => [

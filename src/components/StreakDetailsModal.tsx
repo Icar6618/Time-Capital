@@ -4,6 +4,12 @@ import { motion } from 'framer-motion';
 interface StreakDetailsModalProps {
   streakDays: number;
   freezes: number;
+  frozenDates?: number[];
+  isTodayCompleted?: boolean;
+  dayOffset?: number;
+  todayScheduleDoneCount?: number;
+  todayQuickTasksDoneCount?: number;
+  onStartAction?: () => void;
   onClose: () => void;
 }
 
@@ -23,23 +29,78 @@ const MONTHS_UK = [
   'грудень'
 ];
 
-export function StreakDetailsModal({ streakDays, freezes, onClose }: StreakDetailsModalProps) {
+export function StreakDetailsModal({
+  streakDays,
+  freezes,
+  frozenDates = [],
+  isTodayCompleted = true,
+  dayOffset = 0,
+  todayScheduleDoneCount = 0,
+  todayQuickTasksDoneCount = 0,
+  onStartAction,
+  onClose
+}: StreakDetailsModalProps) {
   const [tab, setTab] = useState<'yours' | 'friends'>('yours');
 
-  const today = useMemo(() => new Date(), []);
-  const year = today.getFullYear();
-  const month = today.getMonth();
-  const todayDate = today.getDate();
+  const today = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + dayOffset);
+    return d;
+  }, [dayOffset]);
+  const [viewYear, setViewYear] = useState(today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(today.getMonth());
+
+  const handlePrevMonth = () => {
+    if (viewMonth === 0) {
+      setViewMonth(11);
+      setViewYear((y) => y - 1);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (viewMonth === 11) {
+      setViewMonth(0);
+      setViewYear((y) => y + 1);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
 
   const calendarCells = useMemo(() => {
-    const firstDay = new Date(year, month, 1);
+    const firstDay = new Date(viewYear, viewMonth, 1);
     const startOffset = (firstDay.getDay() + 6) % 7; // Mon=0 .. Sun=6
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const cells: Array<number | null> = [];
     for (let i = 0; i < startOffset; i++) cells.push(null);
     for (let d = 1; d <= daysInMonth; d++) cells.push(d);
     return cells;
-  }, [year, month]);
+  }, [viewYear, viewMonth]);
+
+  const isCurrentMonth =
+    viewYear === today.getFullYear() && viewMonth === today.getMonth();
+
+  const isDateInStreak = (day: number | null) => {
+    if (day === null || streakDays <= 0) return false;
+    const cellTime = new Date(viewYear, viewMonth, day).getTime();
+    const diffDays = Math.round((today.getTime() - cellTime) / 86400000);
+    if (isTodayCompleted) {
+      return diffDays >= 0 && diffDays < streakDays;
+    }
+    return diffDays >= 1 && diffDays <= streakDays;
+  };
+
+  const isTodayUnlit = (day: number | null) => {
+    if (day === null || isTodayCompleted || !isCurrentMonth) return false;
+    return day === today.getDate();
+  };
+
+  const isDateFrozen = (day: number | null) => {
+    if (day === null || !isCurrentMonth) return false;
+    return frozenDates.includes(day);
+  };
 
   return (
     <motion.div
@@ -50,7 +111,7 @@ export function StreakDetailsModal({ streakDays, freezes, onClose }: StreakDetai
       className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
     >
       {/* Header */}
-      <header className="flex shrink-0 items-center justify-between px-4 pb-2 pt-3">
+      <header className="flex shrink-0 items-center justify-between px-4 pb-2 pt-[max(env(safe-area-inset-top,0px),42px)]">
         <button
           type="button"
           onClick={onClose}
@@ -126,60 +187,177 @@ export function StreakDetailsModal({ streakDays, freezes, onClose }: StreakDetai
       {tab === 'yours' ? (
         <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-4">
           {/* Hero Streak Banner */}
-          <div className="rounded-3xl border border-amber-400/35 bg-gradient-to-br from-amber-500/25 via-orange-600/20 to-purple-950/60 p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-mono text-[2.2rem] font-black leading-none text-amber-300">
-                  {streakDays}
-                </p>
-                <p className="mt-1 text-[0.95rem] font-extrabold text-white">
-                  -денна серія!
+          {isTodayCompleted ? (
+            <div className="rounded-3xl border border-amber-400/35 bg-gradient-to-br from-amber-500/25 via-orange-600/20 to-purple-950/60 p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-mono text-[2.2rem] font-black leading-none text-amber-300">
+                    {streakDays}
+                  </p>
+                  <p className="mt-1 text-[0.95rem] font-extrabold text-white">
+                    -денна серія!
+                  </p>
+                </div>
+                <span className="text-5xl drop-shadow-[0_0_20px_rgba(245,158,11,0.55)]">🔥</span>
+              </div>
+
+              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/12 bg-black/45 p-3">
+                <span className="text-2xl">❄️</span>
+                <p className="text-[0.78rem] leading-snug text-white/85">
+                  Ви маєте в подарунок{' '}
+                  <span className="font-extrabold text-sky-300">{freezes} заморозки</span>!
                 </p>
               </div>
-              <span className="text-5xl drop-shadow-[0_0_20px_rgba(245,158,11,0.55)]">🔥</span>
             </div>
+          ) : (
+            <div className="rounded-3xl border border-white/10 bg-[#121622] p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-mono text-[2.4rem] font-black leading-none text-white/40">
+                    {streakDays}
+                  </p>
+                  <p className="mt-1 text-[0.95rem] font-extrabold text-white/55">
+                    -денна серія!
+                  </p>
+                </div>
+                <span className="select-none text-5xl opacity-30 grayscale">🔥</span>
+              </div>
 
-            <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/12 bg-black/45 p-3">
-              <span className="text-2xl">❄️</span>
-              <p className="text-[0.78rem] leading-snug text-white/85">
-                Ви маєте в подарунок{' '}
-                <span className="font-extrabold text-sky-300">{freezes} заморозки</span>!
-              </p>
+              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/40 p-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-amber-400/80 bg-amber-500/15 text-lg">
+                  🕒
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[0.78rem] font-semibold leading-snug text-white/85">
+                    Виконайте 3 завдання в розкладі або 4 задачі сьогодні, щоб запалити вогник!
+                  </p>
+                  <p className="mt-1 font-mono text-[0.68rem] text-white/55">
+                    Розклад: {Math.min(3, todayScheduleDoneCount)}/3 | Задачі:{' '}
+                    {Math.min(4, todayQuickTasksDoneCount)}/4
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onStartAction?.();
+                    }}
+                    className="mt-1.5 cursor-pointer text-[0.72rem] font-black uppercase tracking-wider text-sky-400 transition-colors hover:text-sky-300"
+                  >
+                    РОЗПОЧАТИ ДІЮ
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Calendar */}
           <div className="space-y-2">
             <h2 className="px-1 text-[0.92rem] font-extrabold text-white">Календар</h2>
             <div className="tc-card p-3.5">
               <div className="mb-3 flex items-center justify-between px-1">
-                <span className="text-xs text-white/45">‹</span>
+                <button
+                  type="button"
+                  onClick={handlePrevMonth}
+                  aria-label="Попередній місяць"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-sm text-white/75 transition-colors hover:border-purple-400/50 hover:text-white"
+                >
+                  ‹
+                </button>
                 <span className="text-[0.82rem] font-extrabold capitalize text-white">
-                  {MONTHS_UK[month]} {year} р.
+                  {MONTHS_UK[viewMonth]} {viewYear} р.
                 </span>
-                <span className="text-xs text-white/45">›</span>
+                <button
+                  type="button"
+                  onClick={handleNextMonth}
+                  aria-label="Наступний місяць"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-sm text-white/75 transition-colors hover:border-purple-400/50 hover:text-white"
+                >
+                  ›
+                </button>
               </div>
 
-              <div className="grid grid-cols-7 gap-1 text-center">
+              <div className="grid grid-cols-7 gap-y-2 text-center">
                 {WEEKDAYS.map((wd) => (
                   <span key={wd} className="pb-1 text-[0.66rem] font-bold text-white/45">
                     {wd}
                   </span>
                 ))}
                 {calendarCells.map((day, idx) => {
-                  if (day === null) return <span key={`empty-${idx}`} />;
-                  const isToday = day === todayDate;
+                  if (day === null) return <span key={`empty-${idx}`} className="h-8" />;
+                  const isFrozen = isDateFrozen(day);
+                  const isFire = !isFrozen && isDateInStreak(day);
+                  const isInStreak = isFrozen || isFire;
+
+                  const col = idx % 7;
+                  const prevDay = col > 0 ? calendarCells[idx - 1] : null;
+                  const nextDay =
+                    col < 6 && idx + 1 < calendarCells.length ? calendarCells[idx + 1] : null;
+
+                  const prevFrozen = isDateFrozen(prevDay);
+                  const nextFrozen = isDateFrozen(nextDay);
+                  const prevFire = !prevFrozen && isDateInStreak(prevDay);
+                  const nextFire = !nextFrozen && isDateInStreak(nextDay);
+
+                  if (!isInStreak) {
+                    if (isTodayUnlit(day)) {
+                      return (
+                        <span
+                          key={day}
+                          className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-white/18 font-mono text-[0.76rem] font-extrabold text-white ring-1 ring-white/25"
+                        >
+                          {day}
+                        </span>
+                      );
+                    }
+                    return (
+                      <span
+                        key={day}
+                        className="mx-auto flex h-8 w-8 items-center justify-center rounded-full font-mono text-[0.74rem] font-bold text-white/55"
+                      >
+                        {day}
+                      </span>
+                    );
+                  }
+
+                  if (isFrozen) {
+                    return (
+                      <div key={day} className="relative flex h-8 items-center justify-center">
+                        <div className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border border-cyan-200/80 bg-gradient-to-b from-sky-300 via-cyan-400 to-blue-500 font-mono text-[0.76rem] font-black text-white shadow-[0_0_16px_rgba(56,189,248,0.6)]">
+                          <span className="relative z-10 drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]">
+                            {day}
+                          </span>
+                          <span className="pointer-events-none absolute -bottom-1 -right-1 text-[9px] leading-none">
+                            ❄️
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const isSingleFire = !prevFire && !nextFire;
+                  const shapeClass = isSingleFire
+                    ? 'mx-auto w-8 rounded-full border border-amber-200/60'
+                    : !prevFire && nextFire
+                      ? 'rounded-l-full border-y border-l border-amber-200/60'
+                      : prevFire && !nextFire
+                        ? 'rounded-r-full border-y border-r border-amber-200/60'
+                        : 'rounded-none border-y border-amber-200/60';
+
                   return (
-                    <span
-                      key={day}
-                      className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full font-mono text-[0.74rem] font-bold ${
-                        isToday
-                          ? 'bg-gradient-to-b from-amber-300 to-orange-500 text-black shadow-[0_0_12px_rgba(245,158,11,0.55)]'
-                          : 'text-white/55'
-                      }`}
-                    >
-                      {day}
-                    </span>
+                    <div key={day} className="relative flex h-8 items-center justify-center">
+                      <div
+                        className={`relative z-10 flex h-8 w-full items-center justify-center bg-gradient-to-b from-amber-400 to-orange-500 font-mono text-[0.76rem] font-black text-white shadow-[0_0_14px_rgba(245,158,11,0.35)] ${shapeClass}`}
+                      >
+                        {prevFire && nextFire && day % 2 === 0 && (
+                          <span className="pointer-events-none absolute -top-0.5 right-0.5 text-[7px] text-amber-100/90">
+                            ✦
+                          </span>
+                        )}
+                        <span className="relative z-10 drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]">
+                          {day}
+                        </span>
+                      </div>
+                    </div>
                   );
                 })}
               </div>

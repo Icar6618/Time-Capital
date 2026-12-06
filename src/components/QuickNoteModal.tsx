@@ -11,6 +11,7 @@ export interface QuickNoteItem {
   id: string;
   title?: string;
   tag: string;
+  tags?: string[];
   text: string;
   isPinned: boolean;
   isHidden?: boolean;
@@ -75,9 +76,24 @@ export function QuickNoteModal({
   onSaveNote,
   onClose
 }: QuickNoteModalProps) {
-  const [selectedTag, setSelectedTag] = useState<string>(
-    initialNote?.tag ?? tags[0]?.name ?? 'Ідея'
-  );
+  const [selectedTags, setSelectedTags] = useState<string[]>(() => {
+    if (initialNote?.tags && initialNote.tags.length > 0) {
+      return initialNote.tags.slice(0, 2);
+    }
+    return [initialNote?.tag ?? tags[0]?.name ?? 'Ідея'];
+  });
+
+  const toggleSelectTag = (name: string) => {
+    setSelectedTags((prev) => {
+      if (prev.includes(name)) {
+        return prev.length > 1 ? prev.filter((item) => item !== name) : prev;
+      }
+      if (prev.length < 2) {
+        return [...prev, name];
+      }
+      return [prev[0], name];
+    });
+  };
   const [noteTitle, setNoteTitle] = useState<string>(initialNote?.title ?? '');
   const [isCreatingTag, setIsCreatingTag] = useState(false);
   const [newTagName, setNewTagName] = useState('');
@@ -195,7 +211,7 @@ export function QuickNoteModal({
     const clean = newTagName.trim().replace(/^#/, '');
     if (!clean) return;
     onAddTag({ name: clean, color: newTagColor, icon: newTagIcon });
-    setSelectedTag(clean);
+    setSelectedTags((prev) => (prev.length < 2 ? [...prev, clean] : [prev[0], clean]));
     setNewTagName('');
     setIsCreatingTag(false);
   };
@@ -318,7 +334,8 @@ export function QuickNoteModal({
     onSaveNote({
       id: initialNote?.id ?? `n-${Date.now()}`,
       title: noteTitle.trim() || undefined,
-      tag: selectedTag,
+      tag: selectedTags[0] ?? tags[0]?.name ?? 'Ідея',
+      tags: selectedTags,
       text: serialized,
       isPinned,
       isHidden: initialNote?.isHidden ?? false,
@@ -336,7 +353,7 @@ export function QuickNoteModal({
       className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
     >
       {/* Header */}
-      <header className="flex shrink-0 items-center gap-3 px-4 pb-2 pt-3">
+      <header className="flex shrink-0 items-center gap-3 px-4 pb-2 pt-[max(env(safe-area-inset-top,0px),42px)]">
         <button
           type="button"
           onClick={onClose}
@@ -355,12 +372,17 @@ export function QuickNoteModal({
         <div className="tc-card flex flex-1 min-h-0 flex-col gap-3.5 overflow-y-auto p-4">
           {/* Tags */}
           <div className="space-y-2">
-            <span className="text-[0.65rem] font-extrabold uppercase tracking-wider text-white/60">
-              ОБЕРІТЬ ТЕГ АБО КАТЕГОРІЮ:
-            </span>
+            <div className="flex items-center justify-between">
+              <span className="text-[0.65rem] font-extrabold uppercase tracking-wider text-white/60">
+                ОБЕРІТЬ ПАПКУ (ДО 2):
+              </span>
+              <span className="font-mono text-[0.65rem] font-bold text-purple-300/80">
+                {selectedTags.length}/2
+              </span>
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {tags.map((tag) => {
-                const active = selectedTag === tag.name;
+                const active = selectedTags.includes(tag.name);
                 return (
                   <div
                     key={tag.name}
@@ -377,7 +399,7 @@ export function QuickNoteModal({
                   >
                     <button
                       type="button"
-                      onClick={() => setSelectedTag(tag.name)}
+                      onClick={() => toggleSelectTag(tag.name)}
                       className="cursor-pointer pr-0.5 text-left"
                     >
                       {tag.icon ? `${tag.icon} ` : '# '}
@@ -410,7 +432,7 @@ export function QuickNoteModal({
           {isCreatingTag && (
             <div className="space-y-3 rounded-2xl border border-purple-400/35 bg-black/50 p-3.5">
               <div className="flex items-center justify-between">
-                <span className="text-[0.78rem] font-extrabold text-white">Створити новий тег</span>
+                <span className="text-[0.78rem] font-extrabold text-white">Створити нову папку</span>
                 <button
                   type="button"
                   onClick={() => setIsCreatingTag(false)}
@@ -425,13 +447,13 @@ export function QuickNoteModal({
                   autoFocus
                   value={newTagName}
                   onChange={(e) => setNewTagName(e.target.value)}
-                  placeholder="Назва тегу..."
+                  placeholder="Назва папки..."
                   className="w-full bg-transparent text-[0.84rem] text-white placeholder:text-white/35 focus:outline-none"
                 />
               </div>
               <div className="space-y-1.5 text-center">
                 <span className="text-[0.62rem] font-extrabold uppercase tracking-wider text-white/50">
-                  КОЛІР ТЕГУ:
+                  КОЛІР ПАПКИ:
                 </span>
                 <div className="flex items-center justify-center gap-2">
                   {TAG_COLORS.map((c) => (
@@ -473,13 +495,13 @@ export function QuickNoteModal({
                 onClick={handleCreateTag}
                 className="tc-btn-primary py-2.5 text-[0.74rem]"
               >
-                Створити тег
+                Створити папку
               </button>
             </div>
           )}
 
           {/* Editor Box */}
-          <div className="flex shrink-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/45">
+          <div className="flex flex-1 min-h-[420px] shrink-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/45">
             <div className="flex items-center justify-between border-b border-white/10 px-3 py-2.5">
               <div className="flex items-center gap-1">
                 <button
@@ -534,7 +556,7 @@ export function QuickNoteModal({
                 if (last) focusBlock(last.id);
               }}
               onPaste={handlePaste}
-              className="h-[220px] space-y-2.5 overflow-y-auto p-4 cursor-text"
+              className="min-h-[320px] flex-1 space-y-2.5 overflow-y-auto p-4 cursor-text"
             >
               <input
                 type="text"

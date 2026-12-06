@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ImageCropModal } from './ImageCropModal';
 
 interface ProfileEditModalProps {
   avatarUrl?: string | null;
@@ -34,6 +35,9 @@ export function ProfileEditModal({
 }: ProfileEditModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const bannerInputRef = useRef<HTMLInputElement | null>(null);
+  const [cropDraft, setCropDraft] = useState<{ src: string; mode: 'avatar' | 'banner' } | null>(
+    null
+  );
   const [password, setPassword] = useState('••••••••');
 
   const initial = (firstName.trim()[0] || 'T').toUpperCase();
@@ -49,7 +53,7 @@ export function ProfileEditModal({
       <div className="pointer-events-none absolute left-1/2 top-12 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {/* Header */}
-      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
+      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/10 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
         <button
           type="button"
           onClick={onBack}
@@ -84,7 +88,8 @@ export function ProfileEditModal({
             accept="image/*"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) onChangeBanner?.(URL.createObjectURL(file));
+              if (file) setCropDraft({ src: URL.createObjectURL(file), mode: 'banner' });
+              e.target.value = '';
             }}
             className="hidden"
           />
@@ -110,7 +115,8 @@ export function ProfileEditModal({
             accept="image/*"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) onChangeAvatar?.(URL.createObjectURL(file));
+              if (file) setCropDraft({ src: URL.createObjectURL(file), mode: 'avatar' });
+              e.target.value = '';
             }}
             className="hidden"
           />
@@ -209,6 +215,21 @@ export function ProfileEditModal({
           </button>
         </div>
       </div>
+
+      <AnimatePresence>
+        {cropDraft && (
+          <ImageCropModal
+            imageSrc={cropDraft.src}
+            mode={cropDraft.mode}
+            onCancel={() => setCropDraft(null)}
+            onConfirm={(cropped) => {
+              if (cropDraft.mode === 'avatar') onChangeAvatar?.(cropped);
+              else onChangeBanner?.(cropped);
+              setCropDraft(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }

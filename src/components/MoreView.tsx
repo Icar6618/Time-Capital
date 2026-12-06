@@ -45,12 +45,6 @@ const MORE_SECTIONS: MoreSection[] = [
         icon: '💎'
       },
       {
-        id: 'life-calendar',
-        title: 'Календар життя',
-        subtitle: 'Тижні життя, горизонти та довгострокові цілі',
-        icon: '📅'
-      },
-      {
         id: 'timers',
         title: 'Таймери',
         subtitle: 'Фокус-таймер, секундомір і швидкі пресети',

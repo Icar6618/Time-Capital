@@ -20,7 +20,7 @@ export function TopBar({
   onQuickNoteClick
 }: TopBarProps) {
   return (
-    <header className="absolute inset-x-0 top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0e0620]/32 px-4 pb-3 pt-4 shadow-[0_8px_28px_rgba(0,0,0,0.28)] backdrop-blur-xl backdrop-saturate-150">
+    <header className="absolute inset-x-0 top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0e0620]/14 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)] shadow-[0_6px_20px_rgba(0,0,0,0.16)] backdrop-blur-md backdrop-saturate-150">
       {/* 1. Profile (Avatar + Title) */}
       <button
         type="button"
@@ -45,7 +45,6 @@ export function TopBar({
               <circle cx="12" cy="7" r="4" />
             </svg>
           )}
-          <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-[#0b0714]" />
           <span className="absolute -bottom-0.5 -right-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-white/20 bg-[#18102b] text-[0.55rem] text-white/85">
             <svg
               width="10"

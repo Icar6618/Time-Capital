@@ -10,6 +10,7 @@ import { ProfileModal } from './components/ProfileModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CompleteProfileModal } from './components/CompleteProfileModal';
 import { StreakDetailsModal } from './components/StreakDetailsModal';
+import { StreakScreen } from '../onboarding/src/screens/StreakScreen';
 import { NoteTagItem, QuickNoteItem, QuickNoteModal } from './components/QuickNoteModal';
 import { NotesListModal, QuickTodoTask } from './components/NotesListModal';
 import { LifeCalendarModal } from './components/LifeCalendarModal';
@@ -39,6 +40,14 @@ export default function App() {
     return localStorage.getItem('tc3_onboarding_done') === '1';
   });
   const [activeTab, setActiveTab] = useState<MainTabId>('home');
+  const [tabHistory, setTabHistory] = useState<MainTabId[]>(['home']);
+
+  const navigateTab = (next: MainTabId) => {
+    if (next === activeTab) return;
+    setTabHistory((prev) => [...prev.slice(-15), next]);
+    setActiveTab(next);
+    window.history.pushState({ tcNav: true }, '');
+  };
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isStreakOpen, setIsStreakOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -80,12 +89,11 @@ export default function App() {
   );
   const [isSecretAdminOpen, setIsSecretAdminOpen] = useState(false);
   const [streakDays, setStreakDays] = useState(1);
-  const [moreItemBadges, setMoreItemBadges] = useState<Record<string, number>>({
-    shop: 2,
-    awards: 1,
-    'time-capsule': 1
-  });
-  const [missionsBadge, setMissionsBadge] = useState(1);
+  const [isStreakWidgetOnHome, setIsStreakWidgetOnHome] = useState<boolean>(
+    () => localStorage.getItem('tc3_streak_widget') === '1'
+  );
+  const [moreItemBadges, setMoreItemBadges] = useState<Record<string, number>>({});
+  const [missionsBadge, setMissionsBadge] = useState(0);
 
   const totalMoreBadges = Object.values(moreItemBadges).reduce((sum, n) => sum + n, 0);
   const [financeStreams, setFinanceStreams] = useState<FinancialStream[]>([]);
@@ -173,6 +181,62 @@ export default function App() {
   } | null>(null);
   const [timeBalance, setTimeBalance] = useState(50);
   const [freezes, setFreezes] = useState(2);
+  const [frozenDates, setFrozenDates] = useState<number[]>([]);
+  const [isTodayCompleted, setIsTodayCompleted] = useState(true);
+  const [dayOffset, setDayOffset] = useState(0);
+  const [todayScheduleDoneCount, setTodayScheduleDoneCount] = useState(0);
+  const [todayQuickTasksDoneCount, setTodayQuickTasksDoneCount] = useState(0);
+  const [scheduledQuestTasks, setScheduledQuestTasks] = useState<
+    {
+      id: string;
+      dateKey: string;
+      title: string;
+      startTime: string;
+      durationMin: number;
+      done: boolean;
+      questNodeId?: string;
+    }[]
+  >([]);
+  const [pendingQuestNodeId, setPendingQuestNodeId] = useState<string | null>(null);
+  const [targetScheduleWeekOffset, setTargetScheduleWeekOffset] = useState<number | null>(null);
+  const [streakCelebrationDay, setStreakCelebrationDay] = useState<number | null>(null);
+
+  const igniteTodayStreak = () => {
+    if (isTodayCompleted) return;
+    setIsTodayCompleted(true);
+    setStreakDays((prev) => {
+      const next = prev + 1;
+      setStreakCelebrationDay(next);
+      return next;
+    });
+  };
+
+  const handleScheduleTaskCompleted = () => {
+    setTodayScheduleDoneCount((prev) => {
+      const next = prev + 1;
+      if (next >= 3) igniteTodayStreak();
+      return next;
+    });
+  };
+
+  const handleQuickTasksChange = (
+    updater: QuickTodoTask[] | ((prev: QuickTodoTask[]) => QuickTodoTask[])
+  ) => {
+    setQuickTasks((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      const prevDone = prev.filter((t) => t.done).length;
+      const nextDone = next.filter((t) => t.done).length;
+      if (nextDone > prevDone) {
+        const added = nextDone - prevDone;
+        setTodayQuickTasksDoneCount((count) => {
+          const updated = count + added;
+          if (updated >= 4) igniteTodayStreak();
+          return updated;
+        });
+      }
+      return next;
+    });
+  };
   const [xp2xEndsAt, setXp2xEndsAt] = useState<number | null>(null);
   const [xp2xRemainingSec, setXp2xRemainingSec] = useState(0);
 
@@ -215,6 +279,73 @@ export default function App() {
     }
   }, [xp, level, freezes]);
 
+  // Push a history entry whenever any full-screen modal opens so Android/Browser Back returns to previous screen
+  const hasAnyModalOpen =
+    isSecretAdminOpen ||
+    isQuickNoteOpen ||
+    isSettingsOpen ||
+    isCompleteProfileOpen ||
+    isProfileOpen ||
+    isStreakOpen ||
+    isNotesListOpen ||
+    isLifeCalendarOpen ||
+    isFinanceOpen ||
+    isTimeCapsuleOpen ||
+    isTimersOpen;
+
+  useEffect(() => {
+    if (hasAnyModalOpen) {
+      window.history.pushState({ tcModal: true }, '');
+    }
+  }, [hasAnyModalOpen]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (isSecretAdminOpen) return setIsSecretAdminOpen(false);
+      if (isQuickNoteOpen) {
+        setEditingNote(null);
+        return setIsQuickNoteOpen(false);
+      }
+      if (isSettingsOpen) return setIsSettingsOpen(false);
+      if (isCompleteProfileOpen) return setIsCompleteProfileOpen(false);
+      if (isProfileOpen) return setIsProfileOpen(false);
+      if (isStreakOpen) return setIsStreakOpen(false);
+      if (isNotesListOpen) return setIsNotesListOpen(false);
+      if (isLifeCalendarOpen) return setIsLifeCalendarOpen(false);
+      if (isFinanceOpen) return setIsFinanceOpen(false);
+      if (isTimeCapsuleOpen) return setIsTimeCapsuleOpen(false);
+      if (isTimersOpen) return setIsTimersOpen(false);
+
+      setTabHistory((prev) => {
+        if (prev.length > 1) {
+          const nextHist = prev.slice(0, -1);
+          setActiveTab(nextHist[nextHist.length - 1]);
+          return nextHist;
+        }
+        if (activeTab !== 'home') {
+          setActiveTab('home');
+        }
+        return ['home'];
+      });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [
+    isSecretAdminOpen,
+    isQuickNoteOpen,
+    isSettingsOpen,
+    isCompleteProfileOpen,
+    isProfileOpen,
+    isStreakOpen,
+    isNotesListOpen,
+    isLifeCalendarOpen,
+    isFinanceOpen,
+    isTimeCapsuleOpen,
+    isTimersOpen,
+    activeTab
+  ]);
+
   if (!isOnboardingDone) {
     return (
       <OnboardingApp
@@ -225,6 +356,10 @@ export default function App() {
           if (res.email.trim()) setEmail(res.email.trim());
           if (res.xp > 0) setXp(res.xp);
           if (res.timeBalance > 0) setTimeBalance(res.timeBalance);
+          if (res.wantStreakWidget) {
+            localStorage.setItem('tc3_streak_widget', '1');
+            setIsStreakWidgetOnHome(true);
+          }
           localStorage.setItem('tc3_onboarding_done', '1');
           setIsOnboardingDone(true);
         }}
@@ -249,12 +384,42 @@ export default function App() {
 
       <section
         className={`relative flex flex-1 min-h-0 flex-col overflow-y-auto px-4 pb-28 ${
-          activeTab === 'home' ? 'pt-[76px]' : 'pt-3'
+          activeTab === 'home'
+            ? 'pt-[118px]'
+            : 'pt-[max(env(safe-area-inset-top,0px),42px)]'
         }`}
       >
         {activeTab === 'home' ? (
           <div className="space-y-3.5">
             <DayBalanceCard />
+
+            {/* Streak Widget Card (added when user enables it during onboarding) */}
+            {isStreakWidgetOnHome && (
+              <button
+                type="button"
+                onClick={() => setIsStreakOpen(true)}
+                className="relative flex w-full cursor-pointer items-center justify-between overflow-hidden rounded-[26px] border border-purple-300/45 bg-gradient-to-br from-[#7c3aed]/85 via-[#a855f7]/70 to-[#f97316]/80 p-4 text-left shadow-[0_12px_32px_rgba(139,92,246,0.4)] transition-transform active:scale-[0.99]"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl leading-none">🔥</span>
+                    <span className="text-[0.65rem] font-extrabold uppercase tracking-widest text-purple-100/90">
+                      TIME CAPITAL • ВІДЖЕТ СЕРІЇ
+                    </span>
+                  </div>
+                  <p className="text-[1.2rem] font-black tracking-tight text-white">
+                    {streakDays} ДЕНЬ СЕРІЇ
+                  </p>
+                  <p className="text-[0.7rem] font-semibold text-white/80">
+                    Заморозки вогника: ❄️ {freezes}/2
+                  </p>
+                </div>
+
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-black/25 font-mono text-[1.25rem] font-black text-white backdrop-blur-md">
+                  {streakDays}
+                </span>
+              </button>
+            )}
 
             {homeTimeWidget.enabled && (
               <div className="tc-card space-y-3 p-4">
@@ -398,7 +563,7 @@ export default function App() {
                     <div
                       key={task.id}
                       onClick={() =>
-                        setQuickTasks((prev) =>
+                        handleQuickTasksChange((prev) =>
                           prev.map((t) => (t.id === task.id ? { ...t, done: !t.done } : t))
                         )
                       }
@@ -441,7 +606,10 @@ export default function App() {
             {/* Notes duplicated from the "На головний екран" folder */}
             {(() => {
               const homeNotes = notes.filter(
-                (n) => !n.isHidden && n.tag === 'На головний екран'
+                (n) =>
+                  !n.isHidden &&
+                  (n.tag === 'На головний екран' ||
+                    Boolean(n.tags && n.tags.includes('На головний екран')))
               );
               if (homeNotes.length === 0) return null;
               return (
@@ -493,13 +661,38 @@ export default function App() {
             })()}
           </div>
         ) : activeTab === 'schedule' ? (
-          <ScheduleView onQuickNoteClick={() => setIsQuickNoteOpen(true)} />
+          <ScheduleView
+            onQuickNoteClick={() => setIsQuickNoteOpen(true)}
+            onTaskCompleted={handleScheduleTaskCompleted}
+            extraTasks={scheduledQuestTasks}
+            initialWeekOffset={targetScheduleWeekOffset}
+            onClearInitialWeekOffset={() => setTargetScheduleWeekOffset(null)}
+            onOpenLifeCalendar={() => setIsLifeCalendarOpen(true)}
+            onOpenQuest={(questNodeId) => {
+              setPendingQuestNodeId(questNodeId);
+              setActiveTab('missions');
+            }}
+          />
         ) : activeTab === 'missions' ? (
           <ChallengesView
+            initialOpenQuestId={pendingQuestNodeId}
+            onClearInitialQuest={() => setPendingQuestNodeId(null)}
             onClaimReward={(addXp, addTime) => {
               const mult = xp2xRemainingSec > 0 ? 2 : 1;
               setXp((p) => p + addXp * mult);
               setTimeBalance((p) => p + addTime);
+            }}
+            onQuestCompleted={(questNodeId) => {
+              setScheduledQuestTasks((prev) =>
+                prev.map((t) => (t.questNodeId === questNodeId ? { ...t, done: true } : t))
+              );
+              handleScheduleTaskCompleted();
+            }}
+            onAddToSchedule={(task) => {
+              setScheduledQuestTasks((prev) => [
+                ...prev,
+                { ...task, id: `quest-${Date.now()}`, done: false }
+              ]);
             }}
           />
         ) : activeTab === 'more' ? (
@@ -537,7 +730,7 @@ export default function App() {
       <BottomNav
         activeTab={activeTab}
         onChangeTab={(tab) => {
-          setActiveTab(tab);
+          navigateTab(tab);
           if (tab === 'missions' && missionsBadge > 0) setMissionsBadge(0);
         }}
         tabBadges={{
@@ -600,7 +793,14 @@ export default function App() {
 
       <AnimatePresence>
         {isLifeCalendarOpen && (
-          <LifeCalendarModal onClose={() => setIsLifeCalendarOpen(false)} />
+          <LifeCalendarModal
+            onOpenWeekSchedule={(weekOffset) => {
+              setTargetScheduleWeekOffset(weekOffset);
+              setIsLifeCalendarOpen(false);
+              setActiveTab('schedule');
+            }}
+            onClose={() => setIsLifeCalendarOpen(false)}
+          />
         )}
       </AnimatePresence>
 
@@ -610,7 +810,7 @@ export default function App() {
             notes={notes}
             tags={noteTags}
             quickTasks={quickTasks}
-            onChangeQuickTasks={setQuickTasks}
+            onChangeQuickTasks={handleQuickTasksChange}
             isQuickTasksOnHome={isQuickTasksOnHome}
             onToggleQuickTasksOnHome={setIsQuickTasksOnHome}
             isTasksPhoneWidgetEnabled={isTasksPhoneWidgetEnabled}
@@ -632,7 +832,13 @@ export default function App() {
               setNoteTags((prev) => prev.map((t) => (t.name === oldName ? updated : t)));
               if (oldName !== updated.name) {
                 setNotes((prev) =>
-                  prev.map((n) => (n.tag === oldName ? { ...n, tag: updated.name } : n))
+                  prev.map((n) => {
+                    const nextTag = n.tag === oldName ? updated.name : n.tag;
+                    const nextTags = n.tags
+                      ? n.tags.map((t) => (t === oldName ? updated.name : t))
+                      : undefined;
+                    return { ...n, tag: nextTag, ...(nextTags ? { tags: nextTags } : {}) };
+                  })
                 );
               }
             }}
@@ -697,8 +903,34 @@ export default function App() {
           <StreakDetailsModal
             streakDays={streakDays}
             freezes={freezes}
+            frozenDates={frozenDates}
+            isTodayCompleted={isTodayCompleted}
+            dayOffset={dayOffset}
+            todayScheduleDoneCount={todayScheduleDoneCount}
+            todayQuickTasksDoneCount={todayQuickTasksDoneCount}
+            onStartAction={() => setActiveTab('schedule')}
             onClose={() => setIsStreakOpen(false)}
           />
+        )}
+      </AnimatePresence>
+
+      {/* Streak Ignition Celebration Overlay (Onboarding Flame Animation) */}
+      <AnimatePresence>
+        {streakCelebrationDay !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[110] mx-auto flex max-w-[430px] flex-col bg-[#080412] pb-5 pt-[max(env(safe-area-inset-top,0px),42px)] text-white"
+          >
+            <StreakScreen
+              lang="uk"
+              streakCount={streakCelebrationDay}
+              frozenDates={frozenDates}
+              dayOffset={dayOffset}
+              onContinue={() => setStreakCelebrationDay(null)}
+            />
+          </motion.div>
         )}
       </AnimatePresence>
 
@@ -710,6 +942,7 @@ export default function App() {
             xp={xp}
             timeBalance={timeBalance}
             freezes={freezes}
+            frozenDates={frozenDates}
             onSetLevelAndXp={(nextLvl, nextXp) => {
               setLevel(nextLvl);
               setXp(nextXp);
@@ -718,6 +951,37 @@ export default function App() {
             onAddXp={(delta) => setXp((prev) => prev + delta)}
             onAddTime={(delta) => setTimeBalance((prev) => prev + delta)}
             onAddFreeze={() => setFreezes((prev) => Math.min(2, prev + 1))}
+            onSimulateMissedDay={() => {
+              if (freezes > 0) {
+                const todayNum = new Date().getDate();
+                let targetDay = todayNum;
+                while (frozenDates.includes(targetDay) && targetDay > 1) {
+                  targetDay -= 1;
+                }
+                const remaining = freezes - 1;
+                setFreezes(remaining);
+                setFrozenDates((prev) => (prev.includes(targetDay) ? prev : [...prev, targetDay]));
+                return `❄️ День ${targetDay}-го числа заморожено! Серія збережена (${streakDays} дн.). Залишилось заморозок: ${remaining}/2.`;
+              }
+              setStreakDays(0);
+              setFrozenDates([]);
+              return '💔 Заморозок не залишилось (0/2) — серія обнулена до 0 дн.';
+            }}
+            onSkipDayWithoutFreeze={() => {
+              setStreakDays(0);
+              setFrozenDates([]);
+              return '⏭️ День пропущено без заморозки — серія обнулена до 0 дн.';
+            }}
+            onSimulateNewDayUnlit={() => {
+              const nextOffset = dayOffset + 1;
+              setDayOffset(nextOffset);
+              setIsTodayCompleted(false);
+              setTodayScheduleDoneCount(0);
+              setTodayQuickTasksDoneCount(0);
+              const simDate = new Date();
+              simDate.setDate(simDate.getDate() + nextOffset);
+              return `📅 Наступний день (${simDate.getDate()}-те число): вогник не горить! Виконай 3 завдання в розкладі або 4 задачі, щоб запалити.`;
+            }}
             onActivateXp2x={() => setXp2xEndsAt(Date.now() + 10 * 60 * 1000)}
             onUnlockAll={() => {
               setXp((prev) => Math.max(prev, 2000));
@@ -745,6 +1009,9 @@ export default function App() {
               setStreakDays(1);
               setTimeBalance(50);
               setFreezes(2);
+              setFrozenDates([]);
+              setDayOffset(0);
+              setIsTodayCompleted(true);
               setXp2xEndsAt(null);
               localStorage.removeItem('tc3_onboarding_done');
               setIsSecretAdminOpen(false);

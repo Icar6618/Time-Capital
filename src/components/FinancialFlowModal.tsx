@@ -388,7 +388,7 @@ export function FinancialFlowModal({
       <div className="pointer-events-none absolute left-1/2 top-10 h-64 w-64 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {/* Header */}
-      <header className="relative z-20 flex shrink-0 items-center justify-between px-4 pb-2.5 pt-3.5">
+      <header className="relative z-20 flex shrink-0 items-center justify-between px-4 pb-2.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
         <button
           type="button"
           onClick={onClose}
@@ -698,8 +698,8 @@ export function FinancialFlowModal({
           </div>
 
           {/* Filter Pills + Create Stream CTA */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center justify-between gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+            <div className="flex shrink-0 items-center gap-1.5">
               {(
                 [
                   { id: 'all', label: 'Усі' },
@@ -713,7 +713,7 @@ export function FinancialFlowModal({
                     key={tab.id}
                     type="button"
                     onClick={() => setFilter(tab.id)}
-                    className={`cursor-pointer rounded-full border px-3 py-1.5 text-[0.73rem] font-bold transition-all ${
+                    className={`shrink-0 whitespace-nowrap cursor-pointer rounded-full border px-3 py-1.5 text-[0.73rem] font-bold transition-all ${
                       active
                         ? 'border-purple-400/65 bg-purple-500/25 text-white shadow-[0_0_14px_rgba(139,92,246,0.3)]'
                         : 'border-white/10 bg-white/[0.03] text-white/60 hover:text-white'
@@ -728,7 +728,7 @@ export function FinancialFlowModal({
             <button
               type="button"
               onClick={openCreateModal}
-              className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-purple-300/55 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 px-3 py-1.5 text-[0.73rem] font-extrabold text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] transition-transform hover:scale-[1.02]"
+              className="flex shrink-0 whitespace-nowrap cursor-pointer items-center gap-1.5 rounded-full border border-purple-300/55 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 px-3 py-1.5 text-[0.73rem] font-extrabold text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] transition-transform hover:scale-[1.02]"
             >
               <span>+ Створити потік</span>
               <span className="font-mono text-purple-200">

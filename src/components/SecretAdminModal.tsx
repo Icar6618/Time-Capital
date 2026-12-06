@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 
 export type AdminQuickRoute =
@@ -22,11 +23,15 @@ interface SecretAdminModalProps {
   xp: number;
   timeBalance: number;
   freezes: number;
+  frozenDates?: number[];
   onSetLevelAndXp: (level: number, xp: number) => void;
   onAdjustStreak: (delta: number) => void;
   onAddXp: (delta: number) => void;
   onAddTime: (delta: number) => void;
   onAddFreeze: () => void;
+  onSimulateMissedDay?: () => string;
+  onSkipDayWithoutFreeze?: () => string;
+  onSimulateNewDayUnlit?: () => string;
   onActivateXp2x: () => void;
   onUnlockAll: () => void;
   onOpenRoute: (route: AdminQuickRoute) => void;
@@ -65,17 +70,22 @@ export function SecretAdminModal({
   xp,
   timeBalance,
   freezes,
+  frozenDates = [],
   onSetLevelAndXp,
   onAdjustStreak,
   onAddXp,
   onAddTime,
   onAddFreeze,
+  onSimulateMissedDay,
+  onSkipDayWithoutFreeze,
+  onSimulateNewDayUnlit,
   onActivateXp2x,
   onUnlockAll,
   onOpenRoute,
   onResetAll,
   onClose
 }: SecretAdminModalProps) {
+  const [freezeTestLog, setFreezeTestLog] = useState<string | null>(null);
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.96 }}
@@ -87,7 +97,7 @@ export function SecretAdminModal({
       <div className="pointer-events-none absolute left-1/2 top-10 h-60 w-60 -translate-x-1/2 rounded-full bg-amber-500/15 blur-3xl" />
 
       {/* Header */}
-      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3.5">
+      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/10 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-amber-400/50 bg-amber-500/15 text-lg text-amber-300 shadow-[0_0_18px_rgba(245,158,11,0.3)]">
             🛡️
@@ -138,39 +148,18 @@ export function SecretAdminModal({
           </div>
         </div>
 
-        {/* Перемикач дня і рівня */}
+        {/* Керування серією */}
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
             <span className="text-[0.76rem] font-extrabold text-white">
-              📅 Перемикач дня і рівня
+              🔥 Керування серією
             </span>
             <span className="font-mono text-[0.68rem] text-white/45">
               Днів у серії: {streakDays}
             </span>
           </div>
 
-          <div className="grid grid-cols-5 gap-1.5">
-            {LEVEL_PRESETS.map((p) => {
-              const active = level === p.level;
-              return (
-                <button
-                  key={p.label}
-                  type="button"
-                  onClick={() => onSetLevelAndXp(p.level, p.xp)}
-                  className={`cursor-pointer rounded-2xl border p-2 text-center transition-all ${
-                    active
-                      ? 'border-purple-400/75 bg-purple-600/30 text-white shadow-[0_0_16px_rgba(139,92,246,0.4)]'
-                      : 'border-white/10 bg-white/[0.03] text-white/75 hover:border-purple-400/40'
-                  }`}
-                >
-                  <p className="text-[0.68rem] font-extrabold">{p.label}</p>
-                  <p className="mt-0.5 truncate text-[0.55rem] text-white/50">{p.sub}</p>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 pt-0.5">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => onAdjustStreak(1)}
@@ -218,6 +207,71 @@ export function SecretAdminModal({
             >
               ❄️ +1 ({freezes}/2)
             </button>
+          </div>
+
+          {/* Тест заморозки пропущеного дня */}
+          <div className="tc-card space-y-2 border-cyan-400/25 bg-cyan-950/20 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[0.74rem] font-extrabold text-cyan-200">
+                ❄️ Тест заморозки дня
+              </span>
+              <span className="font-mono text-[0.68rem] text-cyan-300/80">
+                Доступно: {freezes}/2 {frozenDates.length > 0 ? `(Заморожено: ${frozenDates.join(', ')})` : ''}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (onSimulateMissedDay) {
+                    setFreezeTestLog(onSimulateMissedDay());
+                  }
+                }}
+                className="cursor-pointer rounded-xl border border-rose-400/45 bg-rose-500/15 px-2.5 py-2 text-[0.72rem] font-extrabold text-rose-200 transition-colors hover:bg-rose-500/25"
+              >
+                ⏭️ Пропустити день
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onAddFreeze();
+                  const next = Math.min(2, freezes + 1);
+                  setFreezeTestLog(
+                    freezes >= 2
+                      ? '❄️ У тебе вже максимум заморозок (2/2).'
+                      : `❄️ Заморозку поповнено! Доступно: ${next}/2.`
+                  );
+                }}
+                className="cursor-pointer rounded-xl border border-cyan-400/50 bg-cyan-500/20 px-2.5 py-2 text-[0.72rem] font-extrabold text-cyan-100 transition-colors hover:bg-cyan-500/30"
+              >
+                ❄️ Поповнити ({freezes}/2)
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (onSimulateNewDayUnlit) {
+                    setFreezeTestLog(onSimulateNewDayUnlit());
+                  }
+                }}
+                className="cursor-pointer rounded-xl border border-amber-400/40 bg-amber-500/15 px-2.5 py-2 text-[0.72rem] font-extrabold text-amber-200 transition-colors hover:bg-amber-500/25"
+              >
+                🕒 Наступний день (без вогника)
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenRoute('streak')}
+                className="cursor-pointer rounded-xl border border-white/15 bg-white/[0.05] px-2.5 py-2 text-[0.72rem] font-extrabold text-white/85 transition-colors hover:border-cyan-400/45 hover:text-white"
+              >
+                📅 Календар серії →
+              </button>
+            </div>
+            {freezeTestLog && (
+              <p className="rounded-lg border border-cyan-400/25 bg-black/35 px-2.5 py-1.5 text-[0.7rem] leading-snug text-cyan-100">
+                {freezeTestLog}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2">
