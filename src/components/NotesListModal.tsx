@@ -2,9 +2,22 @@ import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { NoteTagItem, QuickNoteItem } from './QuickNoteModal';
 
+export interface QuickTodoTask {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: string;
+}
+
 interface NotesListModalProps {
   notes: QuickNoteItem[];
   tags: NoteTagItem[];
+  quickTasks: QuickTodoTask[];
+  onChangeQuickTasks: React.Dispatch<React.SetStateAction<QuickTodoTask[]>>;
+  isQuickTasksOnHome: boolean;
+  onToggleQuickTasksOnHome: (enabled: boolean) => void;
+  isTasksPhoneWidgetEnabled: boolean;
+  onEnableTasksPhoneWidget: () => void;
   onAddNoteClick: () => void;
   onOpenNote: (note: QuickNoteItem) => void;
   onAddTag: (tag: NoteTagItem) => void;
@@ -15,13 +28,6 @@ interface NotesListModalProps {
   onSetHiddenNotes: (ids: string[], hidden: boolean) => void;
   onMoveNotesToTag: (ids: string[], targetTag: string) => void;
   onClose: () => void;
-}
-
-interface QuickTodoTask {
-  id: string;
-  text: string;
-  done: boolean;
-  createdAt: string;
 }
 
 const UK_MONTHS = [
@@ -120,6 +126,12 @@ function formatSelectedLabel(count: number): string {
 export function NotesListModal({
   notes,
   tags,
+  quickTasks,
+  onChangeQuickTasks,
+  isQuickTasksOnHome,
+  onToggleQuickTasksOnHome,
+  isTasksPhoneWidgetEnabled,
+  onEnableTasksPhoneWidget,
   onAddNoteClick,
   onOpenNote,
   onAddTag,
@@ -143,25 +155,18 @@ export function NotesListModal({
   const [newFolderIcon, setNewFolderIcon] = useState<string>('💡');
   const [isSettingsMenuOpen, setIsSettingsMenuOpen] = useState(false);
   const [showHiddenFolder, setShowHiddenFolder] = useState(false);
+  const [fontSize, setFontSize] = useState<'small' | 'medium' | 'large'>('medium');
+  const [sortBy, setSortBy] = useState<'edited' | 'created' | 'title'>('edited');
+  const [layoutMode, setLayoutMode] = useState<'grid' | 'list'>('grid');
+  const [priorityReminders, setPriorityReminders] = useState(false);
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
 
   const [isMoveModalOpen, setIsMoveModalOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [confirmDeleteFolderName, setConfirmDeleteFolderName] = useState<string | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
 
-  const [quickTasks, setQuickTasks] = useState<QuickTodoTask[]>([
-    {
-      id: 'qt-1',
-      text: 'Визначити 3 головні пріоритети на завтра',
-      done: false,
-      createdAt: 'Сьогодні'
-    },
-    {
-      id: 'qt-2',
-      text: 'Провести 45 хв глибокого фокусу без телефону',
-      done: true,
-      createdAt: 'Сьогодні'
-    }
-  ]);
+  const [isTasksWidgetNoticeDismissed, setIsTasksWidgetNoticeDismissed] = useState(false);
   const [isAddingTask, setIsAddingTask] = useState(false);
   const [newTaskText, setNewTaskText] = useState('');
 
@@ -184,7 +189,32 @@ export function NotesListModal({
       if (n.isHidden) return false;
       return selectedTag === 'Усі' || n.tag === selectedTag;
     })
-    .sort((a, b) => Number(b.isPinned) - Number(a.isPinned));
+    .sort((a, b) => {
+      const pinDiff = Number(b.isPinned) - Number(a.isPinned);
+      if (pinDiff !== 0) return pinDiff;
+      if (sortBy === 'title') {
+        const ta = (a.title || a.text || '').toLowerCase();
+        const tb = (b.title || b.text || '').toLowerCase();
+        return ta.localeCompare(tb, 'uk');
+      }
+      if (sortBy === 'created') {
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
+  const titleSizeClass =
+    fontSize === 'small'
+      ? 'text-[0.84rem]'
+      : fontSize === 'large'
+        ? 'text-[1.06rem]'
+        : 'text-[0.93rem]';
+  const previewSizeClass =
+    fontSize === 'small'
+      ? 'text-[0.71rem]'
+      : fontSize === 'large'
+        ? 'text-[0.86rem]'
+        : 'text-[0.77rem]';
 
   const leftCol = filtered.filter((_, idx) => idx % 2 === 0);
   const rightCol = filtered.filter((_, idx) => idx % 2 === 1);
@@ -322,7 +352,7 @@ export function NotesListModal({
   const handleAddQuickTask = () => {
     const clean = newTaskText.trim();
     if (!clean) return;
-    setQuickTasks((prev) => [
+    onChangeQuickTasks((prev) => [
       { id: `qt-${Date.now()}`, text: clean, done: false, createdAt: 'Щойно' },
       ...prev
     ]);
@@ -337,7 +367,6 @@ export function NotesListModal({
     return (
       <motion.div
         key={note.id}
-        layout
         whileTap={{ scale: 0.98 }}
         onPointerDown={(e) => handleCardPointerDown(e, note.id)}
         onPointerMove={handleCardPointerMove}
@@ -358,7 +387,7 @@ export function NotesListModal({
         }`}
       >
         <div className="flex items-start justify-between gap-1.5">
-          <h3 className="line-clamp-1 text-[0.93rem] font-extrabold tracking-tight text-white">
+          <h3 className={`line-clamp-1 font-extrabold tracking-tight text-white ${titleSizeClass}`}>
             {title}
           </h3>
           {note.isPinned && (
@@ -368,7 +397,7 @@ export function NotesListModal({
           )}
         </div>
 
-        <p className="mt-2 line-clamp-4 whitespace-pre-line text-[0.77rem] leading-[1.42] text-white/55">
+        <p className={`mt-2 line-clamp-4 whitespace-pre-line leading-[1.42] text-white/55 ${previewSizeClass}`}>
           {preview}
         </p>
 
@@ -513,7 +542,7 @@ export function NotesListModal({
 
               <button
                 type="button"
-                onClick={() => setIsSettingsMenuOpen((v) => !v)}
+                onClick={() => setIsSettingsMenuOpen(true)}
                 aria-label="Налаштування нотаток"
                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/80 transition-colors hover:border-purple-400/50 hover:text-white"
               >
@@ -523,12 +552,16 @@ export function NotesListModal({
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="2.1"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
-                  <path d="M12 2.69l5.66 3.27v6.54L12 15.77l-5.66-3.27V5.96L12 2.69z" transform="translate(0 2.5)" />
-                  <circle cx="12" cy="11.7" r="2.3" />
+                  <line x1="4" y1="6" x2="20" y2="6" />
+                  <circle cx="9" cy="6" r="2.2" fill="#080412" />
+                  <line x1="4" y1="12" x2="20" y2="12" />
+                  <circle cx="15" cy="12" r="2.2" fill="#080412" />
+                  <line x1="4" y1="18" x2="20" y2="18" />
+                  <circle cx="11" cy="18" r="2.2" fill="#080412" />
                 </svg>
               </button>
             </div>
@@ -536,40 +569,267 @@ export function NotesListModal({
         )}
       </header>
 
-      {/* Quick Settings Popover */}
+      {/* Full-Screen Notes Settings Modal */}
       <AnimatePresence>
         {isSettingsMenuOpen && !isSelectionMode && (
           <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.96 }}
-            className="absolute right-4 top-14 z-30 w-60 rounded-2xl border border-purple-400/35 bg-[#120924]/95 p-2.5 shadow-[0_14px_36px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[72] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
           >
-            <button
-              type="button"
-              onClick={() => {
-                const next = !showHiddenFolder;
-                setShowHiddenFolder(next);
-                if (!next && selectedTag === '__hidden__') setSelectedTag('Усі');
-                setIsSettingsMenuOpen(false);
-              }}
-              className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-left text-[0.78rem] font-bold text-white/90 hover:bg-white/[0.06]"
-            >
-              <span>🔒 Приховані нотатки ({hiddenCount})</span>
-              <span className={showHiddenFolder ? 'text-purple-300' : 'text-white/35'}>
-                {showHiddenFolder ? 'Увімк.' : 'Вимк.'}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsSettingsMenuOpen(false);
-                if (filtered[0]) enterSelectionWith(filtered[0].id);
-              }}
-              className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-left text-[0.78rem] font-bold text-white/90 hover:bg-white/[0.06]"
-            >
-              <span>☑️ Вибрати декілька</span>
-            </button>
+            <div className="pointer-events-none absolute left-1/2 top-12 h-60 w-60 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
+
+            <header className="relative z-10 flex shrink-0 items-center justify-between px-4 pb-3 pt-4">
+              <button
+                type="button"
+                onClick={() => setIsSettingsMenuOpen(false)}
+                aria-label="Назад"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/85 transition-colors hover:border-purple-400/50 hover:text-white"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="19" y1="12" x2="5" y2="12" />
+                  <polyline points="12 19 5 12 12 5" />
+                </svg>
+              </button>
+              <h2 className="text-[1.08rem] font-extrabold tracking-tight text-white">Нотатки</h2>
+              <span className="w-9" />
+            </header>
+
+            <div className="relative z-10 flex-1 space-y-5 overflow-y-auto px-4 pb-8 pt-3">
+              {/* Стиль */}
+              <div className="space-y-2">
+                <p className="px-2 text-[0.74rem] font-bold text-purple-200/70">Стиль</p>
+                <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                  {/* Розмір шрифту */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFontSize((prev) =>
+                        prev === 'small' ? 'medium' : prev === 'medium' ? 'large' : 'small'
+                      )
+                    }
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-white/[0.04]"
+                  >
+                    <span className="text-[0.94rem] font-bold text-white">Розмір шрифту</span>
+                    <span className="flex items-center gap-1.5 text-[0.82rem] font-semibold text-white/55">
+                      <span>
+                        {fontSize === 'small'
+                          ? 'Малий'
+                          : fontSize === 'large'
+                            ? 'Великий'
+                            : 'Середній'}
+                      </span>
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="text-white/40"
+                      >
+                        <polyline points="9 18 15 12 9 6" />
+                      </svg>
+                    </span>
+                  </button>
+
+                  {/* Сортування */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSortBy((prev) =>
+                        prev === 'edited' ? 'created' : prev === 'created' ? 'title' : 'edited'
+                      )
+                    }
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-white/[0.04]"
+                  >
+                    <span className="text-[0.94rem] font-bold text-white">Сортування</span>
+                    <span className="flex items-center gap-1.5 text-right text-[0.82rem] font-semibold text-white/55">
+                      <span>
+                        {sortBy === 'edited'
+                          ? 'За датою редагування'
+                          : sortBy === 'created'
+                            ? 'За датою створення'
+                            : 'За назвою'}
+                      </span>
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="text-white/40"
+                      >
+                        <polyline points="9 18 15 12 9 6" />
+                      </svg>
+                    </span>
+                  </button>
+
+                  {/* Макет */}
+                  <button
+                    type="button"
+                    onClick={() => setLayoutMode((prev) => (prev === 'grid' ? 'list' : 'grid'))}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-white/[0.04]"
+                  >
+                    <span className="text-[0.94rem] font-bold text-white">Макет</span>
+                    <span className="flex items-center gap-1.5 text-[0.82rem] font-semibold text-white/55">
+                      <span>{layoutMode === 'grid' ? 'Сітка' : 'Список'}</span>
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="text-white/40"
+                      >
+                        <polyline points="9 18 15 12 9 6" />
+                      </svg>
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Нагадування */}
+              <div className="space-y-2">
+                <p className="px-2 text-[0.74rem] font-bold text-purple-200/70">Нагадування</p>
+                <div className="tc-card p-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <p className="text-[0.94rem] font-bold text-white">
+                        Пріоритетні нагадування
+                      </p>
+                      <p className="text-[0.74rem] leading-snug text-white/50">
+                        Відтворювати звук навіть, коли увімкнено режим &quot;Без звуку&quot; або
+                        &quot;Не турбувати&quot;.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={priorityReminders}
+                      onClick={() => setPriorityReminders((v) => !v)}
+                      className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full border transition-colors ${
+                        priorityReminders
+                          ? 'border-purple-300/60 bg-gradient-to-r from-[#a855f7] to-[#7c3aed] shadow-[0_0_14px_rgba(168,85,247,0.55)]'
+                          : 'border-white/15 bg-white/15'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-md transition-transform ${
+                          priorityReminders ? 'left-6' : 'left-0.5'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Інше */}
+              <div className="space-y-2">
+                <p className="px-2 text-[0.74rem] font-bold text-purple-200/70">Інше</p>
+                <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !showHiddenFolder;
+                      setShowHiddenFolder(next);
+                      if (!next && selectedTag === '__hidden__') setSelectedTag('Усі');
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-between px-4 py-4 text-left transition-colors hover:bg-white/[0.04]"
+                  >
+                    <span className="text-[0.94rem] font-bold text-white">
+                      🔒 Приховані нотатки ({hiddenCount})
+                    </span>
+                    <span
+                      className={`text-[0.78rem] font-bold ${
+                        showHiddenFolder ? 'text-purple-300' : 'text-white/40'
+                      }`}
+                    >
+                      {showHiddenFolder ? 'Показано' : 'Сховано'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsPrivacyOpen(true)}
+                    className="flex w-full cursor-pointer items-center justify-between px-4 py-4 text-left transition-colors hover:bg-white/[0.04]"
+                  >
+                    <span className="text-[0.94rem] font-bold text-white">
+                      Політика конфіденційності
+                    </span>
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-white/40"
+                    >
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Privacy Policy Info Sheet */}
+            {isPrivacyOpen && (
+              <div
+                className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 px-5 backdrop-blur-md"
+                onClick={() => setIsPrivacyOpen(false)}
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="tc-card w-full max-w-sm space-y-3 p-5"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[1rem] font-extrabold text-white">
+                      Політика конфіденційності
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setIsPrivacyOpen(false)}
+                      className="cursor-pointer text-sm text-white/50 hover:text-white"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <p className="text-[0.8rem] leading-relaxed text-white/70">
+                    Усі ваші нотатки, медіафайли та приховані записи в TIME CAPITAL 3.0
+                    зберігаються локально на пристрої та не передаються третім сторонам.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setIsPrivacyOpen(false)}
+                    className="tc-btn-primary py-2.5 text-[0.75rem]"
+                  >
+                    Зрозуміло
+                  </button>
+                </div>
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -658,6 +918,8 @@ export function NotesListModal({
                     : 'Натисни кнопку «+» знизу, щоб зафіксувати нову думку.'}
                 </p>
               </div>
+            ) : layoutMode === 'list' ? (
+              <div className="flex flex-col gap-3">{filtered.map(renderNoteCard)}</div>
             ) : (
               <div className="grid grid-cols-2 items-start gap-3">
                 <div className="flex flex-col gap-3">{leftCol.map(renderNoteCard)}</div>
@@ -668,7 +930,81 @@ export function NotesListModal({
         </>
       ) : (
         /* Quick Tasks Section (Задачі tab) */
-        <div className="relative z-10 flex-1 space-y-2.5 overflow-y-auto px-4 pb-24 pt-2">
+        <div className="relative z-10 flex-1 space-y-3 overflow-y-auto px-4 pb-24 pt-2">
+          {/* Pin to Home Screen Bar */}
+          <div className="tc-card flex items-center justify-between gap-2 p-3">
+            <div className="min-w-0">
+              <p className="text-[0.8rem] font-extrabold text-white">Швидкі задачі на головній</p>
+              <p className="text-[0.68rem] text-white/50">
+                Відмічай і додавай задачі прямо на головному екрані
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !isQuickTasksOnHome;
+                onToggleQuickTasksOnHome(next);
+                showToast(
+                  next
+                    ? 'Швидкі задачі додано на головну 📌'
+                    : 'Швидкі задачі прибрано з головної'
+                );
+              }}
+              className={`shrink-0 cursor-pointer rounded-full border px-3 py-1.5 text-[0.7rem] font-extrabold transition-all ${
+                isQuickTasksOnHome
+                  ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                  : 'border-purple-400/50 bg-purple-500/20 text-purple-100 hover:bg-purple-500/35'
+              }`}
+            >
+              {isQuickTasksOnHome ? '✓ На головній' : '📌 На головну'}
+            </button>
+          </div>
+
+          {/* Phone Widget Notice Banner */}
+          {!isTasksWidgetNoticeDismissed && (
+            <div className="rounded-[24px] border border-purple-400/40 bg-gradient-to-br from-[#2a1256]/85 via-[#170933]/90 to-[#0e0621]/95 p-3.5 shadow-[0_10px_28px_rgba(124,58,237,0.25)]">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-purple-300/40 bg-purple-500/25 text-base">
+                    📲
+                  </span>
+                  <div>
+                    <p className="text-[0.62rem] font-extrabold uppercase tracking-widest text-purple-300">
+                      Віджет на телефон
+                    </p>
+                    <h3 className="text-[0.88rem] font-extrabold text-white">
+                      Усі швидкі задачі на робочому столі
+                    </h3>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsTasksWidgetNoticeDismissed(true)}
+                  className="cursor-pointer text-xs text-white/45 hover:text-white"
+                >
+                  ✕
+                </button>
+              </div>
+              <p className="mt-2 text-[0.72rem] leading-relaxed text-white/65">
+                Додай цей віджет на екран телефону — ти зможеш додавати нові задачі прямо у віджеті,
+                не прибираючи його з робочого столу.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  onEnableTasksPhoneWidget();
+                  onToggleQuickTasksOnHome(true);
+                  showToast('Віджет «Швидкі задачі» активовано 📲');
+                }}
+                className="tc-btn-primary mt-2.5 !px-3 !tracking-normal py-2 text-[0.72rem]"
+              >
+                {isTasksPhoneWidgetEnabled
+                  ? '✓ Віджет додано на телефон'
+                  : '📲 Додати віджет на телефон'}
+              </button>
+            </div>
+          )}
+
           {isAddingTask && (
             <div className="tc-card space-y-2.5 p-3.5">
               <div className="tc-field h-10">
@@ -707,7 +1043,7 @@ export function NotesListModal({
             <div
               key={task.id}
               onClick={() =>
-                setQuickTasks((prev) =>
+                onChangeQuickTasks((prev) =>
                   prev.map((t) => (t.id === task.id ? { ...t, done: !t.done } : t))
                 )
               }
@@ -735,7 +1071,7 @@ export function NotesListModal({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setQuickTasks((prev) => prev.filter((t) => t.id !== task.id));
+                  onChangeQuickTasks((prev) => prev.filter((t) => t.id !== task.id));
                 }}
                 className="cursor-pointer text-xs text-white/35 hover:text-rose-400"
               >
@@ -787,80 +1123,88 @@ export function NotesListModal({
         <motion.footer
           initial={{ y: 24, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="relative z-20 grid shrink-0 grid-cols-4 border-t border-white/10 bg-[#0d061d]/95 px-2 py-2.5 backdrop-blur-xl"
+          className="relative z-20 grid shrink-0 grid-cols-4 border-t border-white/10 bg-[#0d061d]/95 px-2.5 pb-3 pt-2.5 backdrop-blur-xl"
         >
-          {/* 1. Приховати */}
-          <button
-            type="button"
-            disabled={selectedIds.length === 0}
-            onClick={handleActionHide}
-            className="flex cursor-pointer flex-col items-center gap-1 py-1 text-white/85 transition-colors hover:text-purple-300 disabled:cursor-not-allowed disabled:opacity-35"
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="4" y="11" width="16" height="10" rx="2" />
-              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-            </svg>
-            <span className="text-[0.68rem] font-semibold">
-              {viewingHidden ? 'Показати' : 'Приховати'}
-            </span>
-          </button>
-
-          {/* 2. Закріпити */}
+          {/* 1. Закріпити */}
           <button
             type="button"
             disabled={selectedIds.length === 0}
             onClick={handleActionPin}
-            className="flex cursor-pointer flex-col items-center gap-1 py-1 text-white/85 transition-colors hover:text-purple-300 disabled:cursor-not-allowed disabled:opacity-35"
+            className="group flex cursor-pointer flex-col items-center gap-1.5 text-white/85 transition-all hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-35"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 17v5" />
-              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
-            </svg>
-            <span className="text-[0.68rem] font-semibold">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-amber-400/30 bg-amber-500/12 text-amber-200 shadow-[0_4px_14px_rgba(245,158,11,0.16)] transition-transform group-hover:scale-105 group-hover:border-amber-300/60 group-hover:bg-amber-500/22">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M16 3l5 5-2 2-3-1-4 4 1 4-2 2-4-4-4 4" />
+                <path d="M14 5l-4 4" />
+              </svg>
+            </span>
+            <span className="text-[0.67rem] font-bold">
               {allSelectedPinned ? 'Відкріпити' : 'Закріпити'}
             </span>
           </button>
 
-          {/* 3. Перемістити до */}
+          {/* 2. Перемістити до */}
           <button
             type="button"
             disabled={selectedIds.length === 0}
             onClick={() => setIsMoveModalOpen(true)}
-            className="flex cursor-pointer flex-col items-center gap-1 py-1 text-white/85 transition-colors hover:text-purple-300 disabled:cursor-not-allowed disabled:opacity-35"
+            className="group flex cursor-pointer flex-col items-center gap-1.5 text-white/85 transition-all hover:text-purple-200 disabled:cursor-not-allowed disabled:opacity-35"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-              <path d="M10 13h5" />
-              <path d="M13 10l3 3-3 3" />
-            </svg>
-            <span className="text-[0.68rem] font-semibold">Перемістити до</span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-purple-400/35 bg-purple-500/15 text-purple-200 shadow-[0_4px_14px_rgba(139,92,246,0.22)] transition-transform group-hover:scale-105 group-hover:border-purple-300/65 group-hover:bg-purple-500/25">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 20h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 4H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2Z" />
+                <path d="M12 10v6" />
+                <path d="M9.5 13.5 12 16l2.5-2.5" />
+              </svg>
+            </span>
+            <span className="text-[0.67rem] font-bold">Перемістити</span>
+          </button>
+
+          {/* 3. Приховати */}
+          <button
+            type="button"
+            disabled={selectedIds.length === 0}
+            onClick={handleActionHide}
+            className="group flex cursor-pointer flex-col items-center gap-1.5 text-white/85 transition-all hover:text-indigo-200 disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-indigo-400/35 bg-indigo-500/15 text-indigo-200 shadow-[0_4px_14px_rgba(99,102,241,0.2)] transition-transform group-hover:scale-105 group-hover:border-indigo-300/65 group-hover:bg-indigo-500/25">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                <line x1="2" x2="22" y1="2" y2="22" />
+              </svg>
+            </span>
+            <span className="text-[0.67rem] font-bold">
+              {viewingHidden ? 'Показати' : 'Приховати'}
+            </span>
           </button>
 
           {/* 4. Видалити */}
@@ -868,25 +1212,27 @@ export function NotesListModal({
             type="button"
             disabled={selectedIds.length === 0}
             onClick={() => setIsDeleteConfirmOpen(true)}
-            className="flex cursor-pointer flex-col items-center gap-1 py-1 text-white/85 transition-colors hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-35"
+            className="group flex cursor-pointer flex-col items-center gap-1.5 text-white/85 transition-all hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-35"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <polyline points="3 6 5 6 21 6" />
-              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-              <path d="M10 11v6" />
-              <path d="M14 11v6" />
-              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-            </svg>
-            <span className="text-[0.68rem] font-semibold">Видалити</span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-rose-400/35 bg-rose-500/12 text-rose-300 shadow-[0_4px_14px_rgba(244,63,94,0.18)] transition-transform group-hover:scale-105 group-hover:border-rose-300/65 group-hover:bg-rose-500/25">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M3 6h18" />
+                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                <line x1="10" y1="11" x2="10" y2="17" />
+                <line x1="14" y1="11" x2="14" y2="17" />
+              </svg>
+            </span>
+            <span className="text-[0.67rem] font-bold">Видалити</span>
           </button>
         </motion.footer>
       ) : (
@@ -1054,11 +1400,7 @@ export function NotesListModal({
                         {tags.length > 1 && onDeleteTag && (
                           <button
                             type="button"
-                            onClick={() => {
-                              onDeleteTag(tag.name);
-                              if (selectedTag === tag.name) setSelectedTag('Усі');
-                              if (editingFolderOriginalName === tag.name) startCreateFolderForm();
-                            }}
+                            onClick={() => setConfirmDeleteFolderName(tag.name)}
                             title="Видалити папку"
                             className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-[0.7rem] text-white/45 hover:border-rose-400/50 hover:text-rose-300"
                           >
@@ -1256,6 +1598,54 @@ export function NotesListModal({
                     <span>{tag.name}</span>
                   </button>
                 ))}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Folder Delete Confirmation Modal */}
+      <AnimatePresence>
+        {confirmDeleteFolderName && (
+          <div
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 px-5 backdrop-blur-md"
+            onClick={() => setConfirmDeleteFolderName(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="tc-card w-full max-w-xs space-y-4 p-5 text-center"
+            >
+              <p className="text-[1rem] font-extrabold text-white">
+                Ви впевнені, що хочете видалити папку «{confirmDeleteFolderName}»?
+              </p>
+              <p className="text-[0.78rem] leading-relaxed text-white/60">
+                Нотатки, що були в ній, залишаться в папці «Усі».
+              </p>
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteFolderName(null)}
+                  className="tc-btn-secondary flex-1 !px-2 !tracking-normal py-2.5 text-[0.76rem]"
+                >
+                  Скасувати
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = confirmDeleteFolderName;
+                    onDeleteTag?.(target);
+                    if (selectedTag === target) setSelectedTag('Усі');
+                    if (editingFolderOriginalName === target) startCreateFolderForm();
+                    setConfirmDeleteFolderName(null);
+                    showToast(`Папку «${target}» видалено`);
+                  }}
+                  className="flex-1 cursor-pointer rounded-full border border-rose-400/50 bg-rose-500/25 py-2.5 text-[0.76rem] font-extrabold uppercase tracking-wider text-rose-200 hover:bg-rose-500/40"
+                >
+                  Видалити
+                </button>
               </div>
             </motion.div>
           </div>

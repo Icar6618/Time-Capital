@@ -11,8 +11,18 @@ import { SettingsModal } from './components/SettingsModal';
 import { CompleteProfileModal } from './components/CompleteProfileModal';
 import { StreakDetailsModal } from './components/StreakDetailsModal';
 import { NoteTagItem, QuickNoteItem, QuickNoteModal } from './components/QuickNoteModal';
-import { NotesListModal } from './components/NotesListModal';
+import { NotesListModal, QuickTodoTask } from './components/NotesListModal';
 import { LifeCalendarModal } from './components/LifeCalendarModal';
+import {
+  FinancialFlowModal,
+  FinancialStream,
+  HomeTimeValueWidgetConfig,
+  TimeValuePeriod
+} from './components/FinancialFlowModal';
+import { TimeCapsuleModal } from './components/TimeCapsuleModal';
+import { TimersModal } from './components/TimersModal';
+import { AdminQuickRoute, SecretAdminModal } from './components/SecretAdminModal';
+import OnboardingApp, { OnboardingResult } from '../onboarding/src/App';
 
 const TAB_TITLES: Record<MainTabId, string> = {
   home: 'Головна',
@@ -23,6 +33,11 @@ const TAB_TITLES: Record<MainTabId, string> = {
 };
 
 export default function App() {
+  const [isOnboardingDone, setIsOnboardingDone] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('open')) return true;
+    return localStorage.getItem('tc3_onboarding_done') === '1';
+  });
   const [activeTab, setActiveTab] = useState<MainTabId>('home');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isStreakOpen, setIsStreakOpen] = useState(false);
@@ -31,9 +46,61 @@ export default function App() {
   const [isProfileCompleted, setIsProfileCompleted] = useState(false);
   const [isQuickNoteOpen, setIsQuickNoteOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<QuickNoteItem | null>(null);
-  const [isNotesListOpen, setIsNotesListOpen] = useState(false);
-  const [isLifeCalendarOpen, setIsLifeCalendarOpen] = useState(false);
+  const [isNotesListOpen, setIsNotesListOpen] = useState(
+    () => new URLSearchParams(window.location.search).get('open') === 'notes'
+  );
+  const [quickTasks, setQuickTasks] = useState<QuickTodoTask[]>([
+    {
+      id: 'qt-1',
+      text: 'Визначити 3 головні пріоритети на завтра',
+      done: false,
+      createdAt: 'Сьогодні'
+    },
+    {
+      id: 'qt-2',
+      text: 'Провести 45 хв глибокого фокусу без телефону',
+      done: true,
+      createdAt: 'Сьогодні'
+    }
+  ]);
+  const [isQuickTasksOnHome, setIsQuickTasksOnHome] = useState(false);
+  const [isTasksPhoneWidgetEnabled, setIsTasksPhoneWidgetEnabled] = useState(false);
+  const [homeQuickTaskDraft, setHomeQuickTaskDraft] = useState('');
+  const [isLifeCalendarOpen, setIsLifeCalendarOpen] = useState(
+    () => new URLSearchParams(window.location.search).get('open') === 'life-calendar'
+  );
+  const [isFinanceOpen, setIsFinanceOpen] = useState(
+    () => new URLSearchParams(window.location.search).get('open') === 'finance'
+  );
+  const [isTimeCapsuleOpen, setIsTimeCapsuleOpen] = useState(
+    () => new URLSearchParams(window.location.search).get('open') === 'time-capsule'
+  );
+  const [isTimersOpen, setIsTimersOpen] = useState(
+    () => new URLSearchParams(window.location.search).get('open') === 'timers'
+  );
+  const [isSecretAdminOpen, setIsSecretAdminOpen] = useState(false);
+  const [streakDays, setStreakDays] = useState(1);
+  const [moreItemBadges, setMoreItemBadges] = useState<Record<string, number>>({
+    shop: 2,
+    awards: 1,
+    'time-capsule': 1
+  });
+  const [missionsBadge, setMissionsBadge] = useState(1);
+
+  const totalMoreBadges = Object.values(moreItemBadges).reduce((sum, n) => sum + n, 0);
+  const [financeStreams, setFinanceStreams] = useState<FinancialStream[]>([]);
+  const [homeTimeWidget, setHomeTimeWidget] = useState<HomeTimeValueWidgetConfig>({
+    enabled: false,
+    period: 'hour',
+    currencySymbol: '$',
+    currencyCode: 'USD',
+    perHour: 0,
+    perDay: 0,
+    perHalfYear: 0,
+    perYear: 0
+  });
   const [noteTags, setNoteTags] = useState<NoteTagItem[]>([
+    { name: 'На головний екран', color: '#a855f7', icon: '📌' },
     { name: 'Бізнес ідеї', color: '#3b82f6', icon: '💼' },
     { name: 'Виписки', color: '#8b5cf6', icon: '📝' },
     { name: 'Терміново', color: '#ef4444', icon: '🔥' },
@@ -148,13 +215,30 @@ export default function App() {
     }
   }, [xp, level, freezes]);
 
+  if (!isOnboardingDone) {
+    return (
+      <OnboardingApp
+        onFinishOnboarding={(res: OnboardingResult) => {
+          if (res.firstName.trim()) setFirstName(res.firstName.trim());
+          if (res.lastName.trim()) setLastName(res.lastName.trim());
+          if (res.nickname.trim()) setNickname(res.nickname.trim().replace(/^@+/, ''));
+          if (res.email.trim()) setEmail(res.email.trim());
+          if (res.xp > 0) setXp(res.xp);
+          if (res.timeBalance > 0) setTimeBalance(res.timeBalance);
+          localStorage.setItem('tc3_onboarding_done', '1');
+          setIsOnboardingDone(true);
+        }}
+      />
+    );
+  }
+
   return (
     <main className="tc-screen">
       <div className="pointer-events-none absolute left-1/2 top-1/4 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {activeTab === 'home' && (
         <TopBar
-          streakDays={1}
+          streakDays={streakDays}
           avatarUrl={avatarUrl}
           profileTitle={fullName}
           onProfileClick={() => setIsProfileOpen(true)}
@@ -165,11 +249,249 @@ export default function App() {
 
       <section
         className={`relative flex flex-1 min-h-0 flex-col overflow-y-auto px-4 pb-28 ${
-          activeTab === 'home' ? 'pt-1' : 'pt-3'
+          activeTab === 'home' ? 'pt-[76px]' : 'pt-3'
         }`}
       >
         {activeTab === 'home' ? (
-          <DayBalanceCard />
+          <div className="space-y-3.5">
+            <DayBalanceCard />
+
+            {homeTimeWidget.enabled && (
+              <div className="tc-card space-y-3 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsFinanceOpen(true)}
+                    className="cursor-pointer text-left"
+                  >
+                    <p className="text-[0.65rem] font-extrabold uppercase tracking-widest text-purple-300">
+                      Вартість твого часу
+                    </p>
+                    <p className="mt-0.5 font-mono text-[1.4rem] font-black text-emerald-400">
+                      {(() => {
+                        const raw =
+                          homeTimeWidget.period === 'hour'
+                            ? homeTimeWidget.perHour
+                            : homeTimeWidget.period === 'day'
+                              ? homeTimeWidget.perDay
+                              : homeTimeWidget.period === 'halfYear'
+                                ? homeTimeWidget.perHalfYear
+                                : homeTimeWidget.perYear;
+                        const dec =
+                          homeTimeWidget.period === 'hour' || homeTimeWidget.period === 'day'
+                            ? 2
+                            : 0;
+                        const sign = raw < 0 ? '-' : '+';
+                        return `${sign}${homeTimeWidget.currencySymbol}${Math.abs(raw).toLocaleString(
+                          'en-US',
+                          { minimumFractionDigits: raw === 0 ? 0 : dec, maximumFractionDigits: dec }
+                        )}`;
+                      })()}
+                    </p>
+                  </button>
+
+                  <span className="rounded-full border border-purple-400/35 bg-purple-500/15 px-2.5 py-1 text-[0.66rem] font-bold text-purple-200">
+                    {homeTimeWidget.addedToPhoneHome ? '📲 Віджет активний' : '💎 Фінпотік'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { id: 'hour', label: 'За годину' },
+                      { id: 'day', label: 'За день' },
+                      { id: 'halfYear', label: 'Півроку' },
+                      { id: 'year', label: 'Рік' }
+                    ] as { id: TimeValuePeriod; label: string }[]
+                  ).map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() =>
+                        setHomeTimeWidget((prev) => ({ ...prev, period: p.id }))
+                      }
+                      className={`cursor-pointer rounded-xl border py-1.5 text-[0.66rem] font-bold transition-all ${
+                        homeTimeWidget.period === p.id
+                          ? 'border-purple-300/70 bg-purple-500/30 text-white'
+                          : 'border-white/10 bg-white/[0.03] text-white/55 hover:text-white'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Interactive Quick Tasks Widget on Home Screen (add tasks right inside widget!) */}
+            {isQuickTasksOnHome && (
+              <div className="tc-card space-y-3 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[0.65rem] font-extrabold uppercase tracking-widest text-purple-300">
+                      ☑️ Швидкі задачі
+                    </p>
+                    <p className="text-[0.7rem] text-white/50">
+                      {isTasksPhoneWidgetEnabled
+                        ? '📲 Віджет на телефоні активний'
+                        : 'Додавай задачі прямо у віджеті'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsNotesListOpen(true)}
+                    className="cursor-pointer text-[0.72rem] font-bold text-purple-300 hover:text-white"
+                  >
+                    Відкрити →
+                  </button>
+                </div>
+
+                {/* Inline Add Task right inside the widget */}
+                <div className="flex items-center gap-2">
+                  <div className="tc-field h-10 flex-1">
+                    <input
+                      type="text"
+                      value={homeQuickTaskDraft}
+                      onChange={(e) => setHomeQuickTaskDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && homeQuickTaskDraft.trim()) {
+                          setQuickTasks((prev) => [
+                            {
+                              id: `qt-${Date.now()}`,
+                              text: homeQuickTaskDraft.trim(),
+                              done: false,
+                              createdAt: 'Щойно'
+                            },
+                            ...prev
+                          ]);
+                          setHomeQuickTaskDraft('');
+                        }
+                      }}
+                      placeholder="+ Додати швидку задачу..."
+                      className="w-full bg-transparent text-[0.82rem] text-white placeholder:text-white/35 focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!homeQuickTaskDraft.trim()) return;
+                      setQuickTasks((prev) => [
+                        {
+                          id: `qt-${Date.now()}`,
+                          text: homeQuickTaskDraft.trim(),
+                          done: false,
+                          createdAt: 'Щойно'
+                        },
+                        ...prev
+                      ]);
+                      setHomeQuickTaskDraft('');
+                    }}
+                    aria-label="Додати задачу"
+                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-purple-300/55 bg-gradient-to-b from-[#a855f7] to-[#6d28d9] text-white shadow-[0_4px_14px_rgba(139,92,246,0.45)]"
+                  >
+                    +
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  {quickTasks.map((task) => (
+                    <div
+                      key={task.id}
+                      onClick={() =>
+                        setQuickTasks((prev) =>
+                          prev.map((t) => (t.id === task.id ? { ...t, done: !t.done } : t))
+                        )
+                      }
+                      className="flex cursor-pointer items-center justify-between gap-2.5 rounded-2xl border border-white/8 bg-black/35 px-3 py-2.5 transition-colors hover:border-purple-400/40"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[0.65rem] ${
+                            task.done
+                              ? 'border-purple-400 bg-purple-500 text-white'
+                              : 'border-white/30 bg-white/[0.04]'
+                          }`}
+                        >
+                          {task.done && '✓'}
+                        </span>
+                        <span
+                          className={`text-[0.82rem] font-semibold ${
+                            task.done ? 'text-white/40 line-through' : 'text-white/90'
+                          }`}
+                        >
+                          {task.text}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setQuickTasks((prev) => prev.filter((t) => t.id !== task.id));
+                        }}
+                        className="cursor-pointer text-xs text-white/35 hover:text-rose-400"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Notes duplicated from the "На головний екран" folder */}
+            {(() => {
+              const homeNotes = notes.filter(
+                (n) => !n.isHidden && n.tag === 'На головний екран'
+              );
+              if (homeNotes.length === 0) return null;
+              return (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[0.72rem] font-extrabold uppercase tracking-widest text-purple-200/80">
+                      📌 Нотатки на головному
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsNotesListOpen(true)}
+                      className="cursor-pointer text-[0.72rem] font-bold text-purple-300 hover:text-white"
+                    >
+                      Усі нотатки →
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {homeNotes.map((note) => {
+                      const firstLine = (note.text || '').split('\n')[0]?.replace(/^##\s+/, '');
+                      const displayTitle = note.title?.trim() || firstLine || 'Нотатка';
+                      const preview = note.title?.trim()
+                        ? note.text
+                        : (note.text || '').split('\n').slice(1).join('\n') || note.text;
+                      return (
+                        <button
+                          key={note.id}
+                          type="button"
+                          onClick={() => {
+                            setEditingNote(note);
+                            setIsQuickNoteOpen(true);
+                          }}
+                          className="tc-card w-full cursor-pointer space-y-1 p-3.5 text-left transition-colors hover:border-purple-400/50"
+                        >
+                          <p className="line-clamp-1 text-[0.9rem] font-extrabold text-white">
+                            {displayTitle}
+                          </p>
+                          {preview && (
+                            <p className="line-clamp-2 whitespace-pre-line text-[0.76rem] text-white/60">
+                              {preview}
+                            </p>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
         ) : activeTab === 'schedule' ? (
           <ScheduleView onQuickNoteClick={() => setIsQuickNoteOpen(true)} />
         ) : activeTab === 'missions' ? (
@@ -183,9 +505,16 @@ export default function App() {
         ) : activeTab === 'more' ? (
           <MoreView
             xp={xp}
+            itemBadges={moreItemBadges}
             onOpenItem={(id) => {
+              if (moreItemBadges[id]) {
+                setMoreItemBadges((prev) => ({ ...prev, [id]: 0 }));
+              }
               if (id === 'notes') setIsNotesListOpen(true);
               if (id === 'life-calendar') setIsLifeCalendarOpen(true);
+              if (id === 'finance') setIsFinanceOpen(true);
+              if (id === 'time-capsule') setIsTimeCapsuleOpen(true);
+              if (id === 'timers') setIsTimersOpen(true);
             }}
           />
         ) : (
@@ -205,7 +534,17 @@ export default function App() {
         )}
       </section>
 
-      <BottomNav activeTab={activeTab} onChangeTab={setActiveTab} />
+      <BottomNav
+        activeTab={activeTab}
+        onChangeTab={(tab) => {
+          setActiveTab(tab);
+          if (tab === 'missions' && missionsBadge > 0) setMissionsBadge(0);
+        }}
+        tabBadges={{
+          more: totalMoreBadges,
+          missions: missionsBadge
+        }}
+      />
 
       <AnimatePresence>
         {isProfileOpen && (
@@ -214,7 +553,7 @@ export default function App() {
             nickname={nickname}
             avatarUrl={avatarUrl}
             bannerUrl={bannerUrl}
-            streakDays={1}
+            streakDays={streakDays}
             xp={xp}
             xp2xRemainingSec={xp2xRemainingSec}
             timeBalance={timeBalance}
@@ -225,6 +564,7 @@ export default function App() {
             onClose={() => setIsProfileOpen(false)}
             onSettingsClick={() => setIsSettingsOpen(true)}
             onCompleteProfileClick={() => setIsCompleteProfileOpen(true)}
+            onOpenSecretAdmin={() => setIsSecretAdminOpen(true)}
             onClaimChestReward={(reward) => {
               const mult = xp2xRemainingSec > 0 ? 2 : 1;
               if (reward.type === 'time') setTimeBalance((prev) => prev + reward.amount);
@@ -234,6 +574,26 @@ export default function App() {
               }
               if (reward.type === 'freeze') setFreezes((prev) => Math.min(2, prev + reward.amount));
             }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isTimersOpen && <TimersModal onClose={() => setIsTimersOpen(false)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isTimeCapsuleOpen && <TimeCapsuleModal onClose={() => setIsTimeCapsuleOpen(false)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isFinanceOpen && (
+          <FinancialFlowModal
+            streams={financeStreams}
+            onChangeStreams={setFinanceStreams}
+            homeWidget={homeTimeWidget}
+            onUpdateHomeWidget={setHomeTimeWidget}
+            onClose={() => setIsFinanceOpen(false)}
           />
         )}
       </AnimatePresence>
@@ -249,6 +609,12 @@ export default function App() {
           <NotesListModal
             notes={notes}
             tags={noteTags}
+            quickTasks={quickTasks}
+            onChangeQuickTasks={setQuickTasks}
+            isQuickTasksOnHome={isQuickTasksOnHome}
+            onToggleQuickTasksOnHome={setIsQuickTasksOnHome}
+            isTasksPhoneWidgetEnabled={isTasksPhoneWidgetEnabled}
+            onEnableTasksPhoneWidget={() => setIsTasksPhoneWidgetEnabled(true)}
             onAddNoteClick={() => {
               setEditingNote(null);
               setIsQuickNoteOpen(true);
@@ -329,9 +695,63 @@ export default function App() {
       <AnimatePresence>
         {isStreakOpen && (
           <StreakDetailsModal
-            streakDays={1}
+            streakDays={streakDays}
             freezes={freezes}
             onClose={() => setIsStreakOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isSecretAdminOpen && (
+          <SecretAdminModal
+            level={level}
+            streakDays={streakDays}
+            xp={xp}
+            timeBalance={timeBalance}
+            freezes={freezes}
+            onSetLevelAndXp={(nextLvl, nextXp) => {
+              setLevel(nextLvl);
+              setXp(nextXp);
+            }}
+            onAdjustStreak={(delta) => setStreakDays((prev) => Math.max(0, prev + delta))}
+            onAddXp={(delta) => setXp((prev) => prev + delta)}
+            onAddTime={(delta) => setTimeBalance((prev) => prev + delta)}
+            onAddFreeze={() => setFreezes((prev) => Math.min(2, prev + 1))}
+            onActivateXp2x={() => setXp2xEndsAt(Date.now() + 10 * 60 * 1000)}
+            onUnlockAll={() => {
+              setXp((prev) => Math.max(prev, 2000));
+              setLevel((prev) => Math.max(prev, 5));
+              setTimeBalance((prev) => Math.max(prev, 5000));
+            }}
+            onOpenRoute={(route: AdminQuickRoute) => {
+              setIsSecretAdminOpen(false);
+              setIsProfileOpen(false);
+              if (route === 'home' || route === 'schedule' || route === 'ai' || route === 'missions' || route === 'more') {
+                setActiveTab(route);
+              } else if (route === 'notes') setIsNotesListOpen(true);
+              else if (route === 'streak') setIsStreakOpen(true);
+              else if (route === 'finance') setIsFinanceOpen(true);
+              else if (route === 'life-calendar') setIsLifeCalendarOpen(true);
+              else if (route === 'timers') setIsTimersOpen(true);
+              else if (route === 'time-capsule') setIsTimeCapsuleOpen(true);
+              else if (route === 'profile') setIsProfileOpen(true);
+              else if (route === 'complete-profile') setIsCompleteProfileOpen(true);
+              else if (route === 'settings') setIsSettingsOpen(true);
+            }}
+            onResetAll={() => {
+              setLevel(1);
+              setXp(0);
+              setStreakDays(1);
+              setTimeBalance(50);
+              setFreezes(2);
+              setXp2xEndsAt(null);
+              localStorage.removeItem('tc3_onboarding_done');
+              setIsSecretAdminOpen(false);
+              setIsProfileOpen(false);
+              setIsOnboardingDone(false);
+            }}
+            onClose={() => setIsSecretAdminOpen(false)}
           />
         )}
       </AnimatePresence>

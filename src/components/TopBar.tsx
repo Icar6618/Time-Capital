@@ -20,7 +20,7 @@ export function TopBar({
   onQuickNoteClick
 }: TopBarProps) {
   return (
-    <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 px-4 pb-2.5 pt-3">
+    <header className="absolute inset-x-0 top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0e0620]/32 px-4 pb-3 pt-4 shadow-[0_8px_28px_rgba(0,0,0,0.28)] backdrop-blur-xl backdrop-saturate-150">
       {/* 1. Profile (Avatar + Title) */}
       <button
         type="button"

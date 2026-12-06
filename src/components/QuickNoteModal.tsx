@@ -234,22 +234,32 @@ export function QuickNoteModal({
     focusBlock(targetId);
   };
 
+  const MAX_NOTE_CHARS = 60000;
+
   const handleBlockChange = (id: string, value: string) => {
-    setBlocks((prev) =>
-      prev.map((b) => {
+    setBlocks((prev) => {
+      const otherChars = prev.reduce((sum, b) => (b.id === id ? sum : sum + b.text.length), 0);
+      const allowedForBlock = Math.max(0, MAX_NOTE_CHARS - otherChars);
+      const clampedValue = value.slice(0, allowedForBlock);
+      return prev.map((b) => {
         if (b.id !== id) return b;
         if (b.type === 'text') {
-          if (value.startsWith('## ')) return { ...b, type: 'h2', text: value.slice(3) };
-          if (value.startsWith('[] ') || value.startsWith('[ ] ')) {
-            return { ...b, type: 'todo', checked: false, text: value.slice(value.startsWith('[] ') ? 3 : 4) };
+          if (clampedValue.startsWith('## ')) return { ...b, type: 'h2', text: clampedValue.slice(3) };
+          if (clampedValue.startsWith('[] ') || clampedValue.startsWith('[ ] ')) {
+            return {
+              ...b,
+              type: 'todo',
+              checked: false,
+              text: clampedValue.slice(clampedValue.startsWith('[] ') ? 3 : 4)
+            };
           }
-          if (value.startsWith('- ') || value.startsWith('• ')) {
-            return { ...b, type: 'bullet', text: value.slice(2) };
+          if (clampedValue.startsWith('- ') || clampedValue.startsWith('• ')) {
+            return { ...b, type: 'bullet', text: clampedValue.slice(2) };
           }
         }
-        return { ...b, text: value };
-      })
-    );
+        return { ...b, text: clampedValue };
+      });
+    });
   };
 
   const handleBlockKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>, index: number) => {
@@ -469,8 +479,8 @@ export function QuickNoteModal({
           )}
 
           {/* Editor Box */}
-          <div className="flex flex-1 min-h-[180px] flex-col rounded-2xl border border-white/10 bg-black/45">
-            <div className="flex items-center justify-between border-b border-white/10 px-2.5 py-2">
+          <div className="flex shrink-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/45">
+            <div className="flex items-center justify-between border-b border-white/10 px-3 py-2.5">
               <div className="flex items-center gap-1">
                 <button
                   type="button"
@@ -524,7 +534,7 @@ export function QuickNoteModal({
                 if (last) focusBlock(last.id);
               }}
               onPaste={handlePaste}
-              className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4 cursor-text"
+              className="h-[220px] space-y-2.5 overflow-y-auto p-4 cursor-text"
             >
               <input
                 type="text"
@@ -588,13 +598,24 @@ export function QuickNoteModal({
               ))}
             </div>
 
+            <div className="flex shrink-0 items-center justify-between border-t border-white/6 px-4 py-1.5 text-[0.68rem] text-white/45">
+              <span>{isPinned ? '📌 Закріплено' : ''}</span>
+              <span
+                className={`font-mono font-semibold ${
+                  totalChars >= MAX_NOTE_CHARS ? 'text-rose-400' : 'text-white/50'
+                }`}
+              >
+                {totalChars.toLocaleString('uk-UA')} / 60 000 симв.
+              </span>
+            </div>
+
             {attachments.length > 0 && (
-              <div className="max-h-[45%] shrink-0 space-y-2.5 overflow-y-auto border-t border-white/10 px-4 pb-3 pt-2.5">
+              <div className="min-h-[260px] shrink-0 space-y-3.5 border-t border-white/10 px-4 pb-6 pt-3.5">
                 {/* Photos / Videos compact grid */}
                 {attachments.some((a) => a.kind !== 'audio') && (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[0.68rem]">
-                      <span className="font-bold text-white/60">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[0.72rem]">
+                      <span className="font-bold text-white/65">
                         Фото в нотатці ({attachments.filter((a) => a.kind !== 'audio').length})
                       </span>
                       <button
@@ -607,13 +628,13 @@ export function QuickNoteModal({
                         Очистити всі
                       </button>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2.5">
                       {attachments
                         .filter((a) => a.kind !== 'audio')
                         .map((att) => (
                           <div
                             key={att.id}
-                            className="relative h-20 w-20 overflow-hidden rounded-2xl border border-purple-400/35 bg-black/50"
+                            className="relative h-24 w-24 overflow-hidden rounded-2xl border border-purple-400/35 bg-black/50"
                           >
                             <button
                               type="button"
@@ -703,11 +724,6 @@ export function QuickNoteModal({
                 )}
               </div>
             )}
-
-            <div className="flex items-center justify-between border-t border-white/6 px-4 py-2 text-[0.68rem] text-white/45">
-              <span>{isPinned ? '📌 Закріплено' : ''}</span>
-              <span className="font-mono">{totalChars} симв.</span>
-            </div>
           </div>
 
           {/* Hidden file inputs */}

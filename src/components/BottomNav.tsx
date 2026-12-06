@@ -5,6 +5,7 @@ export type MainTabId = 'home' | 'schedule' | 'ai' | 'missions' | 'more';
 interface BottomNavProps {
   activeTab: MainTabId;
   onChangeTab: (tab: MainTabId) => void;
+  tabBadges?: Partial<Record<MainTabId, number>>;
 }
 
 const PRIMARY_TABS: Array<{ id: Exclude<MainTabId, 'more'>; label: string }> = [
@@ -63,8 +64,9 @@ function TabIcon({ id, active }: { id: MainTabId; active: boolean }) {
   );
 }
 
-export function BottomNav({ activeTab, onChangeTab }: BottomNavProps) {
+export function BottomNav({ activeTab, onChangeTab, tabBadges }: BottomNavProps) {
   const isMoreActive = activeTab === 'more';
+  const moreBadgeCount = tabBadges?.more ?? 0;
 
   return (
     <nav className="pointer-events-none fixed bottom-0 left-1/2 z-20 flex w-full max-w-[430px] -translate-x-1/2 items-center gap-2.5 px-3 pb-3 pt-1.5">
@@ -72,6 +74,7 @@ export function BottomNav({ activeTab, onChangeTab }: BottomNavProps) {
       <div className="pointer-events-auto flex flex-1 items-center rounded-full border border-white/15 bg-[#120b24]/85 p-1 shadow-[0_12px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl">
         {PRIMARY_TABS.map((tab) => {
           const active = activeTab === tab.id;
+          const badge = tabBadges?.[tab.id] ?? 0;
           return (
             <button
               key={tab.id}
@@ -94,24 +97,46 @@ export function BottomNav({ activeTab, onChangeTab }: BottomNavProps) {
               <span className="relative z-10 text-[0.64rem] font-bold tracking-tight">
                 {tab.label}
               </span>
+              {badge > 0 && (
+                <span className="absolute right-1.5 top-0.5 z-20 flex min-w-[20px] items-center justify-center rounded-full border-2 border-[#080412] bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-1.5 py-[1px] font-mono text-[0.6rem] font-black leading-tight text-white shadow-[0_0_12px_rgba(249,115,22,0.7)]">
+                  +{badge}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* Separate circular "Ще" button */}
-      <button
+      {/* Separate circular "Ще" button with 45° rotating diamond animation & +N badge */}
+      <motion.button
         type="button"
+        whileTap={{ scale: 0.93 }}
         onClick={() => onChangeTab('more')}
         className={`pointer-events-auto relative flex h-[56px] w-[56px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border backdrop-blur-xl transition-all ${
           isMoreActive
-            ? 'border-purple-300/55 bg-gradient-to-b from-[#9d6bff]/60 to-[#6d28d9]/85 text-white shadow-[0_4px_22px_rgba(139,92,246,0.55)]'
+            ? 'border-purple-300/70 bg-gradient-to-b from-[#7c3aed]/75 to-[#3b0764]/90 text-white shadow-[0_4px_24px_rgba(139,92,246,0.6)]'
             : 'border-white/15 bg-[#120b24]/85 text-white/65 shadow-[0_12px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] hover:text-white'
         }`}
       >
-        <TabIcon id="more" active={isMoreActive} />
+        <motion.span
+          animate={{ rotate: isMoreActive ? 45 : 0, scale: isMoreActive ? 1.06 : 1 }}
+          transition={{ type: 'spring', stiffness: 380, damping: 22 }}
+          className="flex items-center justify-center"
+        >
+          <TabIcon id="more" active={isMoreActive} />
+        </motion.span>
         <span className="text-[0.64rem] font-bold tracking-tight">Ще</span>
-      </button>
+
+        {moreBadgeCount > 0 && (
+          <motion.span
+            initial={{ scale: 0.7, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="absolute -right-1 -top-1.5 z-20 flex min-w-[26px] items-center justify-center rounded-full border-[2.5px] border-[#080412] bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-1.5 py-0.5 font-mono text-[0.66rem] font-black leading-none text-white shadow-[0_0_16px_rgba(249,115,22,0.75)]"
+          >
+            +{moreBadgeCount}
+          </motion.span>
+        )}
+      </motion.button>
     </nav>
   );
 }

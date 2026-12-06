@@ -42,8 +42,7 @@ const MORE_SECTIONS: MoreSection[] = [
         id: 'finance',
         title: 'Фінансовий потік',
         subtitle: 'Доходи, витрати та баланс у 7 валютах',
-        icon: '💎',
-        requiredXp: 500
+        icon: '💎'
       },
       {
         id: 'life-calendar',
@@ -55,8 +54,7 @@ const MORE_SECTIONS: MoreSection[] = [
         id: 'timers',
         title: 'Таймери',
         subtitle: 'Фокус-таймер, секундомір і швидкі пресети',
-        icon: '⏱️',
-        requiredXp: 500
+        icon: '⏱️'
       }
     ]
   },
@@ -67,8 +65,7 @@ const MORE_SECTIONS: MoreSection[] = [
         id: 'time-capsule',
         title: 'Капсула часу',
         subtitle: 'Запечатаний лист собі у майбутнє (3 міс - 5 років)',
-        icon: '⏳',
-        requiredXp: 850
+        icon: '⏳'
       },
       {
         id: 'startup-calc',
@@ -83,10 +80,11 @@ const MORE_SECTIONS: MoreSection[] = [
 
 interface MoreViewProps {
   xp: number;
+  itemBadges?: Record<string, number>;
   onOpenItem?: (id: string) => void;
 }
 
-export function MoreView({ xp, onOpenItem }: MoreViewProps) {
+export function MoreView({ xp, itemBadges, onOpenItem }: MoreViewProps) {
   return (
     <div className="flex flex-col gap-4 pb-2">
       {MORE_SECTIONS.map((section) => (
@@ -130,6 +128,11 @@ export function MoreView({ xp, onOpenItem }: MoreViewProps) {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
+                    {!isLocked && (itemBadges?.[item.id] ?? 0) > 0 && (
+                      <span className="flex min-w-[26px] items-center justify-center rounded-full border border-amber-300/40 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 px-2 py-0.5 font-mono text-[0.68rem] font-black text-white shadow-[0_0_14px_rgba(249,115,22,0.65)]">
+                        +{itemBadges?.[item.id]}
+                      </span>
+                    )}
                     {isLocked && item.requiredXp !== undefined && (
                       <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[0.7rem] font-extrabold text-amber-300">
                         {item.requiredXp} XP

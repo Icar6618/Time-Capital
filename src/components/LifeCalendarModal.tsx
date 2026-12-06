@@ -138,6 +138,8 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
   const [eventTitle, setEventTitle] = useState('');
   const [eventDateKey, setEventDateKey] = useState(() => toDateKey(new Date()));
   const [eventStartHour, setEventStartHour] = useState(10);
+  const [eventStartMinute, setEventStartMinute] = useState(0);
+  const [isTimePickerOpen, setIsTimePickerOpen] = useState(false);
   const [eventColor, setEventColor] = useState(EVENT_COLORS[0]);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
@@ -358,7 +360,20 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
                         : 'cursor-pointer border-white/[0.06] bg-white/[0.03] hover:border-purple-400/55 hover:bg-purple-500/20'
                 }`}
               >
-                {isPast ? '×' : ''}
+                {isPast ? (
+                  <svg
+                    width="8"
+                    height="8"
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  >
+                    <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
+                    <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
+                  </svg>
+                ) : null}
               </button>
             );
           })}
@@ -469,33 +484,71 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
               type="button"
               onClick={() => stepCalendarPeriod(-1)}
               aria-label="Попередній період"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/75 hover:border-purple-400/45 hover:text-white"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/80 transition-colors hover:border-purple-400/45 hover:text-white"
             >
-              ‹
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
             </button>
             <button
               type="button"
               onClick={() => stepCalendarPeriod(1)}
               aria-label="Наступний період"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/75 hover:border-purple-400/45 hover:text-white"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/80 transition-colors hover:border-purple-400/45 hover:text-white"
             >
-              ›
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
             </button>
             <button
               type="button"
               onClick={() => openNewEventModal(cursorDate, nowTime.getHours())}
               aria-label="Додати подію"
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-purple-400/45 bg-purple-500/20 text-lg font-bold text-white hover:bg-purple-500/35"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-purple-400/45 bg-purple-500/20 text-white transition-colors hover:bg-purple-500/35"
             >
-              +
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
             </button>
             <button
               type="button"
               onClick={() => setIsMoreMenuOpen((v) => !v)}
               aria-label="Меню календаря"
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/80 hover:text-white"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/80 transition-colors hover:border-purple-400/45 hover:text-white"
             >
-              ⋮
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="12" cy="5.5" r="1.8" />
+                <circle cx="12" cy="12" r="1.8" />
+                <circle cx="12" cy="18.5" r="1.8" />
+              </svg>
             </button>
           </div>
         </header>
@@ -723,19 +776,11 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 border-t border-white/8 pt-2.5">
-                <div>
-                  <p className="text-[0.68rem] text-white/50">Доступні тижні</p>
-                  <p className="mt-0.5 font-mono text-[0.92rem] font-extrabold text-white">
-                    {lifeStats.activeTotalWeeks.toLocaleString('en-US')} тижнів
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[0.68rem] text-white/50">Капітал потенціалу</p>
-                  <p className="mt-0.5 font-mono text-[0.92rem] font-extrabold text-amber-200">
-                    {lifeStats.potentialMillions}M $TIME
-                  </p>
-                </div>
+              <div className="border-t border-white/8 pt-2.5">
+                <p className="text-[0.68rem] text-white/50">Доступні тижні</p>
+                <p className="mt-0.5 font-mono text-[0.92rem] font-extrabold text-white">
+                  {lifeStats.activeTotalWeeks.toLocaleString('en-US')} тижнів
+                </p>
               </div>
             </div>
 
@@ -791,8 +836,19 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
               {/* Matrix Legend */}
               <div className="grid grid-cols-2 gap-2.5 border-t border-white/10 pt-3.5 text-[0.7rem]">
                 <div className="flex items-center gap-2 text-white/60">
-                  <span className="flex h-4 w-4 items-center justify-center rounded-[4px] border border-purple-500/40 bg-purple-900/35 text-[0.55rem] font-bold text-purple-300">
-                    ×
+                  <span className="flex h-4 w-4 items-center justify-center rounded-[4px] border border-purple-500/40 bg-purple-900/35 text-purple-300">
+                    <svg
+                      width="8"
+                      height="8"
+                      viewBox="0 0 12 12"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                    >
+                      <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
+                      <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
+                    </svg>
                   </span>
                   <span>Прожитий тиждень</span>
                 </div>
@@ -1359,7 +1415,7 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
                 />
               </div>
 
-              <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
                   <span className="text-[0.68rem] font-semibold text-white/55">Дата</span>
                   <button
@@ -1367,7 +1423,7 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
                     onClick={() => openCustomDatePicker('event')}
                     className="flex h-10 w-full cursor-pointer items-center justify-between rounded-xl border border-white/12 bg-black/50 px-3 transition-colors hover:border-purple-400/60"
                   >
-                    <span className="font-mono text-[0.8rem] font-bold text-white">
+                    <span className="font-mono text-[0.78rem] font-bold text-white">
                       {formatDisplayDate(eventDateKey)}
                     </span>
                     <svg
@@ -1391,25 +1447,30 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
 
                 <div className="space-y-1">
                   <span className="text-[0.68rem] font-semibold text-white/55">Початок</span>
-                  <div className="no-scrollbar flex gap-1.5 overflow-x-auto py-0.5">
-                    {Array.from({ length: 24 }, (_, h) => {
-                      const active = eventStartHour === h;
-                      return (
-                        <button
-                          key={h}
-                          type="button"
-                          onClick={() => setEventStartHour(h)}
-                          className={`shrink-0 cursor-pointer rounded-xl border px-2.5 py-1.5 font-mono text-[0.74rem] font-bold transition-all ${
-                            active
-                              ? 'border-purple-300/70 bg-gradient-to-b from-[#a855f7] to-[#6d28d9] text-white shadow-[0_0_12px_rgba(168,85,247,0.55)]'
-                              : 'border-white/10 bg-black/45 text-white/65 hover:border-purple-400/40 hover:text-white'
-                          }`}
-                        >
-                          {String(h).padStart(2, '0')}:00
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsTimePickerOpen(true)}
+                    className="flex h-10 w-full cursor-pointer items-center justify-between rounded-xl border border-white/12 bg-black/50 px-3 transition-colors hover:border-purple-400/60"
+                  >
+                    <span className="font-mono text-[0.82rem] font-bold text-white">
+                      {String(eventStartHour).padStart(2, '0')}:
+                      {String(eventStartMinute).padStart(2, '0')}
+                    </span>
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-purple-300"
+                    >
+                      <circle cx="12" cy="12" r="9" />
+                      <polyline points="12 7 12 12 15 14" />
+                    </svg>
+                  </button>
                 </div>
               </div>
 
@@ -1436,6 +1497,124 @@ export function LifeCalendarModal({ onClose }: LifeCalendarModalProps) {
                 className="tc-btn-primary py-2.5 text-[0.76rem]"
               >
                 Додати до календаря
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Custom TIME CAPITAL 3.0 Purple Liquid Glass Time Picker (Години | Хвилини) */}
+      <AnimatePresence>
+        {isTimePickerOpen && (
+          <div
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 px-5 backdrop-blur-md"
+            onClick={() => setIsTimePickerOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0, y: 10 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.92, opacity: 0, y: 10 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[310px] space-y-3.5 rounded-[28px] border border-purple-400/40 bg-gradient-to-b from-[#1d0e3d]/98 via-[#120828]/98 to-[#0a0517]/98 p-4 shadow-[0_24px_64px_rgba(0,0,0,0.85),0_0_42px_rgba(139,92,246,0.32)] backdrop-blur-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[0.64rem] font-extrabold uppercase tracking-widest text-purple-300/80">
+                  Вибір часу
+                </span>
+                <span className="font-mono text-[1.15rem] font-black text-white">
+                  {String(eventStartHour).padStart(2, '0')}:
+                  {String(eventStartMinute).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsTimePickerOpen(false)}
+                  className="cursor-pointer text-xs text-white/45 hover:text-white"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Quick Time Presets */}
+              <div className="grid grid-cols-5 gap-1.5">
+                {[9, 12, 15, 18, 21].map((presetH) => (
+                  <button
+                    key={presetH}
+                    type="button"
+                    onClick={() => {
+                      setEventStartHour(presetH);
+                      setEventStartMinute(0);
+                    }}
+                    className={`cursor-pointer rounded-xl border py-1 font-mono text-[0.7rem] font-bold transition-all ${
+                      eventStartHour === presetH && eventStartMinute === 0
+                        ? 'border-purple-300/75 bg-purple-500/35 text-white'
+                        : 'border-white/10 bg-white/[0.04] text-white/65 hover:border-purple-400/45 hover:text-white'
+                    }`}
+                  >
+                    {String(presetH).padStart(2, '0')}:00
+                  </button>
+                ))}
+              </div>
+
+              {/* 2-Column Hours | Minutes Selector */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1.5">
+                  <p className="text-center text-[0.65rem] font-extrabold uppercase tracking-wider text-purple-200/65">
+                    Години
+                  </p>
+                  <div className="grid max-h-44 grid-cols-3 gap-1 overflow-y-auto pr-1">
+                    {Array.from({ length: 24 }, (_, h) => {
+                      const active = eventStartHour === h;
+                      return (
+                        <button
+                          key={h}
+                          type="button"
+                          onClick={() => setEventStartHour(h)}
+                          className={`cursor-pointer rounded-xl border py-1.5 font-mono text-[0.76rem] font-bold transition-all ${
+                            active
+                              ? 'border-purple-300/80 bg-gradient-to-b from-[#a855f7] to-[#6d28d9] text-white shadow-[0_0_12px_rgba(168,85,247,0.65)]'
+                              : 'border-white/8 bg-white/[0.03] text-white/70 hover:border-purple-400/45 hover:text-white'
+                          }`}
+                        >
+                          {String(h).padStart(2, '0')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-center text-[0.65rem] font-extrabold uppercase tracking-wider text-purple-200/65">
+                    Хвилини
+                  </p>
+                  <div className="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto pr-1">
+                    {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => {
+                      const active = eventStartMinute === m;
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setEventStartMinute(m)}
+                          className={`cursor-pointer rounded-xl border py-1.5 font-mono text-[0.76rem] font-bold transition-all ${
+                            active
+                              ? 'border-purple-300/80 bg-gradient-to-b from-[#a855f7] to-[#6d28d9] text-white shadow-[0_0_12px_rgba(168,85,247,0.65)]'
+                              : 'border-white/8 bg-white/[0.03] text-white/70 hover:border-purple-400/45 hover:text-white'
+                          }`}
+                        >
+                          {String(m).padStart(2, '0')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsTimePickerOpen(false)}
+                className="tc-btn-primary py-2.5 text-[0.76rem]"
+              >
+                Готово
               </button>
             </motion.div>
           </div>

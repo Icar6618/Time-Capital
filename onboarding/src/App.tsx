@@ -65,7 +65,20 @@ const STEP_PROGRESS: Partial<Record<ScreenId, number>> = {
   registration: 100
 };
 
-export default function App() {
+export interface OnboardingResult {
+  firstName: string;
+  lastName: string;
+  nickname: string;
+  email: string;
+  xp: number;
+  timeBalance: number;
+}
+
+export default function App({
+  onFinishOnboarding
+}: {
+  onFinishOnboarding?: (result: OnboardingResult) => void;
+} = {}) {
   const [screen, setScreen] = useState<ScreenId>('welcome');
   const [lang, setLang] = useState<AppLanguage>(readInitialLang);
   const [birthDate, setBirthDate] = useState<string>('2003-02-02');
@@ -303,7 +316,20 @@ export default function App() {
           {screen === 'profileCreated' && (
             <ProfileCreatedScreen
               lang={lang}
-              onContinue={() => setScreen('registration')}
+              onContinue={() => {
+                if (onFinishOnboarding) {
+                  onFinishOnboarding({
+                    firstName,
+                    lastName,
+                    nickname,
+                    email,
+                    xp,
+                    timeBalance
+                  });
+                } else {
+                  setScreen('registration');
+                }
+              }}
             />
           )}
           {screen === 'registration' && (

@@ -59,6 +59,7 @@ interface ProfileModalProps {
   onSettingsClick?: () => void;
   onCompleteProfileClick?: () => void;
   onClaimChestReward?: (reward: ChestReward) => void;
+  onOpenSecretAdmin?: () => void;
 }
 
 export function ProfileModal({
@@ -78,12 +79,28 @@ export function ProfileModal({
   onClose,
   onSettingsClick,
   onCompleteProfileClick,
-  onClaimChestReward
+  onClaimChestReward,
+  onOpenSecretAdmin
 }: ProfileModalProps) {
   const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
   const [isChestOpen, setIsChestOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const bannerInputRef = useRef<HTMLInputElement | null>(null);
+  const levelTapCountRef = useRef(0);
+  const levelTapTimerRef = useRef<number | null>(null);
+
+  const handleLevelCardTap = () => {
+    levelTapCountRef.current += 1;
+    if (levelTapTimerRef.current) window.clearTimeout(levelTapTimerRef.current);
+    if (levelTapCountRef.current >= 5) {
+      levelTapCountRef.current = 0;
+      onOpenSecretAdmin?.();
+      return;
+    }
+    levelTapTimerRef.current = window.setTimeout(() => {
+      levelTapCountRef.current = 0;
+    }, 3000);
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -186,31 +203,33 @@ export function ProfileModal({
             </button>
           </div>
 
-          {/* Add / Change Banner Photo Icon Button (bottom-right of banner) */}
-          <button
-            type="button"
-            onClick={() => bannerInputRef.current?.click()}
-            aria-label="Додати фото шапки"
-            title="Додати або змінити шапку профілю"
-            className="absolute bottom-3 right-4 z-20 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-purple-300/35 bg-black/55 text-purple-100 shadow-[0_4px_16px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all hover:scale-105 hover:border-purple-300/75 hover:bg-purple-600/45 hover:text-white"
-          >
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          {/* Add Banner Photo Icon Button (only shown when no banner is set) */}
+          {!bannerUrl && (
+            <button
+              type="button"
+              onClick={() => bannerInputRef.current?.click()}
+              aria-label="Додати фото шапки"
+              title="Додати або змінити шапку профілю"
+              className="absolute bottom-3 right-4 z-20 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-purple-300/35 bg-black/55 text-purple-100 shadow-[0_4px_16px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all hover:scale-105 hover:border-purple-300/75 hover:bg-purple-600/45 hover:text-white"
             >
-              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-              <circle cx="12" cy="13" r="3" />
-            </svg>
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#080412] bg-purple-500 text-[0.62rem] font-black leading-none text-white">
-              +
-            </span>
-          </button>
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                <circle cx="12" cy="13" r="3" />
+              </svg>
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#080412] bg-purple-500 text-[0.62rem] font-black leading-none text-white">
+                +
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Overlapping Left-Aligned Avatar + User Info + Sections */}
@@ -254,9 +273,11 @@ export function ProfileModal({
                     </svg>
                   )}
                 </div>
-                <span className="absolute bottom-0.5 right-0.5 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#080412] bg-purple-500 text-xs font-black text-white shadow-md">
-                  +
-                </span>
+                {!avatarUrl && (
+                  <span className="absolute bottom-0.5 right-0.5 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#080412] bg-purple-500 text-xs font-black text-white shadow-md">
+                    +
+                  </span>
+                )}
               </button>
             </div>
 
@@ -368,7 +389,10 @@ export function ProfileModal({
               </div>
             </div>
 
-            <div className="tc-card flex items-center gap-3 p-3.5">
+            <div
+              onClick={handleLevelCardTap}
+              className="tc-card flex cursor-pointer select-none items-center gap-3 p-3.5 transition-transform active:scale-[0.98]"
+            >
               <span className="text-xl leading-none">🛡️</span>
               <div>
                 <p className="font-mono text-[1rem] font-black text-purple-200">Lvl {level}</p>
