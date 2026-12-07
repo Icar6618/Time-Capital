@@ -1,3 +1,10 @@
+import { useEffect, useState } from 'react';
+import {
+  AvatarFrameDef,
+  FRAME_CHANGED_EVENT,
+  getEquippedFrame
+} from '../data/avatarFrames';
+
 interface TopBarProps {
   streakDays: number;
   avatarUrl?: string | null;
@@ -19,6 +26,20 @@ export function TopBar({
   onStatsClick,
   onQuickNoteClick
 }: TopBarProps) {
+  const [equippedFrame, setEquippedFrame] = useState<AvatarFrameDef | null>(() =>
+    getEquippedFrame()
+  );
+
+  useEffect(() => {
+    const sync = () => setEquippedFrame(getEquippedFrame());
+    window.addEventListener(FRAME_CHANGED_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(FRAME_CHANGED_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
   return (
     <header className="absolute inset-x-0 top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-transparent px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)] backdrop-blur-sm">
       {/* 1. Profile (Avatar + Title) */}
@@ -27,23 +48,44 @@ export function TopBar({
         onClick={onProfileClick}
         className="flex min-w-0 cursor-pointer items-center gap-3 text-left transition-opacity hover:opacity-90 active:scale-[0.99]"
       >
-        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#8b5cf6] to-[#6d28d9] text-white shadow-[0_0_20px_rgba(139,92,246,0.45)]">
-          {avatarUrl ? (
-            <img src={avatarUrl} alt="Avatar" className="h-full w-full rounded-full object-cover" />
-          ) : (
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
+        <div
+          style={
+            equippedFrame
+              ? {
+                  background: equippedFrame.ringStyle,
+                  boxShadow: equippedFrame.glowStyle
+                }
+              : undefined
+          }
+          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white ${
+            equippedFrame
+              ? 'p-[2.5px]'
+              : 'bg-gradient-to-br from-[#8b5cf6] to-[#6d28d9] shadow-[0_0_20px_rgba(139,92,246,0.45)]'
+          }`}
+        >
+          <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#120824]">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="Avatar" className="h-full w-full rounded-full object-cover" />
+            ) : (
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            )}
+          </div>
+          {equippedFrame?.badgeEmoji && (
+            <span className="absolute -right-1 -top-1 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-[#080412] bg-[#160b2c] text-[0.58rem] shadow">
+              {equippedFrame.badgeEmoji}
+            </span>
           )}
           {!avatarUrl && (
             <span className="absolute -bottom-0.5 -right-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-white/20 bg-[#18102b] text-[0.55rem] text-white/85">

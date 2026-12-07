@@ -112,9 +112,13 @@ export function QuickNoteModal({
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState(1);
+  const [confirmDeleteMedia, setConfirmDeleteMedia] = useState<
+    { kind: 'single'; id: string; label: string } | { kind: 'allMedia' } | null
+  >(null);
 
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraVideoInputRef = useRef<HTMLInputElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordTimerRef = useRef<number | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
@@ -654,9 +658,7 @@ export function QuickNoteModal({
                       </span>
                       <button
                         type="button"
-                        onClick={() =>
-                          setAttachments((p) => p.filter((a) => a.kind === 'audio'))
-                        }
+                        onClick={() => setConfirmDeleteMedia({ kind: 'allMedia' })}
                         className="cursor-pointer font-semibold text-rose-400 hover:text-rose-300"
                       >
                         Очистити всі
@@ -673,7 +675,11 @@ export function QuickNoteModal({
                             <button
                               type="button"
                               onClick={() =>
-                                setAttachments((p) => p.filter((x) => x.id !== att.id))
+                                setConfirmDeleteMedia({
+                                  kind: 'single',
+                                  id: att.id,
+                                  label: att.kind === 'video' ? 'це відео' : 'це фото'
+                                })
                               }
                               className="absolute right-1 top-1 z-10 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/75 text-xs text-white/90 hover:text-white"
                             >
@@ -745,7 +751,11 @@ export function QuickNoteModal({
                             <button
                               type="button"
                               onClick={() =>
-                                setAttachments((p) => p.filter((x) => x.id !== att.id))
+                                setConfirmDeleteMedia({
+                                  kind: 'single',
+                                  id: att.id,
+                                  label: `голосовий запис #${idx + 1}`
+                                })
                               }
                               className="cursor-pointer text-xs text-white/45 hover:text-rose-400"
                             >
@@ -766,47 +776,72 @@ export function QuickNoteModal({
             type="file"
             accept="image/*,video/*"
             multiple
-            onChange={(e) => handleFilesSelected(e.target.files)}
+            onChange={(e) => {
+              handleFilesSelected(e.target.files);
+              e.target.value = '';
+            }}
             className="hidden"
           />
           <input
-            ref={cameraInputRef}
+            ref={cameraPhotoInputRef}
             type="file"
-            accept="image/*,video/*"
+            accept="image/*"
             capture="environment"
-            onChange={(e) => handleFilesSelected(e.target.files)}
+            onChange={(e) => {
+              handleFilesSelected(e.target.files);
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+          <input
+            ref={cameraVideoInputRef}
+            type="file"
+            accept="video/*"
+            capture="environment"
+            onChange={(e) => {
+              handleFilesSelected(e.target.files);
+              e.target.value = '';
+            }}
             className="hidden"
           />
 
           {/* Media Row */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-1.5">
             <button
               type="button"
               onClick={() => galleryInputRef.current?.click()}
-              className="flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/12 bg-black/45 py-2 text-[0.74rem] font-bold text-white/85 hover:border-purple-400/40"
+              className="flex cursor-pointer items-center justify-center gap-1 rounded-full border border-white/12 bg-black/45 py-2 text-[0.7rem] font-bold text-white/85 hover:border-purple-400/40"
             >
               <span>📎</span>
               <span>Галерея</span>
             </button>
             <button
               type="button"
-              onClick={() => cameraInputRef.current?.click()}
-              className="flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/12 bg-black/45 py-2 text-[0.72rem] font-bold text-emerald-200 hover:border-emerald-400/40"
+              onClick={() => cameraPhotoInputRef.current?.click()}
+              className="flex cursor-pointer items-center justify-center gap-1 rounded-full border border-white/12 bg-black/45 py-2 text-[0.7rem] font-bold text-emerald-200 hover:border-emerald-400/40"
             >
               <span>📷</span>
-              <span>Фото / Відео</span>
+              <span>Фото</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => cameraVideoInputRef.current?.click()}
+              className="flex cursor-pointer items-center justify-center gap-1 rounded-full border border-white/12 bg-black/45 py-2 text-[0.7rem] font-bold text-sky-200 hover:border-sky-400/40"
+            >
+              <span>🎥</span>
+              <span>Відео</span>
             </button>
             <button
               type="button"
               onClick={handleToggleVoice}
-              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-full border py-2 text-[0.74rem] font-bold transition-colors ${
+              className={`flex cursor-pointer items-center justify-center gap-1 rounded-full border py-2 text-[0.7rem] font-bold transition-colors ${
                 isRecording
                   ? 'border-rose-400 bg-rose-500/25 text-rose-200'
                   : 'border-white/12 bg-black/45 text-purple-200 hover:border-purple-400/40'
               }`}
             >
               <span>{isRecording ? '⏹️' : '🎙️'}</span>
-              <span>{isRecording ? `Готово 0:${String(recordSec).padStart(2, '0')}` : 'Голос'}</span>
+              <span>{isRecording ? `0:${String(recordSec).padStart(2, '0')}` : 'Голос'}</span>
             </button>
           </div>
 
@@ -866,6 +901,53 @@ export function QuickNoteModal({
         onEnded={() => setPlayingAudioId(null)}
         className="hidden"
       />
+
+      {/* Delete Media Confirmation Modal */}
+      {confirmDeleteMedia && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/75 px-5 backdrop-blur-md"
+          onClick={() => setConfirmDeleteMedia(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="tc-card w-full max-w-[330px] space-y-4 border-rose-400/35 bg-[#120724] p-5 text-center"
+          >
+            <p className="text-[0.95rem] font-extrabold text-white">Видалити медіа?</p>
+            <p className="text-[0.78rem] text-white/65">
+              {confirmDeleteMedia.kind === 'allMedia'
+                ? 'Видалити всі прикріплені фото та відео з цієї нотатки?'
+                : `Ти дійсно хочеш видалити ${confirmDeleteMedia.label}?`}
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteMedia(null)}
+                className="cursor-pointer rounded-full border border-white/15 bg-white/[0.06] py-2.5 text-[0.78rem] font-bold text-white/80 hover:text-white"
+              >
+                Скасувати
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirmDeleteMedia.kind === 'allMedia') {
+                    setAttachments((p) => p.filter((a) => a.kind === 'audio'));
+                  } else {
+                    if (playingAudioId === confirmDeleteMedia.id) {
+                      audioElRef.current?.pause();
+                      setPlayingAudioId(null);
+                    }
+                    setAttachments((p) => p.filter((x) => x.id !== confirmDeleteMedia.id));
+                  }
+                  setConfirmDeleteMedia(null);
+                }}
+                className="cursor-pointer rounded-full border border-rose-400/60 bg-rose-500/25 py-2.5 text-[0.78rem] font-extrabold text-rose-200 hover:bg-rose-500/35"
+              >
+                Видалити
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Full-Screen Image Lightbox */}
       {lightboxUrl && (

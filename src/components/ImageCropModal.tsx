@@ -54,8 +54,13 @@ export function ImageCropModal({
       return;
     }
 
+    const frameRect = frame.getBoundingClientRect();
+    const imgRect = img.getBoundingClientRect();
+
     const outW = isAvatar ? 512 : 1080;
-    const outH = isAvatar ? 512 : 480;
+    const outH = isAvatar
+      ? 512
+      : Math.max(240, Math.round(outW * (frameRect.height / Math.max(frameRect.width, 1))));
     const canvas = document.createElement('canvas');
     canvas.width = outW;
     canvas.height = outH;
@@ -65,10 +70,7 @@ export function ImageCropModal({
       return;
     }
 
-    const frameRect = frame.getBoundingClientRect();
-    const imgRect = img.getBoundingClientRect();
-
-    // Map visible frame rect onto the natural image coordinates
+    // Map visible frame rect onto the natural image coordinates (1:1 aspect ratio)
     const scaleX = img.naturalWidth / imgRect.width;
     const scaleY = img.naturalHeight / imgRect.height;
 
@@ -135,7 +137,7 @@ export function ImageCropModal({
               style={{
                 transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})`
               }}
-              className="pointer-events-none max-h-none max-w-none select-none object-cover min-h-full min-w-full"
+              className="pointer-events-none h-auto w-full shrink-0 max-h-none max-w-none select-none"
             />
           </div>
 

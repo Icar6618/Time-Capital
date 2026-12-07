@@ -44,19 +44,19 @@ const DIFFICULTY_STYLES: Record<
 > = {
   Beginner: {
     badge: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300',
-    label: 'Beginner',
+    label: 'Початковий',
     xp: 50,
     time: 15
   },
   Intermediate: {
     badge: 'border-amber-400/50 bg-amber-500/15 text-amber-300',
-    label: 'Intermediate',
+    label: 'Середній',
     xp: 150,
     time: 35
   },
   Hardcore: {
     badge: 'border-rose-500/70 bg-rose-500/20 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.35)]',
-    label: 'Hardcore',
+    label: 'Складний',
     xp: 400,
     time: 120
   }
@@ -107,6 +107,8 @@ export function ChallengesView({
   const [selectedCategory, setSelectedCategory] = useState<string>('Усі теми');
   const [selectedDifficulty, setSelectedDifficulty] = useState<'Всі' | ChallengeDifficulty>('Всі');
   const [selectedStatus, setSelectedStatus] = useState<'Всі' | 'В процесі' | 'Виконані'>('Всі');
+  const [listScope, setListScope] = useState<'frontier' | 'all'>('frontier');
+  const [visibleLimit, setVisibleLimit] = useState<number>(40);
   const [activeTags, setActiveTags] = useState<string[]>([]);
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
   const [expandedDiaryId, setExpandedDiaryId] = useState<number | null>(null);
@@ -116,6 +118,30 @@ export function ChallengesView({
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState('Кулінарія та гастрономія');
+  const [customCategories, setCustomCategories] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('tc3_custom_challenge_cats_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [customTags, setCustomTags] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('tc3_custom_challenge_tags_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isCatPickerOpen, setIsCatPickerOpen] = useState(false);
+  const [catSearch, setCatSearch] = useState('');
+  const [customCatDraft, setCustomCatDraft] = useState('');
+  const [customTagDraft, setCustomTagDraft] = useState('');
+  const [confirmDeleteItem, setConfirmDeleteItem] = useState<{
+    kind: 'cat' | 'tag';
+    value: string;
+  } | null>(null);
   const [newDifficulty, setNewDifficulty] = useState<ChallengeDifficulty>('Beginner');
   const [newDescription, setNewDescription] = useState('');
   const [newTime, setNewTime] = useState('2 год');
@@ -164,9 +190,16 @@ export function ChallengesView({
   );
 
   const categories = useMemo(() => {
-    const unique = Array.from(new Set(allChallenges.map((c) => c.category)));
+    const unique = Array.from(
+      new Set([...customCategories, ...allChallenges.map((c) => c.category)])
+    );
     return ['Усі теми', ...unique];
-  }, [allChallenges]);
+  }, [allChallenges, customCategories]);
+
+  const allAvailableTags = useMemo(
+    () => Array.from(new Set([...ANTI_PROCRASTINATION_TAGS, ...customTags])),
+    [customTags]
+  );
 
   // Stats
   const stats = useMemo(() => {
@@ -191,9 +224,45 @@ export function ChallengesView({
   }, [allChallenges, progress]);
 
   // Filtered challenges
+  // Progressive Ring / Unlocked Frontier IDs (Ring 1 + unlocked main/side branches + completed + custom)
+  const frontierIdSet = useMemo(() => {
+    let treeCompleted: string[] = ['hub'];
+    try {
+      const raw = localStorage.getItem('tc3_skill_tree_completed_v4_web');
+      if (raw) treeCompleted = JSON.parse(raw);
+    } catch {
+      // ignore
+    }
+    const doneSet = new Set<string>(treeCompleted);
+    Object.entries(progress).forEach(([idStr, entry]) => {
+      if (entry?.completed) doneSet.add(`c-${idStr}`);
+    });
+    doneSet.add('hub');
+
+    const allowed = new Set<number>();
+    for (const node of ALL_300_SKILL_NODES) {
+      if (node.id === 'hub') continue;
+      const isUnlocked =
+        doneSet.has(node.id) ||
+        node.parentIds.includes('hub') ||
+        node.parentIds.some((pid) => doneSet.has(pid));
+      if (isUnlocked) {
+        const numId = Number(node.id.replace(/\D/g, ''));
+        if (Number.isFinite(numId) && numId > 0) allowed.add(numId);
+      }
+    }
+    for (const c of customChallenges) {
+      allowed.add(c.id);
+    }
+    if (highlightedId) allowed.add(highlightedId);
+    return allowed;
+  }, [progress, customChallenges, highlightedId]);
+
   const filteredChallenges = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const useFrontier = listScope === 'frontier' && !q && selectedCategory === 'Усі теми';
     return allChallenges.filter((c) => {
+      if (useFrontier && !frontierIdSet.has(c.id)) return false;
       const isDone = Boolean(progress[c.id]?.completed);
       if (selectedCategory !== 'Усі теми' && c.category !== selectedCategory) return false;
       if (selectedDifficulty !== 'Всі' && c.difficulty !== selectedDifficulty) return false;
@@ -213,7 +282,9 @@ export function ChallengesView({
     selectedCategory,
     selectedDifficulty,
     selectedStatus,
-    activeTags
+    activeTags,
+    listScope,
+    frontierIdSet
   ]);
 
   const toggleTagFilter = (tag: string) => {
@@ -504,7 +575,16 @@ export function ChallengesView({
   };
 
   return (
-    <div ref={topAnchorRef} className="flex flex-col gap-3.5 pb-6">
+    <div
+      ref={topAnchorRef}
+      className={`relative flex flex-col gap-3.5 ${viewMode === 'tree' ? 'pb-0' : 'pb-6'}`}
+    >
+      {/* Unified Frosted Glass Header + Mode Switcher (Home TopBar style, full edge-to-edge) */}
+      <div
+        className={`relative z-30 -mx-5 -mt-20 space-y-3 bg-transparent px-5 pb-2.5 pt-20 backdrop-blur-md ${
+          viewMode === 'list' ? 'border-b border-white/[0.06]' : ''
+        }`}
+      >
       {/* Header + Mode Switcher */}
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[1.18rem] font-extrabold tracking-tight text-white">
@@ -565,6 +645,7 @@ export function ChallengesView({
           📋 Список ({stats.done}/{stats.total})
         </button>
       </div>
+      </div>
 
       {viewMode === 'tree' ? (
         <LifeSkillTreeView
@@ -617,12 +698,46 @@ export function ChallengesView({
               key={diff}
               className="rounded-2xl border border-white/10 bg-black/35 px-2.5 py-2 text-center"
             >
-              <p className="text-[0.62rem] font-bold text-white/55">{diff}</p>
+              <p className="text-[0.62rem] font-bold text-white/55">
+                {DIFFICULTY_STYLES[diff].label}
+              </p>
               <p className="mt-0.5 font-mono text-[0.82rem] font-black text-white">
                 {stats.byDiff[diff].done}/{stats.byDiff[diff].total}
               </p>
             </div>
           ))}
+        </div>
+
+        {/* Progressive Ring Scope Switcher */}
+        <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-black/35 p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setListScope('frontier');
+              setVisibleLimit(40);
+            }}
+            className={`cursor-pointer rounded-xl py-1.5 text-[0.7rem] font-extrabold transition-all ${
+              listScope === 'frontier'
+                ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white'
+                : 'text-white/55 hover:text-white'
+            }`}
+          >
+            🧭 Доступні ({frontierIdSet.size})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setListScope('all');
+              setVisibleLimit(40);
+            }}
+            className={`cursor-pointer rounded-xl py-1.5 text-[0.7rem] font-extrabold transition-all ${
+              listScope === 'all'
+                ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white'
+                : 'text-white/55 hover:text-white'
+            }`}
+          >
+            📚 Усі ({allChallenges.length})
+          </button>
         </div>
       </div>
 
@@ -686,7 +801,7 @@ export function ChallengesView({
                     : 'border-white/10 bg-white/[0.03] text-white/55 hover:text-white'
                 }`}
               >
-                {diff}
+                {diff === 'Всі' ? 'Всі' : DIFFICULTY_STYLES[diff].label}
               </button>
             );
           })}
@@ -756,7 +871,8 @@ export function ChallengesView({
             </button>
           </div>
         ) : (
-          filteredChallenges.map((c) => {
+          <>
+          {filteredChallenges.slice(0, visibleLimit).map((c) => {
             const entry = progress[c.id];
             const isDone = Boolean(entry?.completed);
             const pendingSecLeft =
@@ -778,7 +894,7 @@ export function ChallengesView({
                 layout
                 className={`tc-card space-y-3 p-4 transition-all ${
                   isHighlighted
-                    ? 'border-amber-300/85 bg-amber-950/25 shadow-[0_0_28px_rgba(245,158,11,0.4)]'
+                    ? '!border-2 !border-amber-300 bg-amber-950/30 ring-2 ring-amber-400/70 shadow-[0_0_34px_rgba(251,191,36,0.65)]'
                     : isDone
                       ? 'border-emerald-400/45 bg-emerald-950/20'
                       : isPendingReview
@@ -989,7 +1105,18 @@ export function ChallengesView({
                 </AnimatePresence>
               </motion.div>
             );
-          })
+          })}
+          {filteredChallenges.length > visibleLimit && (
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((n) => n + 40)}
+              className="w-full cursor-pointer rounded-2xl border border-purple-400/40 bg-purple-500/15 py-3 text-[0.78rem] font-extrabold text-purple-100 hover:bg-purple-500/25"
+            >
+              Показати ще ({Math.min(40, filteredChallenges.length - visibleLimit)} з{' '}
+              {filteredChallenges.length - visibleLimit})
+            </button>
+          )}
+          </>
         )}
       </div>
 
@@ -1020,6 +1147,131 @@ export function ChallengesView({
                 </button>
               </div>
 
+              {/* 1) Category, Difficulty & Time */}
+              <div className="space-y-2">
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsCatPickerOpen((v) => !v)}
+                    className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-purple-400/35 bg-[#160a2c] px-3 py-2.5 text-left text-[0.78rem] font-bold text-white"
+                  >
+                    <span className="truncate">📂 {newCategory}</span>
+                    <span className="text-purple-300">{isCatPickerOpen ? '▴' : '▾'}</span>
+                  </button>
+
+                  {isCatPickerOpen && (
+                    <div className="absolute left-0 right-0 top-full z-30 mt-1.5 space-y-2 rounded-2xl border border-purple-400/45 bg-[#0c051a] p-2.5 shadow-[0_18px_40px_rgba(0,0,0,0.88)]">
+                    <input
+                      type="text"
+                      value={catSearch}
+                      onChange={(e) => setCatSearch(e.target.value)}
+                      placeholder="🔍 Пошук теми..."
+                      className="w-full rounded-xl border border-white/12 bg-black/45 px-3 py-1.5 text-[0.75rem] text-white placeholder:text-white/35 outline-none"
+                    />
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={customCatDraft}
+                        onChange={(e) => setCustomCatDraft(e.target.value)}
+                        placeholder="+ Своя тема..."
+                        className="min-w-0 flex-1 rounded-xl border border-white/12 bg-black/45 px-2.5 py-1.5 text-[0.74rem] text-white placeholder:text-white/35 outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const clean = customCatDraft.trim();
+                          if (!clean) return;
+                          if (!customCategories.includes(clean)) {
+                            const next = [clean, ...customCategories];
+                            setCustomCategories(next);
+                            try {
+                              localStorage.setItem('tc3_custom_challenge_cats_v1', JSON.stringify(next));
+                            } catch {
+                              // ignore
+                            }
+                          }
+                          setNewCategory(clean);
+                          setCustomCatDraft('');
+                        }}
+                        className="shrink-0 cursor-pointer rounded-xl border border-purple-300/50 bg-purple-600/35 px-2.5 py-1.5 text-[0.7rem] font-extrabold text-white"
+                      >
+                        Додати
+                      </button>
+                    </div>
+                    <div className="max-h-36 space-y-1 overflow-y-auto pr-1">
+                      {categories
+                        .filter(
+                          (cat) =>
+                            cat !== 'Усі теми' &&
+                            cat.toLowerCase().includes(catSearch.trim().toLowerCase())
+                        )
+                        .map((cat) => {
+                          const isCustom = customCategories.includes(cat);
+                          return (
+                            <div key={cat} className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setNewCategory(cat);
+                                  setIsCatPickerOpen(false);
+                                }}
+                                className={`min-w-0 flex-1 cursor-pointer truncate rounded-xl px-2.5 py-1.5 text-left text-[0.74rem] font-bold transition ${
+                                  newCategory === cat
+                                    ? 'bg-purple-600/35 text-white'
+                                    : 'text-white/70 hover:bg-white/[0.06] hover:text-white'
+                                }`}
+                              >
+                                {isCustom ? `📁 ${cat}` : cat}
+                              </button>
+                              {isCustom && (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteItem({ kind: 'cat', value: cat })}
+                                  className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white/[0.05] text-[0.68rem] text-white/55 hover:text-rose-300"
+                                  title="Видалити тему"
+                                >
+                                  ✕
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Glass Difficulty Selector (Ukrainian) */}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['Beginner', 'Intermediate', 'Hardcore'] as const).map((diff) => {
+                    const active = newDifficulty === diff;
+                    return (
+                      <button
+                        key={diff}
+                        type="button"
+                        onClick={() => setNewDifficulty(diff)}
+                        className={`cursor-pointer rounded-xl border py-2 text-[0.72rem] font-extrabold transition ${
+                          active
+                            ? DIFFICULTY_STYLES[diff].badge
+                            : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white'
+                        }`}
+                      >
+                        {DIFFICULTY_STYLES[diff].label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={newTime}
+                onChange={(e) => setNewTime(e.target.value)}
+                placeholder="Орієнтовний час (напр. 2 год)"
+                className="w-full rounded-xl border border-white/12 bg-black/45 px-3 py-2 text-[0.8rem] text-white placeholder:text-white/35 focus:outline-none"
+              />
+
+              {/* 2) Title & Description */}
               <input
                 type="text"
                 required
@@ -1038,62 +1290,115 @@ export function ChallengesView({
                 className="w-full resize-none rounded-xl border border-white/12 bg-black/45 p-3 text-[0.8rem] text-white placeholder:text-white/35 focus:border-purple-400/60 focus:outline-none"
               />
 
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={newCategory}
-                  onChange={(e) => setNewCategory(e.target.value)}
-                  className="rounded-xl border border-white/12 bg-[#160a2c] px-2.5 py-2 text-[0.76rem] text-white focus:outline-none"
-                >
-                  {categories
-                    .filter((cat) => cat !== 'Усі теми')
-                    .map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                </select>
-                <select
-                  value={newDifficulty}
-                  onChange={(e) => setNewDifficulty(e.target.value as ChallengeDifficulty)}
-                  className="rounded-xl border border-white/12 bg-[#160a2c] px-2.5 py-2 text-[0.76rem] text-white focus:outline-none"
-                >
-                  <option value="Beginner">Beginner</option>
-                  <option value="Intermediate">Intermediate</option>
-                  <option value="Hardcore">Hardcore</option>
-                </select>
-              </div>
-
-              <input
-                type="text"
-                value={newTime}
-                onChange={(e) => setNewTime(e.target.value)}
-                placeholder="Орієнтовний час (напр. 2 год)"
-                className="w-full rounded-xl border border-white/12 bg-black/45 px-3 py-2 text-[0.8rem] text-white placeholder:text-white/35 focus:outline-none"
-              />
-
-              <div className="flex flex-wrap gap-1.5">
-                {ANTI_PROCRASTINATION_TAGS.map((tag) => {
-                  const active = newTags.includes(tag);
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() =>
-                        setNewTags((prev) =>
-                          prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-                        )
+              <div className="space-y-2">
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={customTagDraft}
+                    onChange={(e) => setCustomTagDraft(e.target.value)}
+                    placeholder="+ Свій хештег (напр. #спорт)..."
+                    className="min-w-0 flex-1 rounded-xl border border-white/12 bg-black/45 px-3 py-1.5 text-[0.74rem] text-white placeholder:text-white/35 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const raw = customTagDraft.trim().replace(/\s+/g, '_');
+                      if (!raw) return;
+                      const tag = raw.startsWith('#') ? raw : `#${raw}`;
+                      if (!customTags.includes(tag)) {
+                        const next = [...customTags, tag];
+                        setCustomTags(next);
+                        try {
+                          localStorage.setItem('tc3_custom_challenge_tags_v1', JSON.stringify(next));
+                        } catch {
+                          // ignore
+                        }
                       }
-                      className={`cursor-pointer rounded-full border px-2.5 py-1 text-[0.68rem] font-bold ${
-                        active
-                          ? 'border-purple-400/70 bg-purple-500/25 text-purple-200'
-                          : 'border-white/10 bg-white/[0.04] text-white/55'
-                      }`}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
+                      setNewTags((prev) => (prev.includes(tag) ? prev : [...prev, tag]));
+                      setCustomTagDraft('');
+                    }}
+                    className="shrink-0 cursor-pointer rounded-xl border border-purple-300/50 bg-purple-600/35 px-2.5 py-1.5 text-[0.7rem] font-extrabold text-white"
+                  >
+                    + Тег
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {allAvailableTags.map((tag) => {
+                    const active = newTags.includes(tag);
+                    const isCustomTag = customTags.includes(tag);
+                    return (
+                      <div key={tag} className="inline-flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNewTags((prev) =>
+                              prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+                            )
+                          }
+                          className={`cursor-pointer rounded-full border px-2.5 py-1 text-[0.68rem] font-bold ${
+                            active
+                              ? 'border-purple-400/70 bg-purple-500/25 text-purple-200'
+                              : 'border-white/10 bg-white/[0.04] text-white/55'
+                          }`}
+                        >
+                          {tag}
+                        </button>
+                        {isCustomTag && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteItem({ kind: 'tag', value: tag })}
+                            className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-white/10 text-[0.6rem] text-white/60 hover:text-rose-300"
+                            title="Видалити хештег"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
+
+              {confirmDeleteItem && (
+                <div className="space-y-2 rounded-2xl border border-rose-400/45 bg-rose-950/40 p-3 text-center">
+                  <p className="text-[0.76rem] font-bold text-rose-100">
+                    Видалити {confirmDeleteItem.kind === 'cat' ? 'тему' : 'хештег'} «
+                    {confirmDeleteItem.value}»?
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteItem(null)}
+                      className="cursor-pointer rounded-xl border border-white/15 bg-white/[0.06] py-1.5 text-[0.72rem] font-bold text-white/80"
+                    >
+                      Скасувати
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (confirmDeleteItem.kind === 'cat') {
+                          const next = customCategories.filter((c) => c !== confirmDeleteItem.value);
+                          setCustomCategories(next);
+                          localStorage.setItem('tc3_custom_challenge_cats_v1', JSON.stringify(next));
+                          if (newCategory === confirmDeleteItem.value) {
+                            setNewCategory('Кулінарія та гастрономія');
+                          }
+                        } else {
+                          const next = customTags.filter((t) => t !== confirmDeleteItem.value);
+                          setCustomTags(next);
+                          localStorage.setItem('tc3_custom_challenge_tags_v1', JSON.stringify(next));
+                          setNewTags((prev) => prev.filter((t) => t !== confirmDeleteItem.value));
+                        }
+                        setConfirmDeleteItem(null);
+                      }}
+                      className="cursor-pointer rounded-xl border border-rose-400/50 bg-rose-500/30 py-1.5 text-[0.72rem] font-extrabold text-rose-100"
+                    >
+                      Видалити
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <button type="submit" className="tc-btn-primary w-full py-2.5 text-[0.8rem]">
                 Зберегти виклик

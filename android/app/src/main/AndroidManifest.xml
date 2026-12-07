@@ -203,18 +203,6 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
-        <receiver
-            android:name=".StreakWidgetProvider"
-            android:exported="true"
-            android:label="TIME CAPITAL · Вогник (2×2)">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/streak_widget_info" />
-        </receiver>
-
         <!-- Test AdMob App ID (replace with your own AdMob App ID before release) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"

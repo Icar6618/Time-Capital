@@ -106,14 +106,23 @@ export function CompleteProfileModal({
         setPerms((p) => ({ ...p, mic: 'granted' }));
       } else if (key === 'notifications') {
         if (typeof Notification === 'undefined') {
-          setPerms((p) => ({ ...p, notifications: 'denied' }));
+          // Android WebView doesn't expose Web Notification API; enable native/in-app notifications
+          localStorage.setItem('tc3_notif_perm', 'granted');
+          setPerms((p) => ({ ...p, notifications: 'granted' }));
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          localStorage.setItem('tc3_notif_perm', 'granted');
+          setPerms((p) => ({ ...p, notifications: 'granted' }));
           return;
         }
         const result = await Notification.requestPermission();
-        setPerms((p) => ({
-          ...p,
-          notifications: result === 'granted' ? 'granted' : 'denied'
-        }));
+        if (result === 'granted') {
+          localStorage.setItem('tc3_notif_perm', 'granted');
+          setPerms((p) => ({ ...p, notifications: 'granted' }));
+        } else {
+          setPerms((p) => ({ ...p, notifications: 'denied' }));
+        }
       }
     } catch {
       setPerms((p) => ({ ...p, [key]: 'denied' }));

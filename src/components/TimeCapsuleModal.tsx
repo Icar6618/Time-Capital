@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { VoiceRecorderWidget } from './VoiceRecorderWidget';
 import { addMemoriesToArchive } from '../utils/memoryArchive';
 
 type CapsuleScenarioId = 'sprint' | 'equator' | 'year' | 'horizon';
@@ -82,7 +81,9 @@ const SCENARIOS: CapsuleScenario[] = [
   }
 ];
 
-const MOOD_WORDS = [
+const STORAGE_CUSTOM_MOODS_KEY = 'tc3_capsule_custom_moods_v1';
+
+const DEFAULT_MOOD_WORDS = [
   'Надія',
   'Виклик',
   'Рішучість',
@@ -105,12 +106,28 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
   const [activeTab, setActiveTab] = useState<'list' | 'create'>('list');
   const [capsules, setCapsules] = useState<SealedCapsule[]>([]);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteMedia, setConfirmDeleteMedia] = useState<
+    | { kind: 'photo' }
+    | { kind: 'video' }
+    | { kind: 'voice' }
+    | { kind: 'mood'; value: string }
+    | null
+  >(null);
 
   // Create form state
   const [selectedScenarioId, setSelectedScenarioId] = useState<CapsuleScenarioId>('sprint');
   const [expandedInfoId, setExpandedInfoId] = useState<CapsuleScenarioId | null>('sprint');
+  const [customMoods, setCustomMoods] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_CUSTOM_MOODS_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [moodWord, setMoodWord] = useState<string>('Фокус');
   const [customMood, setCustomMood] = useState<string>('');
+  const [messageTitle, setMessageTitle] = useState<string>('');
   const [message, setMessage] = useState<string>('');
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
@@ -119,10 +136,34 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
   const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
 
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const timerRef = useRef<number | null>(null);
+
+  const allMoodWords = [...customMoods, ...DEFAULT_MOOD_WORDS];
+
+  const handleAddCustomMood = () => {
+    const clean = customMood.trim();
+    if (!clean) return;
+    if (!allMoodWords.includes(clean)) {
+      const next = [clean, ...customMoods];
+      setCustomMoods(next);
+      try {
+        localStorage.setItem(STORAGE_CUSTOM_MOODS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+    }
+    setMoodWord(clean);
+    setCustomMood('');
+    showToast(`Тег «${clean}» додано`);
+  };
+
+  const insertFormatSnippet = (snippet: string) => {
+    setMessage((prev) => (prev ? `${prev}\n${snippet}` : snippet));
+  };
 
   const showToast = (msg: string) => {
     setToastText(msg);
@@ -167,9 +208,9 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
       showToast('Досягнуто ліміт 2 капсули на місяць');
       return;
     }
-    const cleanMessage = message.trim();
-    if (!cleanMessage && !photoUrl && !voiceUrl) {
-      showToast('Напишіть послання або додайте фото/голос');
+    const cleanMessage = [messageTitle.trim(), message.trim()].filter(Boolean).join('\n\n');
+    if (!cleanMessage && !photoUrl && !videoUrl && !voiceUrl) {
+      showToast('Напишіть послання або додайте медіа');
       return;
     }
 
@@ -224,6 +265,7 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
 
     setCapsules((prev) => [next, ...prev]);
     setVideoUrl(null);
+    setMessageTitle('');
     setMessage('');
     setCustomMood('');
     setPhotoUrl(null);
@@ -489,94 +531,214 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
               </div>
             </div>
 
-            {/* 2. Mood Word */}
+            {/* 2. Mood Word (Tags like Notes) */}
             <div className="tc-card space-y-3 p-4">
               <p className="text-[0.68rem] font-extrabold uppercase tracking-wider text-white/55">
                 2. Одне слово-настрій (видно на конверті)
               </p>
 
               <div className="flex flex-wrap gap-2">
-                {MOOD_WORDS.map((word) => {
+                {allMoodWords.map((word) => {
                   const active = !customMood.trim() && moodWord === word;
+                  const isCustom = customMoods.includes(word);
                   return (
-                    <button
+                    <div
                       key={word}
-                      type="button"
-                      onClick={() => {
-                        setMoodWord(word);
-                        setCustomMood('');
-                      }}
-                      className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-[0.76rem] font-bold transition-all ${
+                      className={`inline-flex items-center gap-1 rounded-full border py-1.5 pl-3.5 text-[0.76rem] font-bold transition-all ${
+                        isCustom ? 'pr-2' : 'pr-3.5'
+                      } ${
                         active
                           ? 'border-purple-300/75 bg-purple-600/35 text-white shadow-[0_0_14px_rgba(168,85,247,0.45)]'
                           : 'border-white/12 bg-white/[0.04] text-white/65 hover:text-white'
                       }`}
                     >
-                      {word}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoodWord(word);
+                          setCustomMood('');
+                        }}
+                        className="cursor-pointer"
+                      >
+                        {word}
+                      </button>
+                      {isCustom && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteMedia({ kind: 'mood', value: word })}
+                          className="flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-[0.68rem] text-white/60 hover:bg-black/30 hover:text-rose-300"
+                          title="Видалити тег"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
 
-              <div className="tc-field h-10">
-                <input
-                  type="text"
-                  value={customMood}
-                  onChange={(e) => setCustomMood(e.target.value)}
-                  placeholder="Або введіть своє слово-настрій..."
-                  className="w-full bg-transparent text-[0.82rem] text-white placeholder:text-white/35 focus:outline-none"
-                />
+              <div className="flex gap-2">
+                <div className="tc-field h-10 min-w-0 flex-1">
+                  <input
+                    type="text"
+                    value={customMood}
+                    onChange={(e) => setCustomMood(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddCustomMood();
+                      }
+                    }}
+                    placeholder="+ Своє слово або настрій..."
+                    className="w-full bg-transparent text-[0.82rem] text-white placeholder:text-white/35 focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddCustomMood}
+                  className="shrink-0 cursor-pointer rounded-2xl border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 px-3.5 text-[0.75rem] font-extrabold text-white"
+                >
+                  + Тег
+                </button>
               </div>
             </div>
 
-            {/* 3. Message to the Future */}
+            {/* 3. Message to the Future (Notes-style block) */}
             <div className="tc-card space-y-3 p-4">
               <p className="text-[0.68rem] font-extrabold uppercase tracking-wider text-white/55">
                 3. Послання у майбутнє
               </p>
 
-              <textarea
-                rows={4}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="Привіт, майбутній я! Зараз у моєму житті відбувається..."
-                className="w-full resize-none rounded-2xl border border-white/12 bg-black/50 p-3.5 text-[0.85rem] leading-relaxed text-white placeholder:text-white/35 focus:border-purple-400/60 focus:outline-none"
-              />
+              {/* Notes-style Editor Box */}
+              <div className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/45">
+                <div className="flex items-center gap-1 border-b border-white/10 px-3 py-2">
+                  <button
+                    type="button"
+                    onClick={() => insertFormatSnippet('☐ ')}
+                    title="Чекліст"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-white"
+                  >
+                    ☑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertFormatSnippet('• ')}
+                    title="Список"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-white"
+                  >
+                    ≡
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => insertFormatSnippet('## ')}
+                    title="Заголовок"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[0.72rem] font-extrabold text-white/70 hover:bg-white/10 hover:text-white"
+                  >
+                    H2
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      const stamp = `${String(now.getHours()).padStart(2, '0')}:${String(
+                        now.getMinutes()
+                      ).padStart(2, '0')}`;
+                      insertFormatSnippet(`[${stamp}] `);
+                    }}
+                    title="Вставити час"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-white"
+                  >
+                    🕒
+                  </button>
+                </div>
 
-              {/* Photo / Voice preview */}
-              {(photoUrl || voiceUrl) && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="space-y-2 p-3.5">
+                  <input
+                    type="text"
+                    value={messageTitle}
+                    onChange={(e) => setMessageTitle(e.target.value)}
+                    placeholder="Заголовок послання..."
+                    className="w-full border-b border-white/8 bg-transparent pb-2 text-[0.98rem] font-extrabold text-white placeholder:text-white/35 focus:border-purple-400/50 focus:outline-none"
+                  />
+                  <textarea
+                    rows={5}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="Привіт, майбутній я! Зараз у моєму житті відбувається..."
+                    className="w-full resize-none bg-transparent text-[0.85rem] leading-relaxed text-white placeholder:text-white/35 focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end border-t border-white/6 px-3.5 py-1.5 text-[0.66rem] font-mono text-white/45">
+                  {(messageTitle.length + message.length).toLocaleString('uk-UA')} / 10 000 симв.
+                </div>
+              </div>
+
+              {/* Photo / Video / Voice previews with delete confirmations */}
+              {(photoUrl || videoUrl || voiceUrl) && (
+                <div className="space-y-2.5">
                   {photoUrl && (
-                    <div className="relative h-16 w-16 overflow-hidden rounded-xl border border-purple-400/45">
+                    <div className="relative h-24 w-24 overflow-hidden rounded-2xl border border-purple-400/45">
                       <img src={photoUrl} alt="Фото" className="h-full w-full object-cover" />
                       <button
                         type="button"
-                        onClick={() => setPhotoUrl(null)}
+                        onClick={() => setConfirmDeleteMedia({ kind: 'photo' })}
                         className="absolute right-1 top-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/75 text-[0.65rem] text-white"
                       >
                         ✕
                       </button>
                     </div>
                   )}
+
+                  {videoUrl && (
+                    <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-black">
+                      <video src={videoUrl} controls className="max-h-40 w-full" />
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteMedia({ kind: 'video' })}
+                        className="absolute right-2 top-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/75 text-xs text-white"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+
                   {voiceUrl && (
-                    <div className="flex items-center gap-2 rounded-xl border border-purple-400/40 bg-purple-500/15 px-3 py-2 text-[0.74rem] font-bold text-purple-100">
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-purple-400/40 bg-purple-500/15 px-3 py-2 text-[0.74rem] font-bold text-purple-100">
                       <span>🎙️ Голосове записано</span>
                       <button
                         type="button"
-                        onClick={() => setVoiceUrl(null)}
+                        onClick={() => setConfirmDeleteMedia({ kind: 'voice' })}
                         className="cursor-pointer text-white/60 hover:text-rose-300"
                       >
-                        ✕
+                        🗑
                       </button>
                     </div>
                   )}
                 </div>
               )}
 
+              {/* Hidden file inputs: Gallery + Native Camera Photo + Native Camera Video */}
+              <input
+                ref={galleryInputRef}
+                type="file"
+                accept="image/*,video/*"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    const url = URL.createObjectURL(f);
+                    if (f.type.startsWith('video/')) setVideoUrl(url);
+                    else setPhotoUrl(url);
+                  }
+                  e.target.value = '';
+                }}
+                className="hidden"
+              />
               <input
                 ref={photoInputRef}
                 type="file"
                 accept="image/*"
+                capture="environment"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) setPhotoUrl(URL.createObjectURL(f));
@@ -588,6 +750,7 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
                 ref={videoInputRef}
                 type="file"
                 accept="video/*"
+                capture="environment"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) setVideoUrl(URL.createObjectURL(f));
@@ -596,44 +759,45 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
                 className="hidden"
               />
 
-              {videoUrl && (
-                <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-black">
-                  <video src={videoUrl} controls className="max-h-40 w-full" />
-                  <button
-                    type="button"
-                    onClick={() => setVideoUrl(null)}
-                    className="absolute right-2 top-2 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/75 text-xs text-white"
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2.5">
+              {/* Notes-style 4-button Media Row */}
+              <div className="grid grid-cols-4 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => galleryInputRef.current?.click()}
+                  className="flex cursor-pointer items-center justify-center gap-1 rounded-full border border-white/12 bg-black/45 py-2 text-[0.7rem] font-bold text-white/85 hover:border-purple-400/40"
+                >
+                  <span>📎</span>
+                  <span>Галерея</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
-                  className="flex cursor-pointer items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.04] py-2.5 text-[0.78rem] font-bold text-white/85 transition-colors hover:border-purple-400/50 hover:text-white"
+                  className="flex cursor-pointer items-center justify-center gap-1 rounded-full border border-white/12 bg-black/45 py-2 text-[0.7rem] font-bold text-emerald-200 hover:border-emerald-400/40"
                 >
                   <span>📷</span>
                   <span>Фото</span>
                 </button>
-
                 <button
                   type="button"
                   onClick={() => videoInputRef.current?.click()}
-                  className="flex cursor-pointer items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.04] py-2.5 text-[0.78rem] font-bold text-white/85 transition-colors hover:border-purple-400/50 hover:text-white"
+                  className="flex cursor-pointer items-center justify-center gap-1 rounded-full border border-white/12 bg-black/45 py-2 text-[0.7rem] font-bold text-sky-200 hover:border-sky-400/40"
                 >
-                  <span>🎬</span>
+                  <span>🎥</span>
                   <span>Відео</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={handleToggleVoice}
+                  className={`flex cursor-pointer items-center justify-center gap-1 rounded-full border py-2 text-[0.7rem] font-bold transition-colors ${
+                    isRecording
+                      ? 'border-rose-400 bg-rose-500/25 text-rose-200'
+                      : 'border-white/12 bg-black/45 text-purple-200 hover:border-purple-400/40'
+                  }`}
+                >
+                  <span>{isRecording ? '⏹️' : '🎙️'}</span>
+                  <span>{isRecording ? `0:${String(recordSec).padStart(2, '0')}` : 'Голос'}</span>
+                </button>
               </div>
-
-              <VoiceRecorderWidget
-                audioUrl={voiceUrl}
-                onChangeAudio={(url) => setVoiceUrl(url)}
-                label="Голос у майбутнє"
-              />
             </div>
 
             {/* Warning + Seal CTA */}
@@ -665,6 +829,66 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
           >
             {toastText}
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Media / Mood Tag Confirmation */}
+      <AnimatePresence>
+        {confirmDeleteMedia && (
+          <div
+            className="fixed inset-0 z-[76] flex items-center justify-center bg-black/75 px-5 backdrop-blur-md"
+            onClick={() => setConfirmDeleteMedia(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="tc-card w-full max-w-[330px] space-y-4 border-rose-400/35 bg-[#120724] p-5 text-center"
+            >
+              <p className="text-[0.95rem] font-extrabold text-white">Підтвердь видалення</p>
+              <p className="text-[0.78rem] text-white/65">
+                {confirmDeleteMedia.kind === 'photo'
+                  ? 'Видалити прикріплене фото?'
+                  : confirmDeleteMedia.kind === 'video'
+                  ? 'Видалити прикріплене відео?'
+                  : confirmDeleteMedia.kind === 'voice'
+                  ? 'Видалити голосовий запис?'
+                  : `Видалити тег настрою «${confirmDeleteMedia.value}»?`}
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteMedia(null)}
+                  className="cursor-pointer rounded-full border border-white/15 bg-white/[0.06] py-2.5 text-[0.78rem] font-bold text-white/80 hover:text-white"
+                >
+                  Скасувати
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirmDeleteMedia.kind === 'photo') setPhotoUrl(null);
+                    else if (confirmDeleteMedia.kind === 'video') setVideoUrl(null);
+                    else if (confirmDeleteMedia.kind === 'voice') setVoiceUrl(null);
+                    else if (confirmDeleteMedia.kind === 'mood') {
+                      const next = customMoods.filter((m) => m !== confirmDeleteMedia.value);
+                      setCustomMoods(next);
+                      try {
+                        localStorage.setItem(STORAGE_CUSTOM_MOODS_KEY, JSON.stringify(next));
+                      } catch {
+                        // ignore
+                      }
+                      if (moodWord === confirmDeleteMedia.value) setMoodWord('Фокус');
+                    }
+                    setConfirmDeleteMedia(null);
+                  }}
+                  className="cursor-pointer rounded-full border border-rose-400/60 bg-rose-500/25 py-2.5 text-[0.78rem] font-extrabold text-rose-200 hover:bg-rose-500/35"
+                >
+                  Видалити
+                </button>
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
 

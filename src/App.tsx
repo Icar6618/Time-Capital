@@ -81,9 +81,10 @@ export default function App() {
       const interactive = target.closest('button, [role="button"], label');
       if (!interactive) return;
       const now = Date.now();
-      if (now - lastSoundTs < 45) return;
+      if (now - lastSoundTs < 180) return;
       lastSoundTs = now;
       playAppSound('tap');
+      triggerHaptic('light');
     };
     document.addEventListener('pointerdown', onGlobalPointerDown, true);
 
@@ -237,6 +238,20 @@ export default function App() {
     extraPerk?: 'freeze' | 'xp2x';
   } | null>(null);
   const [timeBalance, setTimeBalance] = useState(50);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      try {
+        if (!localStorage.getItem('tc3_test_grant_111222_v2')) {
+          localStorage.setItem('tc3_test_grant_111222_v2', '1');
+          setTimeBalance((prev) => prev + 111222);
+        }
+      } catch {
+        // ignore
+      }
+    }, 300);
+    return () => window.clearTimeout(id);
+  }, []);
   const [freezes, setFreezes] = useState(2);
   const [frozenDates, setFrozenDates] = useState<number[]>([]);
   const [isTodayCompleted, setIsTodayCompleted] = useState(true);

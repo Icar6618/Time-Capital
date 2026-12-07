@@ -77,9 +77,14 @@ function getAudioContext(): AudioContext | null {
   return sharedAudioCtx;
 }
 
+let lastClickSoundAt = 0;
+
 export function playClickSound(overrideStyle?: ClickSoundStyle): void {
   const prefs = getUserPrefs();
   if (!prefs.soundEffects && !overrideStyle) return;
+  const nowMs = Date.now();
+  if (!overrideStyle && nowMs - lastClickSoundAt < 180) return;
+  lastClickSoundAt = nowMs;
   const ctx = getAudioContext();
   if (!ctx) return;
 
@@ -182,11 +187,11 @@ export function triggerHaptic(kind: 'light' | 'medium' | 'success' = 'light'): v
   if (typeof navigator === 'undefined' || !('vibrate' in navigator)) return;
   try {
     if (kind === 'success') {
-      navigator.vibrate([18, 40, 28]);
+      navigator.vibrate([25, 45, 35]);
     } else if (kind === 'medium') {
-      navigator.vibrate(22);
+      navigator.vibrate(30);
     } else {
-      navigator.vibrate(10);
+      navigator.vibrate(18);
     }
   } catch {
     // ignore

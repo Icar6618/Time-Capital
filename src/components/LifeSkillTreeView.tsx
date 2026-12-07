@@ -82,18 +82,29 @@ export function LifeSkillTreeView({
     }
   });
 
-  // Viewport Pan & Zoom (with 2-finger pinch-to-zoom support)
+  // Viewport Pan & Zoom (with anchored 2-finger pinch-to-zoom & wheel zoom)
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(0.42);
+  const panRef = useRef(pan);
+  const zoomRef = useRef(zoom);
+  panRef.current = pan;
+  zoomRef.current = zoom;
+
   const isDraggingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
-  const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const pinchStartRef = useRef<{
+    dist: number;
+    zoom: number;
+    worldX: number;
+    worldY: number;
+  } | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
 
   // Filters & Search
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState<string>('Усі');
+  const [activeDirection, setActiveDirection] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'available' | 'completed'>('all');
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
 
@@ -204,13 +215,16 @@ export function LifeSkillTreeView({
   }, [nodes, search]);
 
   const centerOnNode = (node: SkillNode) => {
+    if (node.id !== 'hub' && node.category !== 'Старт') {
+      setActiveDirection(node.category);
+    }
     setZoom(0.95);
     setPan({ x: -node.x * 0.95, y: -node.y * 0.95 });
     setFocusedNodeId(node.id);
     setSearch('');
   };
 
-  // Pointer Pan & 2-Finger Pinch-to-Zoom handlers
+  // Pointer Pan & Anchored 2-Finger Pinch-to-Zoom handlers
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -219,11 +233,28 @@ export function LifeSkillTreeView({
     if (activePointersRef.current.size === 2) {
       const pts = Array.from(activePointersRef.current.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-      pinchStartRef.current = { dist: Math.max(dist, 1), zoom };
+      const rect = viewportRef.current?.getBoundingClientRect();
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const dx = rect ? midX - (rect.left + rect.width / 2) : 0;
+      const dy = rect ? midY - (rect.top + rect.height / 2) : 0;
+      const curZoom = zoomRef.current;
+      const curPan = panRef.current;
+      pinchStartRef.current = {
+        dist: Math.max(dist, 1),
+        zoom: curZoom,
+        worldX: (dx - curPan.x) / curZoom,
+        worldY: (dy - curPan.y) / curZoom
+      };
       isDraggingRef.current = false;
     } else if (activePointersRef.current.size === 1) {
       isDraggingRef.current = true;
-      dragStartRef.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y };
+      dragStartRef.current = {
+        x: e.clientX,
+        y: e.clientY,
+        panX: panRef.current.x,
+        panY: panRef.current.y
+      };
     }
   };
 
@@ -234,18 +265,32 @@ export function LifeSkillTreeView({
     if (activePointersRef.current.size === 2 && pinchStartRef.current) {
       const pts = Array.from(activePointersRef.current.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const rect = viewportRef.current?.getBoundingClientRect();
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const dx = rect ? midX - (rect.left + rect.width / 2) : 0;
+      const dy = rect ? midY - (rect.top + rect.height / 2) : 0;
       const nextZoom = Math.min(
         1.6,
-        Math.max(0.05, Number((pinchStartRef.current.zoom * (dist / pinchStartRef.current.dist)).toFixed(3)))
+        Math.max(0.05, Number((pinchStartRef.current.zoom * (dist / pinchStartRef.current.dist)).toFixed(4)))
       );
+      const nextPan = {
+        x: dx - pinchStartRef.current.worldX * nextZoom,
+        y: dy - pinchStartRef.current.worldY * nextZoom
+      };
+      zoomRef.current = nextZoom;
+      panRef.current = nextPan;
       setZoom(nextZoom);
+      setPan(nextPan);
       return;
     }
 
     if (!isDraggingRef.current) return;
     const dx = e.clientX - dragStartRef.current.x;
     const dy = e.clientY - dragStartRef.current.y;
-    setPan({ x: dragStartRef.current.panX + dx, y: dragStartRef.current.panY + dy });
+    const nextPan = { x: dragStartRef.current.panX + dx, y: dragStartRef.current.panY + dy };
+    panRef.current = nextPan;
+    setPan(nextPan);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -256,7 +301,12 @@ export function LifeSkillTreeView({
     if (activePointersRef.current.size === 1) {
       const remaining = Array.from(activePointersRef.current.values())[0];
       isDraggingRef.current = true;
-      dragStartRef.current = { x: remaining.x, y: remaining.y, panX: pan.x, panY: pan.y };
+      dragStartRef.current = {
+        x: remaining.x,
+        y: remaining.y,
+        panX: panRef.current.x,
+        panY: panRef.current.y
+      };
     } else {
       isDraggingRef.current = false;
     }
@@ -267,8 +317,23 @@ export function LifeSkillTreeView({
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.15 : 0.85;
-    setZoom((z) => Math.min(1.6, Math.max(0.05, Number((z * factor).toFixed(3)))));
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    const curZoom = zoomRef.current;
+    const curPan = panRef.current;
+    const nextZoom = Math.min(1.6, Math.max(0.05, Number((curZoom * factor).toFixed(4))));
+    const rect = viewportRef.current?.getBoundingClientRect();
+    const dx = rect ? e.clientX - (rect.left + rect.width / 2) : 0;
+    const dy = rect ? e.clientY - (rect.top + rect.height / 2) : 0;
+    const worldX = (dx - curPan.x) / curZoom;
+    const worldY = (dy - curPan.y) / curZoom;
+    const nextPan = {
+      x: dx - worldX * nextZoom,
+      y: dy - worldY * nextZoom
+    };
+    zoomRef.current = nextZoom;
+    panRef.current = nextPan;
+    setZoom(nextZoom);
+    setPan(nextPan);
   };
 
   // 3-Step Verification helpers
@@ -435,10 +500,76 @@ export function LifeSkillTreeView({
   const completedCount = completedIds.filter((id) => id !== 'hub').length;
   const totalCount = Math.max(1, nodes.length - 1);
 
+  // Progressive Ring & Active Direction Optimization (60fps on mobile):
+  // - Start: Hub + 1st ring (30 starting directions) + completed/available nodes
+  // - When a direction is chosen: Main branch + up to 5 nearby side branches (early tiers) + 6 bridge transitions
+  const effectiveDirection = branchFilter !== 'Усі' ? branchFilter : activeDirection;
+
+  const activeNodeIdSet = useMemo(() => {
+    const allowed = new Set<string>(['hub']);
+    if (focusedNodeId) allowed.add(focusedNodeId);
+
+    // 1. Always show Ring 1 (direct children of hub) + completed + available nodes
+    for (const n of nodes) {
+      if (n.parentIds.includes('hub') || completedSet.has(n.id)) {
+        allowed.add(n.id);
+      } else {
+        const neighbors = adjacency.get(n.id);
+        if (neighbors) {
+          for (const nid of neighbors) {
+            if (completedSet.has(nid)) {
+              allowed.add(n.id);
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // 2. If a direction is selected, reveal its main branch + 5 neighboring side branches + 6 bridge quests
+    if (effectiveDirection) {
+      const catList = branches.filter((b) => b !== 'Усі');
+      const idx = catList.indexOf(effectiveDirection);
+      const sideCats = new Set<string>();
+      if (idx !== -1 && catList.length > 1) {
+        const offsets = [-2, -1, 1, 2, 3];
+        for (const off of offsets) {
+          const ni = (idx + off + catList.length) % catList.length;
+          if (catList[ni] !== effectiveDirection) sideCats.add(catList[ni]);
+        }
+      }
+
+      const sideCounts = new Map<string, number>();
+      let bridgeCount = 0;
+
+      for (const n of nodes) {
+        const isBridge = n.id.startsWith('bridge_') || n.parentIds.length > 1;
+        if (n.category === effectiveDirection) {
+          if (isBridge) {
+            if (bridgeCount < 6) {
+              allowed.add(n.id);
+              bridgeCount++;
+            }
+          } else {
+            allowed.add(n.id);
+          }
+        } else if (sideCats.has(n.category) && !isBridge) {
+          const c = sideCounts.get(n.category) ?? 0;
+          if (c < 4) {
+            allowed.add(n.id);
+            sideCounts.set(n.category, c + 1);
+          }
+        }
+      }
+    }
+
+    return allowed;
+  }, [nodes, completedSet, adjacency, effectiveDirection, branches, focusedNodeId]);
+
   return (
-    <div className="flex flex-col gap-3 pb-4">
-      {/* Top Bar: Search + Editor + Export/Import */}
-      <div className="space-y-2">
+    <div className="relative -mt-3.5 flex flex-col">
+      {/* Top Bar: Frosted Glass Header (seamless full edge-to-edge with Життєві виклики) */}
+      <div className="relative z-20 -mx-5 space-y-2 border-b border-white/[0.06] bg-transparent px-5 pb-2.5 pt-0.5 backdrop-blur-md">
         <div className="flex items-center gap-1.5">
           <div className="relative flex-1">
             <div className="flex items-center gap-2 rounded-2xl border border-white/12 bg-black/45 px-3 py-2 focus-within:border-purple-400/65">
@@ -470,25 +601,20 @@ export function LifeSkillTreeView({
               </div>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => setIsEditorOpen(true)}
-            className="shrink-0 cursor-pointer rounded-2xl border border-purple-300/55 bg-purple-600/35 px-3 py-2 text-[0.72rem] font-extrabold text-white shadow-[0_0_14px_rgba(139,92,246,0.4)] hover:bg-purple-600/50"
-          >
-            + Вузол
-          </button>
         </div>
 
         {/* Branch + Status Filters */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {branches.map((b) => (
             <button
               key={b}
               type="button"
-              onClick={() => setBranchFilter(b)}
+              onClick={() => {
+                setBranchFilter(b);
+                setActiveDirection(b === 'Усі' ? null : b);
+              }}
               className={`shrink-0 whitespace-nowrap cursor-pointer rounded-full border px-2.5 py-1 text-[0.68rem] font-bold transition-all ${
-                branchFilter === b
+                (branchFilter === b || (branchFilter === 'Усі' && activeDirection === b))
                   ? 'border-purple-300/70 bg-purple-600/40 text-white'
                   : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white'
               }`}
@@ -528,7 +654,7 @@ export function LifeSkillTreeView({
         </div>
       </div>
 
-      {/* Interactive Pan/Zoom RPG Canvas */}
+      {/* Interactive Pan/Zoom RPG Canvas (True full-screen fixed layer, zero scroll, zero clipping) */}
       <div
         ref={viewportRef}
         onPointerDown={handlePointerDown}
@@ -536,7 +662,7 @@ export function LifeSkillTreeView({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
-        className="relative h-[72vh] min-h-[620px] w-full touch-none select-none overflow-hidden rounded-3xl border border-purple-400/25 bg-[#070311] shadow-[inset_0_0_60px_rgba(88,28,135,0.28)]"
+        className="fixed inset-0 z-0 mx-auto max-w-[430px] touch-none select-none overflow-hidden bg-transparent"
         style={{
           backgroundImage:
             'radial-gradient(rgba(168,85,247,0.16) 1px, transparent 1px)',
@@ -544,8 +670,8 @@ export function LifeSkillTreeView({
           backgroundPosition: `${pan.x}px ${pan.y}px`
         }}
       >
-        {/* Zoom Controls (Top Right) */}
-        <div className="absolute right-3 top-3 z-20 flex items-center gap-1 rounded-full border border-white/12 bg-black/65 p-1 backdrop-blur-md">
+        {/* Zoom Controls (Top Right, below frosted header) */}
+        <div className="absolute right-3 top-[290px] z-20 flex items-center gap-1 rounded-full border border-white/12 bg-black/65 p-1 backdrop-blur-md">
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.05, Number((z * 0.72).toFixed(3))))}
@@ -572,6 +698,31 @@ export function LifeSkillTreeView({
           </button>
         </div>
 
+        {/* Active Direction Pill (Bottom Left) */}
+        <div className="absolute bottom-24 left-4 z-20 flex items-center gap-1.5 rounded-full border border-purple-400/35 bg-black/70 px-3 py-1.5 text-[0.68rem] font-bold text-purple-100 backdrop-blur-md">
+          <span>🧭</span>
+          {effectiveDirection ? (
+            <>
+              <span className="max-w-[170px] truncate">{effectiveDirection}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveDirection(null);
+                  setBranchFilter('Усі');
+                  setPan({ x: 0, y: 0 });
+                  setZoom(0.42);
+                }}
+                className="ml-1 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full bg-white/15 text-[0.62rem] text-white hover:bg-rose-500/50"
+                title="Повернутись до стартового кола"
+              >
+                ✕
+              </button>
+            </>
+          ) : (
+            <span className="text-white/70">Обери напрямок на колі</span>
+          )}
+        </div>
+
         {/* Transformed World Container (Origin at center of canvas) */}
         <div
           className="absolute left-1/2 top-1/2"
@@ -590,6 +741,7 @@ export function LifeSkillTreeView({
           >
             {edges
               .filter(({ from, to, state }) => {
+                if (!activeNodeIdSet.has(from.id) || !activeNodeIdSet.has(to.id)) return false;
                 if (zoom < 0.22 && state === 'locked') return false;
                 const vw = (viewportRef.current?.clientWidth || 440) / 2;
                 const vh = (viewportRef.current?.clientHeight || 680) / 2;
@@ -629,9 +781,10 @@ export function LifeSkillTreeView({
             })}
           </svg>
 
-          {/* RPG Nodes (viewport-culled for 60fps mobile performance) */}
+          {/* RPG Nodes (progressive ring + viewport-culled for 60fps mobile performance) */}
           {nodes
             .filter((node) => {
+              if (!activeNodeIdSet.has(node.id)) return false;
               if (node.id === 'hub' || node.id === focusedNodeId) return true;
               const vw = (viewportRef.current?.clientWidth || 440) / 2;
               const vh = (viewportRef.current?.clientHeight || 680) / 2;
@@ -694,6 +847,16 @@ export function LifeSkillTreeView({
                 <button
                   type="button"
                   onClick={() => {
+                    if (
+                      node.id !== 'hub' &&
+                      node.parentIds.includes('hub') &&
+                      effectiveDirection !== node.category
+                    ) {
+                      setActiveDirection(node.category);
+                      setFocusedNodeId(node.id);
+                      showToast(`🧭 Відкрито напрямок: ${node.category}`);
+                      return;
+                    }
                     if (node.id !== 'hub' && onOpenInList) {
                       onOpenInList(node);
                       return;

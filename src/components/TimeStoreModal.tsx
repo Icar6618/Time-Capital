@@ -813,7 +813,7 @@ export function TimeStoreModal({
             </div>
 
             {/* Avatar with Live Frame on User's Profile */}
-            <div className="-mt-12 flex flex-col items-center px-5 pb-5 text-center">
+            <div className="relative z-30 -mt-12 flex flex-col items-center px-5 pb-5 text-center">
               <div className="relative flex h-24 w-24 items-center justify-center">
                 {frameTarget === 'avatar' && tryOnFrame.animationTier === 'super' && (
                   <div

@@ -14,6 +14,14 @@ export interface DishIngredient {
   cost: number;
 }
 
+export interface StoreOption {
+  id: string;
+  storeName: string;
+  totalCost: number;
+  yield: number;
+  timeMinutes: number;
+}
+
 export interface SavedDish {
   id: string;
   title: string;
@@ -29,6 +37,7 @@ export interface SavedDish {
     totalCost: number;
     yield: number;
     timeMinutes: number;
+    options?: StoreOption[];
   };
 }
 
@@ -99,10 +108,23 @@ export function CookVsBuyModal({ onClose, onDishSaved }: CookVsBuyModalProps) {
   const [cookYield, setCookYield] = useState<number>(10);
   const [cookTimeMinutes, setCookTimeMinutes] = useState<number>(35);
 
-  // Column B — Store / Delivery
-  const [buyTotalCost, setBuyTotalCost] = useState<number>(145);
-  const [buyYield, setBuyYield] = useState<number>(6);
-  const [buyTimeMinutes, setBuyTimeMinutes] = useState<number>(10);
+  // Column B — Store / Delivery (supports multiple stores for direct comparison!)
+  const [storeOptions, setStoreOptions] = useState<StoreOption[]>([
+    { id: 'store-1', storeName: 'Магазин 1', totalCost: 145, yield: 6, timeMinutes: 10 }
+  ]);
+
+  const bestStore = useMemo(() => {
+    const valid = storeOptions.length > 0 ? storeOptions : [{ id: 's', storeName: 'Магазин', totalCost: 0, yield: 1, timeMinutes: 0 }];
+    return valid.reduce((best, curr) => {
+      const pBest = best.totalCost / Math.max(0.01, best.yield || 1);
+      const pCurr = curr.totalCost / Math.max(0.01, curr.yield || 1);
+      return pCurr < pBest ? curr : best;
+    }, valid[0]);
+  }, [storeOptions]);
+
+  const buyTotalCost = bestStore.totalCost;
+  const buyYield = bestStore.yield;
+  const buyTimeMinutes = bestStore.timeMinutes;
 
   const [toast, setToast] = useState<string | null>(null);
   const [confirmDeleteDish, setConfirmDeleteDish] = useState<SavedDish | null>(null);
@@ -129,9 +151,9 @@ export function CookVsBuyModal({ onClose, onDishSaved }: CookVsBuyModalProps) {
     setIngredients([{ id: `ing-${Date.now()}`, name: '', amount: '', cost: 0 }]);
     setCookYield(1);
     setCookTimeMinutes(30);
-    setBuyTotalCost(0);
-    setBuyYield(1);
-    setBuyTimeMinutes(0);
+    setStoreOptions([
+      { id: `store-${Date.now()}`, storeName: 'Магазин 1', totalCost: 0, yield: 1, timeMinutes: 0 }
+    ]);
   };
 
   const handleLoadDish = (dish: SavedDish) => {
@@ -142,9 +164,19 @@ export function CookVsBuyModal({ onClose, onDishSaved }: CookVsBuyModalProps) {
     setIngredients(dish.homemade.ingredients);
     setCookYield(dish.homemade.yield);
     setCookTimeMinutes(dish.homemade.timeMinutes);
-    setBuyTotalCost(dish.storeBought.totalCost);
-    setBuyYield(dish.storeBought.yield);
-    setBuyTimeMinutes(dish.storeBought.timeMinutes);
+    setStoreOptions(
+      dish.storeBought.options && dish.storeBought.options.length > 0
+        ? dish.storeBought.options
+        : [
+            {
+              id: 'store-1',
+              storeName: 'Магазин 1',
+              totalCost: dish.storeBought.totalCost,
+              yield: dish.storeBought.yield,
+              timeMinutes: dish.storeBought.timeMinutes
+            }
+          ]
+    );
     playAppSound('tap');
   };
 
@@ -164,7 +196,8 @@ export function CookVsBuyModal({ onClose, onDishSaved }: CookVsBuyModalProps) {
       storeBought: {
         totalCost: Math.max(0, Number(buyTotalCost) || 0),
         yield: Math.max(1, Number(buyYield) || 1),
-        timeMinutes: Math.max(0, Number(buyTimeMinutes) || 0)
+        timeMinutes: Math.max(0, Number(buyTimeMinutes) || 0),
+        options: storeOptions
       }
     };
 
@@ -266,47 +299,6 @@ export function CookVsBuyModal({ onClose, onDishSaved }: CookVsBuyModalProps) {
       </header>
 
       <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-10 pt-4">
-        {/* Live Analytics Verdict Card */}
-        <div className={`rounded-3xl border p-4 shadow-xl ${verdict.cardCls}`}>
-          <div className="flex items-center justify-between gap-2">
-            <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[0.7rem] font-extrabold ${verdict.badgeCls}`}>
-              {verdict.badge}
-            </span>
-            {metrics.roiHour !== null && (
-              <span className="font-mono text-[0.7rem] font-bold text-emerald-300">
-                {fmtMoney(metrics.roiHour, currency)}/год
-              </span>
-            )}
-          </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border border-white/10 bg-black/30 p-2.5">
-              <p className="text-[0.64rem] font-bold uppercase tracking-wider text-white/50">
-                Вдома (за 1 шт)
-              </p>
-              <p className="mt-0.5 font-mono text-[1.05rem] font-black text-white">
-                {fmtMoney(metrics.pCook, currency)}
-              </p>
-              <p className="text-[0.64rem] text-white/45">
-                Разом: {fmtMoney(metrics.cIng, currency)}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-black/30 p-2.5">
-              <p className="text-[0.64rem] font-bold uppercase tracking-wider text-white/50">
-                Готове (за 1 шт)
-              </p>
-              <p className="mt-0.5 font-mono text-[1.05rem] font-black text-white">
-                {fmtMoney(metrics.pBuy, currency)}
-              </p>
-              <p className="text-[0.64rem] text-white/45">
-                Чек: {fmtMoney(buyTotalCost, currency)}
-              </p>
-            </div>
-          </div>
-
-          <p className="mt-3 text-[0.76rem] leading-relaxed text-white/80">{verdict.text}</p>
-        </div>
-
         {/* Dish Header: Name, Photo, Recipe Accordion */}
         <div className="tc-card space-y-3 p-3.5">
           <div className="flex items-center gap-3">
@@ -459,42 +451,137 @@ export function CookVsBuyModal({ onClose, onDishSaved }: CookVsBuyModalProps) {
           </div>
         </div>
 
-        {/* Column B: Store / Delivery */}
+        {/* Column B: Store / Delivery (multi-store comparison) */}
         <div className="tc-card space-y-3 p-3.5">
-          <h2 className="text-[0.84rem] font-extrabold text-amber-200">
-            🛍️ Купити готове (Магазин / Доставка)
-          </h2>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="space-y-1">
-              <label className="text-[0.66rem] font-bold text-white/60">Чек ({currency})</label>
-              <input
-                type="number"
-                min={0}
-                value={buyTotalCost}
-                onChange={(e) => setBuyTotalCost(Number(e.target.value))}
-                className="w-full rounded-xl border border-white/12 bg-black/35 px-2.5 py-2 font-mono text-[0.82rem] font-bold text-white outline-none"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[0.66rem] font-bold text-white/60">Шт / порцій</label>
-              <input
-                type="number"
-                min={1}
-                value={buyYield}
-                onChange={(e) => setBuyYield(Number(e.target.value))}
-                className="w-full rounded-xl border border-white/12 bg-black/35 px-2.5 py-2 font-mono text-[0.82rem] font-bold text-white outline-none"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[0.66rem] font-bold text-white/60">Час (хв)</label>
-              <input
-                type="number"
-                min={0}
-                value={buyTimeMinutes}
-                onChange={(e) => setBuyTimeMinutes(Number(e.target.value))}
-                className="w-full rounded-xl border border-white/12 bg-black/35 px-2.5 py-2 font-mono text-[0.82rem] font-bold text-white outline-none"
-              />
-            </div>
+          <div className="flex items-center justify-between">
+            <h2 className="text-[0.84rem] font-extrabold text-amber-200">
+              🛍️ Купити готове ({storeOptions.length})
+            </h2>
+            {storeOptions.length > 1 && (
+              <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[0.64rem] font-bold text-emerald-200">
+                🏆 {bestStore.storeName || 'Найкраща ціна'}
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            {storeOptions.map((st, idx) => {
+              const unitPrice = st.totalCost / Math.max(0.01, st.yield || 1);
+              const isBest = storeOptions.length > 1 && st.id === bestStore.id;
+              return (
+                <div
+                  key={st.id}
+                  className={`space-y-2 rounded-2xl border p-2.5 ${
+                    isBest
+                      ? 'border-emerald-400/45 bg-emerald-950/20'
+                      : 'border-white/10 bg-black/25'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={st.storeName}
+                      onChange={(e) =>
+                        setStoreOptions((prev) =>
+                          prev.map((x) =>
+                            x.id === st.id ? { ...x, storeName: e.target.value } : x
+                          )
+                        )
+                      }
+                      placeholder={`Магазин ${idx + 1} (напр. АТБ / Сільпо)`}
+                      className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/35 px-2.5 py-1.5 text-[0.76rem] font-bold text-white placeholder-white/35 outline-none"
+                    />
+                    <span className="shrink-0 font-mono text-[0.68rem] font-bold text-amber-200">
+                      {fmtMoney(unitPrice, currency)}/шт
+                    </span>
+                    {storeOptions.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStoreOptions((prev) => prev.filter((x) => x.id !== st.id))
+                        }
+                        className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white/[0.06] text-[0.68rem] text-white/55 hover:text-rose-300"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="space-y-1">
+                      <label className="text-[0.64rem] font-bold text-white/55">
+                        Чек ({currency})
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={st.totalCost}
+                        onChange={(e) =>
+                          setStoreOptions((prev) =>
+                            prev.map((x) =>
+                              x.id === st.id ? { ...x, totalCost: Number(e.target.value) } : x
+                            )
+                          )
+                        }
+                        className="w-full rounded-xl border border-white/12 bg-black/35 px-2.5 py-1.5 font-mono text-[0.8rem] font-bold text-white outline-none"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[0.64rem] font-bold text-white/55">Шт / порцій</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={st.yield}
+                        onChange={(e) =>
+                          setStoreOptions((prev) =>
+                            prev.map((x) =>
+                              x.id === st.id ? { ...x, yield: Number(e.target.value) } : x
+                            )
+                          )
+                        }
+                        className="w-full rounded-xl border border-white/12 bg-black/35 px-2.5 py-1.5 font-mono text-[0.8rem] font-bold text-white outline-none"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[0.64rem] font-bold text-white/55">Час (хв)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={st.timeMinutes}
+                        onChange={(e) =>
+                          setStoreOptions((prev) =>
+                            prev.map((x) =>
+                              x.id === st.id
+                                ? { ...x, timeMinutes: Number(e.target.value) }
+                                : x
+                            )
+                          )
+                        }
+                        className="w-full rounded-xl border border-white/12 bg-black/35 px-2.5 py-1.5 font-mono text-[0.8rem] font-bold text-white outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() =>
+                setStoreOptions((prev) => [
+                  ...prev,
+                  {
+                    id: `store-${Date.now()}`,
+                    storeName: `Магазин ${prev.length + 1}`,
+                    totalCost: prev[0]?.totalCost ?? 0,
+                    yield: prev[0]?.yield ?? 1,
+                    timeMinutes: prev[0]?.timeMinutes ?? 10
+                  }
+                ])
+              }
+              className="w-full cursor-pointer rounded-xl border border-dashed border-amber-400/40 bg-amber-500/10 py-2 text-[0.74rem] font-bold text-amber-200 hover:bg-amber-500/20"
+            >
+              + Додати магазин / купований продукт
+            </button>
           </div>
         </div>
 
@@ -526,6 +613,47 @@ export function CookVsBuyModal({ onClose, onDishSaved }: CookVsBuyModalProps) {
             ✓ {toast}
           </div>
         )}
+
+        {/* Live Analytics Verdict Card */}
+        <div className={`rounded-3xl border p-4 shadow-xl ${verdict.cardCls}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[0.7rem] font-extrabold ${verdict.badgeCls}`}>
+              {verdict.badge}
+            </span>
+            {metrics.roiHour !== null && (
+              <span className="font-mono text-[0.7rem] font-bold text-emerald-300">
+                {fmtMoney(metrics.roiHour, currency)}/год
+              </span>
+            )}
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <div className="rounded-2xl border border-white/10 bg-black/30 p-2.5">
+              <p className="text-[0.64rem] font-bold uppercase tracking-wider text-white/50">
+                Вдома (за 1 шт)
+              </p>
+              <p className="mt-0.5 font-mono text-[1.05rem] font-black text-white">
+                {fmtMoney(metrics.pCook, currency)}
+              </p>
+              <p className="text-[0.64rem] text-white/45">
+                Разом: {fmtMoney(metrics.cIng, currency)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-black/30 p-2.5">
+              <p className="text-[0.64rem] font-bold uppercase tracking-wider text-white/50">
+                Готове (за 1 шт)
+              </p>
+              <p className="mt-0.5 font-mono text-[1.05rem] font-black text-white">
+                {fmtMoney(metrics.pBuy, currency)}
+              </p>
+              <p className="text-[0.64rem] text-white/45">
+                Чек: {fmtMoney(buyTotalCost, currency)}
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-3 text-[0.76rem] leading-relaxed text-white/80">{verdict.text}</p>
+        </div>
 
         {/* Saved Dishes Database */}
         <div className="space-y-2.5 pt-2">

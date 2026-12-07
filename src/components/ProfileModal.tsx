@@ -1,4 +1,12 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  AVATAR_FRAMES,
+  AvatarFrameDef,
+  BANNER_FRAME_CHANGED_EVENT,
+  FRAME_CHANGED_EVENT,
+  getEquippedBannerFrameId,
+  getEquippedFrame
+} from '../data/avatarFrames';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChestReward, ChestRewardModal } from './ChestRewardModal';
 import { ImageCropModal } from './ImageCropModal';
@@ -158,6 +166,27 @@ export function ProfileModal({
   const [cropDraft, setCropDraft] = useState<{ src: string; mode: 'avatar' | 'banner' } | null>(
     null
   );
+  const [equippedAvatarFrame, setEquippedAvatarFrame] = useState<AvatarFrameDef | null>(() =>
+    getEquippedFrame()
+  );
+  const [equippedBannerFrame, setEquippedBannerFrame] = useState<AvatarFrameDef | null>(() => {
+    const id = getEquippedBannerFrameId();
+    return id ? AVATAR_FRAMES.find((f) => f.id === id) || null : null;
+  });
+
+  useEffect(() => {
+    const syncAvatar = () => setEquippedAvatarFrame(getEquippedFrame());
+    const syncBanner = () => {
+      const id = getEquippedBannerFrameId();
+      setEquippedBannerFrame(id ? AVATAR_FRAMES.find((f) => f.id === id) || null : null);
+    };
+    window.addEventListener(FRAME_CHANGED_EVENT, syncAvatar);
+    window.addEventListener(BANNER_FRAME_CHANGED_EVENT, syncBanner);
+    return () => {
+      window.removeEventListener(FRAME_CHANGED_EVENT, syncAvatar);
+      window.removeEventListener(BANNER_FRAME_CHANGED_EVENT, syncBanner);
+    };
+  }, []);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const bannerInputRef = useRef<HTMLInputElement | null>(null);
   const levelTapCountRef = useRef(0);
@@ -205,8 +234,15 @@ export function ProfileModal({
 
       {/* Scrollable Content with Edge-to-Edge Profile Banner */}
       <div className="relative z-10 flex-1 overflow-y-auto pb-6">
-        {/* Profile Cover Header (Шапка профілю) */}
-        <div className="relative h-48 w-full overflow-hidden border-b border-white/10 bg-gradient-to-br from-[#2a1154] via-[#16082f] to-[#0b0518]">
+        {/* Profile Cover Header (Шапка профілю — rounded card matching Try-On Preview) */}
+        <div
+          className="relative mx-3 mt-[max(env(safe-area-inset-top,0px),14px)] h-44 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#2a1154] via-[#16082f] to-[#0b0518]"
+          style={
+            equippedBannerFrame
+              ? { boxShadow: equippedBannerFrame.glowStyle }
+              : undefined
+          }
+        >
           <input
             ref={bannerInputRef}
             type="file"
@@ -232,6 +268,77 @@ export function ProfileModal({
               <div className="pointer-events-none absolute -right-8 -top-8 h-36 w-36 rounded-full bg-purple-500/25 blur-2xl" />
               <div className="pointer-events-none absolute -bottom-10 left-8 h-32 w-32 rounded-full bg-fuchsia-500/15 blur-2xl" />
             </div>
+          )}
+
+          {/* Equipped Banner Frame Overlay (Full 4-sided animated border + effects matching Store) */}
+          {equippedBannerFrame && (
+            <>
+              {/* 4-sided rounded gradient border frame */}
+              <div
+                className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-2xl"
+                style={{
+                  padding: '3.5px',
+                  WebkitMask:
+                    'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                  WebkitMaskComposite: 'xor',
+                  maskComposite: 'exclude'
+                }}
+              >
+                <div
+                  className={`absolute inset-[-40%] ${
+                    equippedBannerFrame.animationTier === 'super'
+                      ? 'animate-[spin_3s_linear_infinite]'
+                      : equippedBannerFrame.animationTier === 'cool'
+                        ? 'animate-[spin_4.5s_linear_infinite]'
+                        : ''
+                  }`}
+                  style={{
+                    background: equippedBannerFrame.ringStyle
+                  }}
+                />
+              </div>
+
+              {/* Outer glow */}
+              <div
+                className="pointer-events-none absolute inset-0 z-10"
+                style={{
+                  boxShadow: `inset 0 0 16px rgba(0,0,0,0.25), ${equippedBannerFrame.glowStyle}`
+                }}
+              />
+
+              {/* Light-sweep blik on Medium frames */}
+              {equippedBannerFrame.rarity === 'medium' && (
+                <div
+                  className="pointer-events-none absolute inset-y-0 left-0 z-10 w-1/2 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                  style={{ animation: 'tcBannerSweep 3s linear infinite' }}
+                />
+              )}
+
+              {/* Glowing corner dots on Rare & Super-Rare frames */}
+              {(equippedBannerFrame.rarity === 'rare' ||
+                equippedBannerFrame.rarity === 'mythic') && (
+                <>
+                  <span className="pointer-events-none absolute left-2 top-2 z-20 h-2 w-2 rounded-full bg-amber-300 shadow-[0_0_8px_#fde047] animate-pulse" />
+                  <span className="pointer-events-none absolute right-2 top-2 z-20 h-2 w-2 rounded-full bg-amber-300 shadow-[0_0_8px_#fde047] animate-pulse" />
+                  <span className="pointer-events-none absolute bottom-2 left-2 z-20 h-2 w-2 rounded-full bg-purple-300 shadow-[0_0_8px_#d8b4fe] animate-pulse" />
+                  <span className="pointer-events-none absolute bottom-2 right-2 z-20 h-2 w-2 rounded-full bg-purple-300 shadow-[0_0_8px_#d8b4fe] animate-pulse" />
+                </>
+              )}
+
+              {/* Top center crown on Super-Rare */}
+              {equippedBannerFrame.rarity === 'mythic' && (
+                <span className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 text-base drop-shadow-[0_0_10px_rgba(251,191,36,0.95)]">
+                  👑
+                </span>
+              )}
+
+              {/* Badge emoji bottom-right */}
+              {equippedBannerFrame.badgeEmoji && (
+                <span className="pointer-events-none absolute bottom-2.5 right-3 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-black/65 text-sm shadow-lg backdrop-blur-md">
+                  {equippedBannerFrame.badgeEmoji}
+                </span>
+              )}
+            </>
           )}
 
           {/* Top Floating Actions over Banner: Back (←) & Settings (⚙️) */}
@@ -323,11 +430,27 @@ export function ProfileModal({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="Змінити аватар"
-                className="group relative flex h-24 w-24 cursor-pointer items-center justify-center rounded-full bg-[#080412] p-1 shadow-[0_6px_24px_rgba(0,0,0,0.65)] transition-transform hover:scale-105"
+                style={
+                  equippedAvatarFrame
+                    ? {
+                        background: equippedAvatarFrame.ringStyle,
+                        boxShadow: equippedAvatarFrame.glowStyle
+                      }
+                    : undefined
+                }
+                className={`group relative z-20 flex h-24 w-24 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 ${
+                  equippedAvatarFrame
+                    ? 'p-[3.5px]'
+                    : 'bg-[#080412] p-1 shadow-[0_6px_24px_rgba(0,0,0,0.65)]'
+                }`}
               >
                 <div
-                  className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 bg-gradient-to-b from-purple-600/35 to-purple-950/75 shadow-[0_0_24px_rgba(139,92,246,0.3)] ${
-                    avatarUrl ? 'border-solid border-purple-400/65' : 'border-dashed border-purple-400/60'
+                  className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-gradient-to-b from-purple-600/35 to-purple-950/75 ${
+                    equippedAvatarFrame
+                      ? 'border-2 border-[#080412]'
+                      : avatarUrl
+                      ? 'border-2 border-solid border-purple-400/65 shadow-[0_0_24px_rgba(139,92,246,0.3)]'
+                      : 'border-2 border-dashed border-purple-400/60 shadow-[0_0_24px_rgba(139,92,246,0.3)]'
                   }`}
                 >
                   {avatarUrl ? (
@@ -349,6 +472,11 @@ export function ProfileModal({
                     </svg>
                   )}
                 </div>
+                {equippedAvatarFrame?.badgeEmoji && (
+                  <span className="absolute -right-1 -top-1 z-20 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#080412] bg-[#160b2c] text-sm shadow-lg">
+                    {equippedAvatarFrame.badgeEmoji}
+                  </span>
+                )}
                 {!avatarUrl && (
                   <span className="absolute bottom-0.5 right-0.5 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#080412] bg-purple-500 text-xs font-black text-white shadow-md">
                     +
