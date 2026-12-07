@@ -81,8 +81,8 @@ const STORE_CATEGORIES: StoreCategory[] = [
   {
     id: 'themes',
     icon: '🎨',
-    title: 'Теми, фони та звуки кліку',
-    subtitle: 'Преміум-оформлення інтерфейсу та тактильні звукові пакети',
+    title: 'Теми та фони',
+    subtitle: 'Преміум-оформлення інтерфейсу та ексклюзивні фони',
     badge: 'Кастомізація'
   }
 ];
@@ -327,12 +327,14 @@ export function TimeStoreModal({
         </div>
       </header>
 
+      {/* Centered Floating Toast (never shifts layout) */}
+      {toast && (
+        <div className="pointer-events-none fixed left-1/2 top-1/2 z-[95] w-[86%] max-w-[330px] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-purple-300/60 bg-[#180a33]/95 px-4 py-3 text-center text-[0.82rem] font-extrabold text-purple-100 shadow-[0_14px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+          {toast}
+        </div>
+      )}
+
       <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-4">
-        {toast && (
-          <div className="rounded-2xl border border-purple-400/45 bg-purple-500/20 px-3.5 py-2.5 text-center text-[0.78rem] font-bold text-purple-100">
-            {toast}
-          </div>
-        )}
 
         {!selectedCat ? (
           <>

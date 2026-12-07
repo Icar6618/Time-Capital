@@ -47,9 +47,9 @@ const ACHIEVEMENTS_2_0: ProfileAchievement[] = [
     title: 'Ідеї та інсайти',
     subtitle: 'Нотатки, думки та бізнес-ідеї',
     image: ideasInsightsImg,
-    unlocked: true,
-    unlockedCount: 2,
-    progressText: '2/10'
+    unlocked: false,
+    unlockedCount: 0,
+    progressText: '0/10'
   },
   {
     id: 'time-regularity',
@@ -57,9 +57,9 @@ const ACHIEVEMENTS_2_0: ProfileAchievement[] = [
     title: 'Час і регулярність',
     subtitle: 'Стабільні серії днів у фокусі',
     image: timeRegularityImg,
-    unlocked: true,
-    unlockedCount: 1,
-    progressText: '1/10'
+    unlocked: false,
+    unlockedCount: 0,
+    progressText: '0/10'
   },
   {
     id: 'finance-streams',
@@ -68,8 +68,8 @@ const ACHIEVEMENTS_2_0: ProfileAchievement[] = [
     subtitle: 'Облік доходів, витрат і балансу',
     image: financeStreamsImg,
     unlocked: false,
-    unlockedCount: 1,
-    progressText: '1/10'
+    unlockedCount: 0,
+    progressText: '0/10'
   },
   {
     id: 'daily-mission',
@@ -88,8 +88,8 @@ const ACHIEVEMENTS_2_0: ProfileAchievement[] = [
     subtitle: 'Ідеальний ритм і шаблони дня',
     image: templatesStructureImg,
     unlocked: false,
-    unlockedCount: 1,
-    progressText: '1/10'
+    unlockedCount: 0,
+    progressText: '0/10'
   },
   {
     id: 'audio-reports',

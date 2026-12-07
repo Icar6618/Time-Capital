@@ -72,6 +72,12 @@ const MORE_SECTIONS: MoreSection[] = [
         title: 'Готувати vs Купити',
         subtitle: 'Оцінка фінансової та часової вигоди домашніх страв',
         icon: '🍳'
+      },
+      {
+        id: 'recipe-vault',
+        title: 'Книга Рецептів',
+        subtitle: 'Магазин рецептів за $TIME та особиста кулінарна книга',
+        icon: '📖'
       }
     ]
   }

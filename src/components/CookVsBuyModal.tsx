@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
+import type { RecipeCookVsBuyPayload } from './RecipeVaultModal';
 
 interface CookVsBuyModalProps {
   onClose: () => void;
   onDishSaved?: () => void;
+  initialRecipe?: RecipeCookVsBuyPayload | null;
 }
 
 export interface DishIngredient {
@@ -89,7 +91,7 @@ function computeDishMetrics(
   return { cIng, pCook, pBuy, deltaP, sTotal, ePct, deltaT, roiHour, tCook };
 }
 
-export function CookVsBuyModal({ onClose, onDishSaved }: CookVsBuyModalProps) {
+export function CookVsBuyModal({ onClose, onDishSaved, initialRecipe }: CookVsBuyModalProps) {
   const [currency, setCurrency] = useState<'₴' | '$' | '€'>('₴');
   const [savedDishes, setSavedDishes] = useState<SavedDish[]>(() => loadDishes());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -128,6 +130,26 @@ export function CookVsBuyModal({ onClose, onDishSaved }: CookVsBuyModalProps) {
 
   const [toast, setToast] = useState<string | null>(null);
   const [confirmDeleteDish, setConfirmDeleteDish] = useState<SavedDish | null>(null);
+
+  useEffect(() => {
+    if (!initialRecipe) return;
+    setEditingId(null);
+    setDishName(initialRecipe.title);
+    setDishImage(initialRecipe.image || '');
+    setRecipeText(initialRecipe.instructions || '');
+    setCookYield(Math.max(1, initialRecipe.servings || 1));
+    setCookTimeMinutes(Math.max(1, initialRecipe.prepTimeMinutes || 20));
+    if (initialRecipe.ingredients.length > 0) {
+      setIngredients(
+        initialRecipe.ingredients.map((ing, idx) => ({
+          id: `rv-ing-${idx}-${Date.now()}`,
+          name: ing.name,
+          amount: ing.amount,
+          cost: 0
+        }))
+      );
+    }
+  }, [initialRecipe]);
 
   const metrics = useMemo(
     () =>

@@ -28,10 +28,10 @@ export interface UserPrefs {
 export const DEFAULT_PREFS: UserPrefs = {
   soundEffects: true,
   clickSound: 'taptic',
-  vibration: true,
-  animations: true,
-  motivationalMessages: true,
-  teamStreaks: true
+  vibration: false,
+  animations: false,
+  motivationalMessages: false,
+  teamStreaks: false
 };
 
 export function getUserPrefs(): UserPrefs {

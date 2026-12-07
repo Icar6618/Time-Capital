@@ -306,6 +306,9 @@ export function SettingsModal({
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [notifSubScreen, setNotifSubScreen] = useState<NotifSubScreen>(null);
   const [prefs, setPrefs] = useState<UserPrefs>(() => getUserPrefs());
+  const [pendingEnablePref, setPendingEnablePref] = useState<
+    Exclude<keyof UserPrefs, 'clickSound' | 'soundEffects'> | null
+  >(null);
   const [contactsLinked, setContactsLinked] = useState<boolean>(() => {
     try {
       return localStorage.getItem(LINKED_STORAGE_KEY) === '1';
@@ -405,7 +408,7 @@ export function SettingsModal({
     });
   };
 
-  const togglePref = (key: Exclude<keyof UserPrefs, 'clickSound'>) => {
+  const applyTogglePref = (key: Exclude<keyof UserPrefs, 'clickSound'>) => {
     setPrefs((prev) => {
       const next = { ...prev, [key]: !prev[key] };
       saveUserPrefs(next);
@@ -413,6 +416,14 @@ export function SettingsModal({
       if (next.vibration) triggerHaptic('light');
       return next;
     });
+  };
+
+  const togglePref = (key: Exclude<keyof UserPrefs, 'clickSound'>) => {
+    if (key !== 'soundEffects' && !prefs[key]) {
+      setPendingEnablePref(key);
+      return;
+    }
+    applyTogglePref(key);
   };
 
   const selectClickSound = (style: ClickSoundStyle) => {
@@ -1268,6 +1279,53 @@ export function SettingsModal({
             onChangeBanner={onChangeBanner}
             onBack={() => setIsProfileEditOpen(false)}
           />
+        )}
+      </AnimatePresence>
+      {/* Permission / Opt-in Prompt for Vibration, Animations, Motivational Messages, Team Streaks */}
+      <AnimatePresence>
+        {pendingEnablePref && (
+          <div
+            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/75 px-5 backdrop-blur-md"
+            onClick={() => setPendingEnablePref(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="tc-card w-full max-w-[330px] space-y-4 border-purple-400/40 bg-[#120724] p-5 text-center"
+            >
+              <p className="text-[0.95rem] font-extrabold text-white">Дозволити функцію?</p>
+              <p className="text-[0.78rem] text-white/70">
+                {pendingEnablePref === 'vibration'
+                  ? 'Увімкнути тактильну вібрацію при натисканні кнопок та завершенні дій?'
+                  : pendingEnablePref === 'animations'
+                    ? 'Увімкнути розширені анімації інтерфейсу?'
+                    : pendingEnablePref === 'motivationalMessages'
+                      ? 'Показувати щоденні мотиваційні повідомлення на Головній?'
+                      : 'Увімкнути командні відрізки серії?'}
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPendingEnablePref(null)}
+                  className="cursor-pointer rounded-full border border-white/15 bg-white/[0.06] py-2.5 text-[0.78rem] font-bold text-white/80 hover:text-white"
+                >
+                  Скасувати
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    applyTogglePref(pendingEnablePref);
+                    setPendingEnablePref(null);
+                  }}
+                  className="cursor-pointer rounded-full border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 py-2.5 text-[0.78rem] font-extrabold text-white"
+                >
+                  Дозволити
+                </button>
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </motion.div>

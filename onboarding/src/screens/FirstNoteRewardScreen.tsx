@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { AppLanguage, TRANSLATIONS } from '../i18n';
+import { playAppSound, triggerHaptic } from '../../../src/utils/userPrefs';
 
 interface FirstNoteRewardScreenProps {
   lang: AppLanguage;
@@ -8,6 +10,11 @@ interface FirstNoteRewardScreenProps {
 
 export function FirstNoteRewardScreen({ lang, onClaim }: FirstNoteRewardScreenProps) {
   const t = TRANSLATIONS[lang].firstNoteReward;
+
+  useEffect(() => {
+    playAppSound('success');
+    triggerHaptic('medium');
+  }, []);
 
   return (
     <section className="relative z-10 flex flex-1 min-h-0 flex-col justify-between px-5 pb-2 pt-4">

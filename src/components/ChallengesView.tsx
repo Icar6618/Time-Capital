@@ -234,6 +234,10 @@ export function ChallengesView({
       // ignore
     }
     const doneSet = new Set<string>(treeCompleted);
+    const titleToId = new Map<string, number>();
+    for (const c of allChallenges) {
+      titleToId.set(c.title.trim().toLowerCase(), c.id);
+    }
     Object.entries(progress).forEach(([idStr, entry]) => {
       if (entry?.completed) doneSet.add(`c-${idStr}`);
     });
@@ -247,8 +251,10 @@ export function ChallengesView({
         node.parentIds.includes('hub') ||
         node.parentIds.some((pid) => doneSet.has(pid));
       if (isUnlocked) {
-        const numId = Number(node.id.replace(/\D/g, ''));
-        if (Number.isFinite(numId) && numId > 0) allowed.add(numId);
+        const matchedId =
+          titleToId.get(node.title.trim().toLowerCase()) ??
+          (node.id.startsWith('c-') ? Number(node.id.slice(2)) : NaN);
+        if (Number.isFinite(matchedId) && matchedId > 0) allowed.add(matchedId);
       }
     }
     for (const c of customChallenges) {
@@ -256,7 +262,7 @@ export function ChallengesView({
     }
     if (highlightedId) allowed.add(highlightedId);
     return allowed;
-  }, [progress, customChallenges, highlightedId]);
+  }, [allChallenges, progress, customChallenges, highlightedId]);
 
   const filteredChallenges = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -470,14 +476,20 @@ export function ChallengesView({
     });
     doneSet.add('hub');
 
+    const titleToId = new Map<string, number>();
+    for (const c of allChallenges) {
+      titleToId.set(c.title.trim().toLowerCase(), c.id);
+    }
     const availableIds = new Set<number>();
     for (const node of ALL_300_SKILL_NODES) {
       if (node.id === 'hub') continue;
       if (doneSet.has(node.id)) continue;
       const isUnlocked = node.parentIds.some((pid) => doneSet.has(pid));
       if (isUnlocked) {
-        const numId = Number(node.id.replace(/\D/g, ''));
-        if (Number.isFinite(numId) && numId > 0) availableIds.add(numId);
+        const matchedId =
+          titleToId.get(node.title.trim().toLowerCase()) ??
+          (node.id.startsWith('c-') ? Number(node.id.slice(2)) : NaN);
+        if (Number.isFinite(matchedId) && matchedId > 0) availableIds.add(matchedId);
       }
     }
     // Custom challenges are always available if not completed
@@ -488,10 +500,11 @@ export function ChallengesView({
   };
 
   const handleOpenNodeInList = (node: SkillNode) => {
-    const numId = Number(node.id.replace(/\D/g, ''));
+    const cleanTitle = node.title.trim().toLowerCase();
+    const numId = node.id.startsWith('c-') ? Number(node.id.slice(2)) : NaN;
     const target =
-      allChallenges.find((c) => c.id === numId) ||
-      allChallenges.find((c) => c.title.toLowerCase() === node.title.toLowerCase());
+      allChallenges.find((c) => c.title.trim().toLowerCase() === cleanTitle) ||
+      (Number.isFinite(numId) ? allChallenges.find((c) => c.id === numId) : undefined);
 
     setViewMode('list');
     if (!target) return;

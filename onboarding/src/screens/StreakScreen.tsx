@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { AppLanguage, TRANSLATIONS } from '../i18n';
+import { playAppSound, triggerHaptic } from '../../../src/utils/userPrefs';
 
 interface StreakScreenProps {
   lang: AppLanguage;
@@ -50,6 +51,14 @@ export function StreakScreen({
 }: StreakScreenProps) {
   const t = TRANSLATIONS[lang].streakStep;
   const [sharedFeedback, setSharedFeedback] = useState(false);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      playAppSound('success');
+      triggerHaptic('success');
+    }, 350);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const handleShare = async () => {
     const shareText =

@@ -974,10 +974,10 @@ export function NotesListModal({
                   </span>
                   <div>
                     <p className="text-[0.62rem] font-extrabold uppercase tracking-widest text-purple-300">
-                      Віджет на телефон
+                      Віджет у додатку
                     </p>
                     <h3 className="text-[0.88rem] font-extrabold text-white">
-                      Усі швидкі задачі на робочому столі
+                      Швидкі задачі на головному екрані
                     </h3>
                   </div>
                 </div>
@@ -990,21 +990,25 @@ export function NotesListModal({
                 </button>
               </div>
               <p className="mt-2 text-[0.72rem] leading-relaxed text-white/65">
-                Додай цей віджет на екран телефону — ти зможеш додавати нові задачі прямо у віджеті,
-                не прибираючи його з робочого столу.
+                Закріпи цей віджет на головному екрані додатку — ти зможеш додавати та відмічати
+                задачі прямо на Головній.
               </p>
               <button
                 type="button"
                 onClick={() => {
-                  onEnableTasksPhoneWidget();
-                  onToggleQuickTasksOnHome(true);
-                  showToast('Віджет «Швидкі задачі» активовано 📲');
+                  const next = !isQuickTasksOnHome;
+                  onToggleQuickTasksOnHome(next);
+                  showToast(
+                    next
+                      ? 'Віджет додано на головний екран додатку ✓'
+                      : 'Віджет прибрано з головного екрану'
+                  );
                 }}
                 className="tc-btn-primary mt-2.5 !px-3 !tracking-normal py-2 text-[0.72rem]"
               >
-                {isTasksPhoneWidgetEnabled
-                  ? '✓ Віджет додано на телефон'
-                  : '📲 Додати віджет на телефон'}
+                {isQuickTasksOnHome
+                  ? '✓ Додано на головний екран'
+                  : '📌 Додати на головний екран'}
               </button>
             </div>
           )}

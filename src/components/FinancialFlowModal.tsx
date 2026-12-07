@@ -179,7 +179,19 @@ export function FinancialFlowModal({
     USDT: 1
   });
 
-  const [maxSlots] = useState(2);
+  const [extraSlotsCount, setExtraSlotsCount] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem('tc3_unlocked_slots_v1');
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw) as Record<string, number>;
+      return parsed.finance_streams || 0;
+    } catch {
+      return 0;
+    }
+  });
+  const maxSlots = 2 + extraSlotsCount;
+  const [isUnlockSlotOpen, setIsUnlockSlotOpen] = useState(false);
+  const [adSecLeft, setAdSecLeft] = useState<number | null>(null);
   const [filter, setFilter] = useState<StreamFilter>('all');
   const [isWidgetPromptDismissed, setIsWidgetPromptDismissed] = useState(false);
 
@@ -280,7 +292,70 @@ export function FinancialFlowModal({
     return true;
   });
 
+  const unlockOneFinanceSlot = () => {
+    const nextExtra = extraSlotsCount + 1;
+    setExtraSlotsCount(nextExtra);
+    try {
+      const raw = localStorage.getItem('tc3_unlocked_slots_v1');
+      const parsed = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+      parsed.finance_streams = nextExtra;
+      localStorage.setItem('tc3_unlocked_slots_v1', JSON.stringify(parsed));
+    } catch {
+      // ignore
+    }
+    setIsUnlockSlotOpen(false);
+    showToast('🔓 +1 слот «Фінансовий потік» відкрито!');
+  };
+
+  const handleBuySlotWithTime = () => {
+    try {
+      const raw = localStorage.getItem('tc3_core_state_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as { timeBalance?: number };
+        const bal = parsed.timeBalance ?? 0;
+        if (bal < 200) {
+          showToast('Недостатньо $TIME (потрібно 200 $TIME)');
+          return;
+        }
+        parsed.timeBalance = bal - 200;
+        localStorage.setItem('tc3_core_state_v1', JSON.stringify(parsed));
+      }
+    } catch {
+      // ignore
+    }
+    unlockOneFinanceSlot();
+  };
+
+  const handleWatchAdForSlot = () => {
+    const adKey = `tc3_ad_views_${new Date().toISOString().slice(0, 10)}`;
+    const used = Number(localStorage.getItem(adKey) || '0');
+    if (used >= 2) {
+      showToast('Ліміт реклами на сьогодні вичерпано (2/2)');
+      return;
+    }
+    setAdSecLeft(5);
+    const interval = window.setInterval(() => {
+      setAdSecLeft((prev) => {
+        if (prev === null || prev <= 1) {
+          window.clearInterval(interval);
+          try {
+            localStorage.setItem(adKey, String(used + 1));
+          } catch {
+            // ignore
+          }
+          unlockOneFinanceSlot();
+          return null;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
   const openCreateModal = () => {
+    if (streams.length >= maxSlots) {
+      setIsUnlockSlotOpen(true);
+      return;
+    }
     setEditingStreamId(null);
     setFormName('');
     setFormDesc('');
@@ -1246,6 +1321,63 @@ export function FinancialFlowModal({
               >
                 Готово
               </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+      {/* Unlock Extra Finance Stream Slot Modal */}
+      <AnimatePresence>
+        {isUnlockSlotOpen && (
+          <div
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 px-5 backdrop-blur-md"
+            onClick={() => {
+              if (adSecLeft === null) setIsUnlockSlotOpen(false);
+            }}
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="tc-card w-full max-w-[340px] space-y-4 border-purple-400/40 bg-[#120724] p-5 text-center"
+            >
+              <p className="text-[1rem] font-extrabold text-white">
+                🔓 Відкрити +1 фінансовий потік
+              </p>
+              <p className="text-[0.78rem] text-white/65">
+                Безкоштовно доступно 2 потоки (зараз {streams.length}/{maxSlots}). Відкрий додатковий слот за{' '}
+                <span className="font-mono font-bold text-amber-300">200 $TIME</span> або за перегляд рекламного відео!
+              </p>
+
+              {adSecLeft !== null ? (
+                <div className="rounded-2xl border border-purple-400/45 bg-purple-500/15 py-4 text-[0.82rem] font-extrabold text-purple-100">
+                  🎬 Тестова реклама… {adSecLeft} с
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={handleBuySlotWithTime}
+                    className="w-full cursor-pointer rounded-full border border-amber-400/55 bg-amber-500/20 py-2.5 text-[0.8rem] font-extrabold text-amber-200 hover:bg-amber-500/30"
+                  >
+                    🪙 Відкрити за 200 $TIME
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleWatchAdForSlot}
+                    className="w-full cursor-pointer rounded-full border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 py-2.5 text-[0.8rem] font-extrabold text-white"
+                  >
+                    🎬 Відкрити за рекламне відео
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsUnlockSlotOpen(false)}
+                    className="w-full cursor-pointer py-1.5 text-[0.74rem] font-bold text-white/50 hover:text-white"
+                  >
+                    Скасувати
+                  </button>
+                </div>
+              )}
             </motion.div>
           </div>
         )}

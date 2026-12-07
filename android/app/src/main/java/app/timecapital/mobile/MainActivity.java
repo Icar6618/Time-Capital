@@ -669,6 +669,17 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void updateStreakWidget(int days, boolean isLit, boolean isFrozen) {
+            SharedPreferences prefs = getSharedPreferences(StreakWidgetProvider.PREFS_NAME, MODE_PRIVATE);
+            prefs.edit()
+                    .putInt("streakDays", days)
+                    .putBoolean("isLit", isLit)
+                    .putBoolean("isFrozen", isFrozen)
+                    .apply();
+            StreakWidgetProvider.updateAllWidgets(MainActivity.this);
+        }
+
+        @JavascriptInterface
         public void syncQuickNoteWidget(String preview, int totalCount) {
             SharedPreferences prefs = getSharedPreferences(WIDGET_PREFS, MODE_PRIVATE);
             prefs.edit()

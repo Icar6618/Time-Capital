@@ -34,6 +34,7 @@ import { HistoryAlbumModal } from './components/HistoryAlbumModal';
 import { StartupCalculatorsModal } from './components/StartupCalculatorsModal';
 import { TimeStoreModal } from './components/TimeStoreModal';
 import { CookVsBuyModal } from './components/CookVsBuyModal';
+import { RecipeCookVsBuyPayload, RecipeVaultModal } from './components/RecipeVaultModal';
 import { ChestRewardModal } from './components/ChestRewardModal';
 import {
   getStreakWidgetVisual,
@@ -139,6 +140,9 @@ export default function App() {
   const [isStartupCalcOpen, setIsStartupCalcOpen] = useState(false);
   const [isTimeStoreOpen, setIsTimeStoreOpen] = useState(false);
   const [isCookVsBuyOpen, setIsCookVsBuyOpen] = useState(false);
+  const [cookVsBuyInitialRecipe, setCookVsBuyInitialRecipe] =
+    useState<RecipeCookVsBuyPayload | null>(null);
+  const [isRecipeVaultOpen, setIsRecipeVaultOpen] = useState(false);
   const [isTimeCapsuleOpen, setIsTimeCapsuleOpen] = useState(
     () => new URLSearchParams(window.location.search).get('open') === 'time-capsule'
   );
@@ -237,6 +241,42 @@ export default function App() {
     bonusTime: number;
     extraPerk?: 'freeze' | 'xp2x';
   } | null>(null);
+  // Sync live Notes & Finance data to native Android home widgets
+  useEffect(() => {
+    try {
+      const bridge = (
+        window as unknown as {
+          TimeCapitalBridge?: {
+            syncQuickNoteWidget?: (preview: string, totalCount: number) => void;
+            syncFinanceWidget?: (hourly: string, monthly: string, activeCount: number) => void;
+          };
+        }
+      ).TimeCapitalBridge;
+      if (!bridge) return;
+      const latestNote = notes[0];
+      const preview = latestNote
+        ? (latestNote.title || latestNote.text || '').replace(/\s+/g, ' ').slice(0, 60)
+        : 'Немає нотаток';
+      bridge.syncQuickNoteWidget?.(preview, notes.length);
+
+      const activeStreams = financeStreams.filter((s) => s.status === 'active');
+      const netMonth = activeStreams.reduce(
+        (acc, s) => acc + (s.type === 'income' ? s.amount : -s.amount),
+        0
+      );
+      const perHour = Math.round(netMonth / 160);
+      const sym = homeTimeWidget.currencySymbol || '$';
+      const sign = netMonth >= 0 ? '+' : '-';
+      bridge.syncFinanceWidget?.(
+        `${sign}${sym}${Math.abs(perHour)} / год`,
+        `${sign}${sym}${Math.abs(Math.round(netMonth))} / місяць`,
+        activeStreams.length
+      );
+    } catch {
+      // ignore in web browser
+    }
+  }, [notes, financeStreams, homeTimeWidget.currencySymbol]);
+
   const [timeBalance, setTimeBalance] = useState(50);
 
   useEffect(() => {
@@ -507,6 +547,11 @@ export default function App() {
     isNotesListOpen ||
     isLifeCalendarOpen ||
     isFinanceOpen ||
+    isHistoryOpen ||
+    isStartupCalcOpen ||
+    isTimeStoreOpen ||
+    isCookVsBuyOpen ||
+    isRecipeVaultOpen ||
     isTimeCapsuleOpen ||
     isTimersOpen;
 
@@ -530,6 +575,11 @@ export default function App() {
       if (isNotesListOpen) return setIsNotesListOpen(false);
       if (isLifeCalendarOpen) return setIsLifeCalendarOpen(false);
       if (isFinanceOpen) return setIsFinanceOpen(false);
+      if (isHistoryOpen) return setIsHistoryOpen(false);
+      if (isStartupCalcOpen) return setIsStartupCalcOpen(false);
+      if (isTimeStoreOpen) return setIsTimeStoreOpen(false);
+      if (isCookVsBuyOpen) return setIsCookVsBuyOpen(false);
+      if (isRecipeVaultOpen) return setIsRecipeVaultOpen(false);
       if (isTimeCapsuleOpen) return setIsTimeCapsuleOpen(false);
       if (isTimersOpen) return setIsTimersOpen(false);
 
@@ -562,6 +612,11 @@ export default function App() {
     isNotesListOpen,
     isLifeCalendarOpen,
     isFinanceOpen,
+    isHistoryOpen,
+    isStartupCalcOpen,
+    isTimeStoreOpen,
+    isCookVsBuyOpen,
+    isRecipeVaultOpen,
     isTimeCapsuleOpen,
     isTimersOpen,
     activeTab
@@ -1107,7 +1162,11 @@ export default function App() {
               if (id === 'time-capsule') setIsTimeCapsuleOpen(true);
               if (id === 'history') setIsHistoryOpen(true);
               if (id === 'startup-calc') setIsStartupCalcOpen(true);
-              if (id === 'cook-vs-buy') setIsCookVsBuyOpen(true);
+              if (id === 'cook-vs-buy') {
+                setCookVsBuyInitialRecipe(null);
+                setIsCookVsBuyOpen(true);
+              }
+              if (id === 'recipe-vault') setIsRecipeVaultOpen(true);
               if (id === 'timers') setIsTimersOpen(true);
             }}
           />
@@ -1296,11 +1355,34 @@ export default function App() {
       <AnimatePresence>
         {isCookVsBuyOpen && (
           <CookVsBuyModal
+            initialRecipe={cookVsBuyInitialRecipe}
             onDishSaved={() => {
               grantXp(20);
               igniteTodayStreak();
             }}
-            onClose={() => setIsCookVsBuyOpen(false)}
+            onClose={() => {
+              setIsCookVsBuyOpen(false);
+              setCookVsBuyInitialRecipe(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isRecipeVaultOpen && (
+          <RecipeVaultModal
+            timeBalance={timeBalance}
+            onSpendTime={(amount) => setTimeBalance((prev) => Math.max(0, prev - amount))}
+            onOpenCookVsBuy={(payload) => {
+              setCookVsBuyInitialRecipe(payload);
+              setIsRecipeVaultOpen(false);
+              setIsCookVsBuyOpen(true);
+            }}
+            onJumpToEarn={() => {
+              setIsRecipeVaultOpen(false);
+              setActiveTab('missions');
+            }}
+            onClose={() => setIsRecipeVaultOpen(false)}
           />
         )}
       </AnimatePresence>

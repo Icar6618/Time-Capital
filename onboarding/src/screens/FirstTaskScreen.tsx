@@ -1,18 +1,12 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { playAppSound, triggerHaptic } from '../../../src/utils/userPrefs';
 
 interface FirstTaskScreenProps {
   onCompleteTask: (task: { icon: string; title: string; description: string }) => void;
 }
 
 const TASK_ICONS = ['💼', '💻', '📖', '🏋️', '⚡', '☕', '🌙', '🎨', '🚀', '🛒', '🎮', '🎯', '🌐', '✨'];
-const DURATIONS = [
-  { label: '15 хв', min: 15 },
-  { label: '25 хв', min: 25 },
-  { label: '30 хв', min: 30 },
-  { label: '45 хв', min: 45 },
-  { label: '1 год', min: 60 }
-];
 const CATEGORIES = ['Розробка', 'Робота / Зміна', 'Навчання', "Здоров'я", 'Проєкти', 'Відпочинок'];
 const REMINDERS = [
   { label: 'Без нагадування', val: 0 },
@@ -40,12 +34,16 @@ export function FirstTaskScreen({ onCompleteTask }: FirstTaskScreenProps) {
     const d = new Date();
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   });
-  const [durationMin, setDurationMin] = useState(30);
+  const [endTime, setEndTime] = useState(() => {
+    const d = new Date();
+    return addMinutes(
+      `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+      30
+    );
+  });
   const [category, setCategory] = useState('Проєкти');
   const [reminderMin, setReminderMin] = useState(5);
   const [isDone, setIsDone] = useState(false);
-
-  const endTime = addMinutes(startTime, durationMin);
 
   const finalIcon = customIcon.trim() || icon;
   const canCreate = title.trim().length >= 2;
@@ -69,7 +67,13 @@ export function FirstTaskScreen({ onCompleteTask }: FirstTaskScreenProps) {
           <motion.button
             type="button"
             whileTap={{ scale: 0.98 }}
-            onClick={() => setIsDone(true)}
+            onClick={() => {
+              if (!isDone) {
+                playAppSound('success');
+                triggerHaptic('medium');
+              }
+              setIsDone(true);
+            }}
             className={`tc-card flex w-full cursor-pointer items-center justify-between gap-3 p-4 text-left transition-all ${
               isDone
                 ? 'border-emerald-400/70 bg-emerald-500/15 shadow-[0_0_28px_rgba(16,185,129,0.28)]'
@@ -183,10 +187,12 @@ export function FirstTaskScreen({ onCompleteTask }: FirstTaskScreenProps) {
           <div className="tc-field h-10">
             <input
               type="text"
-              maxLength={4}
               value={customIcon}
-              onChange={(e) => setCustomIcon(e.target.value)}
-              placeholder="Введи або встав свій значок..."
+              onChange={(e) => {
+                const emojis = e.target.value.match(/\p{Extended_Pictographic}/gu);
+                setCustomIcon(emojis ? emojis[emojis.length - 1] : '');
+              }}
+              placeholder="Встав свій емодзі..."
               className="w-full bg-transparent text-[0.82rem] text-white placeholder:text-white/35 focus:outline-none"
             />
           </div>
@@ -222,10 +228,10 @@ export function FirstTaskScreen({ onCompleteTask }: FirstTaskScreenProps) {
           />
         </div>
 
-        {/* Time & Duration Card */}
+        {/* Time Card (only time inputs, no duration pills) */}
         <div className="tc-card space-y-3 p-4">
           <span className="block text-[0.68rem] font-extrabold uppercase tracking-wider text-white/65">
-            Час і тривалість
+            Час
           </span>
           <div className="grid grid-cols-2 gap-2.5">
             <label className="space-y-1">
@@ -237,32 +243,15 @@ export function FirstTaskScreen({ onCompleteTask }: FirstTaskScreenProps) {
                 className="w-full rounded-xl border border-white/12 bg-black/45 px-3 py-2 font-mono text-[0.86rem] font-bold text-white focus:border-purple-400/60 focus:outline-none"
               />
             </label>
-            <div className="space-y-1">
+            <label className="space-y-1">
               <span className="block text-[0.66rem] font-bold text-white/50">Кінець</span>
-              <div className="flex h-[38px] items-center rounded-xl border border-white/10 bg-black/35 px-3 font-mono text-[0.86rem] font-bold text-purple-200">
-                {endTime}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {DURATIONS.map((d) => {
-              const active = durationMin === d.min;
-              return (
-                <button
-                  key={d.min}
-                  type="button"
-                  onClick={() => setDurationMin(d.min)}
-                  className={`cursor-pointer rounded-full border px-3 py-1 text-[0.72rem] font-bold transition-all ${
-                    active
-                      ? 'border-purple-300/60 bg-purple-600/45 text-white shadow-[0_0_12px_rgba(139,92,246,0.45)]'
-                      : 'border-white/12 bg-white/[0.04] text-white/60 hover:text-white'
-                  }`}
-                >
-                  {d.label}
-                </button>
-              );
-            })}
+              <input
+                type="time"
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className="w-full rounded-xl border border-white/12 bg-black/45 px-3 py-2 font-mono text-[0.86rem] font-bold text-purple-200 focus:border-purple-400/60 focus:outline-none"
+              />
+            </label>
           </div>
         </div>
 
