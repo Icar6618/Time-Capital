@@ -409,27 +409,6 @@ export function ScheduleTemplatesModal({
                 </div>
               </div>
 
-              {/* Duration Pills */}
-              <div className="flex flex-wrap gap-1.5">
-                {DURATION_OPTIONS.map((d) => {
-                  const active = newDuration === d.min;
-                  return (
-                    <button
-                      key={d.min}
-                      type="button"
-                      onClick={() => setNewDuration(d.min)}
-                      className={`cursor-pointer rounded-full border px-2.5 py-1 text-[0.7rem] font-bold transition-all ${
-                        active
-                          ? 'border-purple-300/60 bg-purple-600/45 text-white'
-                          : 'border-white/12 bg-white/[0.04] text-white/60 hover:text-white'
-                      }`}
-                    >
-                      {d.label}
-                    </button>
-                  );
-                })}
-              </div>
-
               {/* Conflict Warning */}
               {conflictingBlock && (
                 <div className="rounded-xl border border-rose-400/45 bg-rose-500/15 px-3 py-2 text-[0.72rem] font-semibold leading-snug text-rose-200">

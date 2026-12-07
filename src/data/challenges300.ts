@@ -429,9 +429,32 @@ const CATEGORY_PACKS: CategoryPack[] = [
   }
 ];
 
-const ALL_30_PACKS = [...CATEGORY_PACKS, ...EXTRA_15_CATEGORY_PACKS];
+// Logical thematic wheel order so neighboring branches flow naturally into each other
+const LOGICAL_SHORT_ORDER = [
+  'Виживання', 'Кулінарія', 'Еко', 'Садівництво', 'Тварини',
+  'Гори', 'Подорожі', 'Водіння', 'Вода', 'Спорт',
+  'Єдиноборства', 'Танці', 'Музика', 'Театр', 'Кіно',
+  'Фото', 'Мистецтво', 'Дизайн', 'Архітектура', 'Рукоділля',
+  'Наука', 'ІТ', 'Ігри', 'Логіка', 'Мови',
+  'Книги', 'Письмо', 'Психологія', 'Бізнес', 'Лайфстайл'
+];
 
-// 1. Flat list of all 600 challenges (30 categories x 20) for the List View
+const RAW_30_PACKS = [...CATEGORY_PACKS, ...EXTRA_15_CATEGORY_PACKS];
+const ALL_30_PACKS = [...RAW_30_PACKS].sort((a, b) => {
+  const ia = LOGICAL_SHORT_ORDER.indexOf(a.shortName);
+  const ib = LOGICAL_SHORT_ORDER.indexOf(b.shortName);
+  return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+});
+
+const BRIDGE_TEMPLATES = [
+  (a: string, b: string) => [`Міст: ${a} → ${b} (Старт)`, `Зроби перший простий крок, що поєднує ${a.toLowerCase()} та ${b.toLowerCase()} в одній дії.`],
+  (a: string, b: string) => [`Практика на стику: ${a} + ${b}`, `Використай базовий досвід із «${a}», щоб відкрити для себе «${b}».`],
+  (a: string, b: string) => [`Подвійний фокус: ${a} ↔ ${b}`, `Проведи 45 хв, поєднуючи елементи з обох напрямків у реальному житті.`],
+  (a: string, b: string) => [`Синтез навичок: ${a} та ${b}`, `Придумай і виконай міні-завдання, де ${a.toLowerCase()} підсилює ${b.toLowerCase()}.`],
+  (a: string, b: string) => [`Перехідний челендж: ${a} → ${b}`, `Закріпи прогрес у «${a}» та плавно перейди в гілку «${b}».`]
+];
+
+// 1. Flat list of all 1,200 challenges (600 main + 600 cross-branch bridge quests) for the List View
 export const ALL_300_CHALLENGES: LifeChallenge[] = [];
 let runningId = 1;
 for (const pack of ALL_30_PACKS) {
@@ -448,7 +471,30 @@ for (const pack of ALL_30_PACKS) {
   }
 }
 
-// 2. Radial 30-branch RPG Skill Tree (601 nodes: 1 Central Hub + 30 branches x 20 nodes)
+// Add 600 side/bridge quests (30 adjacent pairs x 20 levels)
+const branchCountForList = ALL_30_PACKS.length;
+for (let bIdx = 0; bIdx < branchCountForList; bIdx++) {
+  const packA = ALL_30_PACKS[bIdx];
+  const packB = ALL_30_PACKS[(bIdx + 1) % branchCountForList];
+  for (let i = 0; i < 20; i++) {
+    const [bTitle, bDesc] = BRIDGE_TEMPLATES[i % BRIDGE_TEMPLATES.length](
+      packA.shortName,
+      packB.shortName
+    );
+    const diff: ChallengeDifficulty = i < 8 ? 'Beginner' : i < 15 ? 'Intermediate' : 'Hardcore';
+    ALL_300_CHALLENGES.push({
+      id: runningId++,
+      category: `Перехід: ${packA.shortName} ↔ ${packB.shortName}`,
+      title: `${bTitle} #${i + 1}`,
+      description: bDesc,
+      difficulty: diff,
+      tags: ['#перехід', '#на_один_вечір'],
+      estimatedTime: i < 8 ? '1 год' : i < 15 ? '2 год' : '1 день'
+    });
+  }
+}
+
+// 2. Radial 30-branch + 30-bridge RPG Skill Tree (1,201 nodes: 1 Core + 600 main + 600 bridge quests)
 export const ALL_300_SKILL_NODES: SkillNode[] = (() => {
   const nodes: SkillNode[] = [
     {
@@ -457,12 +503,12 @@ export const ALL_300_SKILL_NODES: SkillNode[] = (() => {
       y: 0,
       parentIds: [],
       category: 'Старт',
-      title: 'Початок шляху',
+      title: 'Ядро шляху',
       description:
-        'Центр твого дерева життя. Звідси розходяться 30 гілок і 600 викликів — обери напрямок і рушай!',
+        'Центр твого дерева життя. 30 логічно пов’язаних гілок і 1,200 завдань (600 основних + 600 перехідних мостів між темами).',
       type: 'milestone',
       difficulty: 'Beginner',
-      icon: '⚡',
+      icon: '✦',
       tags: ['#старт'],
       verificationSteps: [
         'Прийняти рішення пробувати нове',
@@ -477,19 +523,20 @@ export const ALL_300_SKILL_NODES: SkillNode[] = (() => {
   ALL_30_PACKS.forEach((pack, bIdx) => {
     const baseAngle = (bIdx / branchCount) * Math.PI * 2 - Math.PI / 2;
     const perpAngle = baseAngle + Math.PI / 2;
+    const prevBranch = (bIdx - 1 + branchCount) % branchCount;
 
     pack.items.forEach((item, i) => {
       const [title, description, difficulty, , tags] = item;
       const nodeId = `b${bIdx}_n${i}`;
 
       const tier = i < 5 ? i + 1 : i < 15 ? 5 + Math.floor((i - 5) / 2) + 1 : 10 + (i - 15) + 1;
-      const radius = 240 + tier * 138;
+      const radius = 960 + tier * 340;
 
       let lateral = 0;
       if (i >= 5 && i < 15) {
-        lateral = i % 2 === 1 ? -48 : 48;
+        lateral = i % 2 === 1 ? -44 : 44;
       } else if (i === 16 || i === 18) {
-        lateral = i === 16 ? -36 : 36;
+        lateral = i === 16 ? -32 : 32;
       }
 
       const x = Math.round(Math.cos(baseAngle) * radius + Math.cos(perpAngle) * lateral);
@@ -508,10 +555,9 @@ export const ALL_300_SKILL_NODES: SkillNode[] = (() => {
         parentIds = [`b${bIdx}_n${i - 1}`];
       }
 
-      // Cross-branch concentric rings so the user can move freely in any direction across themes
-      if (i === 0 || i === 4 || i === 9 || i === 14 || i === 19) {
-        const prevBranch = (bIdx - 1 + branchCount) % branchCount;
-        parentIds = [...parentIds, `b${prevBranch}_n${i}`];
+      // Allow smooth entry from neighboring bridge quests at previous level
+      if (i > 0) {
+        parentIds = [...parentIds, `br_${bIdx}_${i - 1}`, `br_${prevBranch}_${i - 1}`];
       }
 
       const type: SkillNodeType =
@@ -540,6 +586,44 @@ export const ALL_300_SKILL_NODES: SkillNode[] = (() => {
         ]
       });
     });
+  });
+
+  // +600 Side/Bridge Quests between every adjacent pair of branches at every level (1..20)
+  ALL_30_PACKS.forEach((packA, bIdx) => {
+    const nextBranch = (bIdx + 1) % branchCount;
+    const packB = ALL_30_PACKS[nextBranch];
+    const midAngle = ((bIdx + 0.5) / branchCount) * Math.PI * 2 - Math.PI / 2;
+
+    for (let i = 0; i < 20; i++) {
+      const tier = i < 5 ? i + 1 : i < 15 ? 5 + Math.floor((i - 5) / 2) + 1 : 10 + (i - 15) + 1;
+      const radius = 960 + tier * 340;
+      const x = Math.round(Math.cos(midAngle) * radius);
+      const y = Math.round(Math.sin(midAngle) * radius);
+      const [bTitle, bDesc] = BRIDGE_TEMPLATES[i % BRIDGE_TEMPLATES.length](
+        packA.shortName,
+        packB.shortName
+      );
+      const diff: ChallengeDifficulty = i < 8 ? 'Beginner' : i < 15 ? 'Intermediate' : 'Hardcore';
+
+      nodes.push({
+        id: `br_${bIdx}_${i}`,
+        x,
+        y,
+        parentIds: [`b${bIdx}_n${i}`, `b${nextBranch}_n${i}`],
+        category: packA.shortName,
+        title: `${bTitle} #${i + 1}`,
+        description: bDesc,
+        type: 'normal',
+        difficulty: diff,
+        icon: '🔗',
+        tags: ['#перехід', '#на_один_вечір'],
+        verificationSteps: [
+          `Поєднати елемент із «${packA.shortName}» та «${packB.shortName}»`,
+          'Виконати перехідне завдання на практиці',
+          'Зафіксувати результат і обрати наступну гілку'
+        ]
+      });
+    }
   });
 
   return nodes;

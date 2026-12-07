@@ -101,6 +101,16 @@ export function ScheduleView({
   }, [extraTasks]);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // Sync all scheduled task dates to localStorage so Life Calendar highlights those weeks in green
+  useEffect(() => {
+    try {
+      const dateKeys = Array.from(new Set(tasks.map((t) => t.dateKey).filter(Boolean)));
+      localStorage.setItem('tc3_schedule_task_dates_v1', JSON.stringify(dateKeys));
+    } catch {
+      // ignore
+    }
+  }, [tasks]);
+
   const weekDates = useMemo(() => {
     const now = new Date();
     const monday = new Date(now);
@@ -190,26 +200,6 @@ export function ScheduleView({
           >
             <span>⚡</span>
             <span>Шаблони</span>
-          </button>
-          <button
-            type="button"
-            onClick={onQuickNoteClick}
-            aria-label="Швидка нотатка"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-purple-400/50 bg-gradient-to-b from-[#9d6bff]/35 to-[#6d28d9]/45 text-white shadow-[0_0_18px_rgba(139,92,246,0.35)] transition-transform hover:scale-105 active:scale-95"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <line x1="12" x2="12" y1="5" y2="19" />
-              <line x1="5" x2="19" y1="12" y2="12" />
-            </svg>
           </button>
         </div>
       </div>
@@ -443,6 +433,7 @@ export function ScheduleView({
         <div className="grid grid-cols-7 gap-1.5">
           {weekDates.map((d, idx) => {
             const active = selectedDay === idx;
+            const hasTasks = tasks.some((t) => t.dateKey === d.dateKey);
             return (
               <button
                 key={d.label}
@@ -458,7 +449,9 @@ export function ScheduleView({
                 <span className="font-mono text-[0.86rem] font-black text-white">{d.dayNum}</span>
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    d.isToday ? 'bg-emerald-400' : 'bg-transparent'
+                    hasTasks
+                      ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'
+                      : 'bg-transparent'
                   }`}
                 />
               </button>

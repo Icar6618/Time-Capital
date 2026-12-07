@@ -1,0 +1,645 @@
+import { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import { playAppSound, triggerHaptic } from '../utils/userPrefs';
+
+interface CookVsBuyModalProps {
+  onClose: () => void;
+  onDishSaved?: () => void;
+}
+
+export interface DishIngredient {
+  id: string;
+  name: string;
+  amount: string;
+  cost: number;
+}
+
+export interface SavedDish {
+  id: string;
+  title: string;
+  image: string;
+  recipe: string;
+  createdAt: string;
+  homemade: {
+    yield: number;
+    timeMinutes: number;
+    ingredients: DishIngredient[];
+  };
+  storeBought: {
+    totalCost: number;
+    yield: number;
+    timeMinutes: number;
+  };
+}
+
+const STORAGE_KEY = 'tc3_cook_vs_buy_v1';
+
+const fmtMoney = (n: number, sym: string) =>
+  `${Math.abs(n).toLocaleString('uk-UA', { maximumFractionDigits: 2, minimumFractionDigits: 0 })} ${sym}`;
+
+function loadDishes(): SavedDish[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as SavedDish[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveDishes(list: SavedDish[]) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function computeDishMetrics(
+  ingredients: DishIngredient[],
+  cookYield: number,
+  cookTimeMinutes: number,
+  buyTotalCost: number,
+  buyYield: number,
+  buyTimeMinutes: number
+) {
+  const cIng = ingredients.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
+  const nCook = Math.max(0.01, Number(cookYield) || 1);
+  const nBuy = Math.max(0.01, Number(buyYield) || 1);
+  const cBuy = Math.max(0, Number(buyTotalCost) || 0);
+  const tCook = Math.max(0, Number(cookTimeMinutes) || 0);
+  const tBuy = Math.max(0, Number(buyTimeMinutes) || 0);
+
+  const pCook = cIng / nCook;
+  const pBuy = cBuy / nBuy;
+  const deltaP = pBuy - pCook;
+  const sTotal = pBuy * nCook - cIng;
+  const ePct = pBuy > 0 ? ((pBuy - pCook) / pBuy) * 100 : 0;
+  const deltaT = tCook - tBuy;
+  const roiHour = sTotal > 0 && deltaT > 0 ? sTotal / (deltaT / 60) : null;
+
+  return { cIng, pCook, pBuy, deltaP, sTotal, ePct, deltaT, roiHour, tCook };
+}
+
+export function CookVsBuyModal({ onClose, onDishSaved }: CookVsBuyModalProps) {
+  const [currency, setCurrency] = useState<'₴' | '$' | '€'>('₴');
+  const [savedDishes, setSavedDishes] = useState<SavedDish[]>(() => loadDishes());
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  // Dish header
+  const [dishName, setDishName] = useState('Сирники домашні');
+  const [dishImage, setDishImage] = useState('');
+  const [recipeText, setRecipeText] = useState('');
+  const [isRecipeOpen, setIsRecipeOpen] = useState(false);
+
+  // Column A — Homemade
+  const [ingredients, setIngredients] = useState<DishIngredient[]>([
+    { id: 'ing-1', name: 'Сир кисломолочний', amount: '400 г', cost: 75 },
+    { id: 'ing-2', name: 'Яйця + борошно + цукор', amount: '1 порція', cost: 25 }
+  ]);
+  const [cookYield, setCookYield] = useState<number>(10);
+  const [cookTimeMinutes, setCookTimeMinutes] = useState<number>(35);
+
+  // Column B — Store / Delivery
+  const [buyTotalCost, setBuyTotalCost] = useState<number>(145);
+  const [buyYield, setBuyYield] = useState<number>(6);
+  const [buyTimeMinutes, setBuyTimeMinutes] = useState<number>(10);
+
+  const [toast, setToast] = useState<string | null>(null);
+  const [confirmDeleteDish, setConfirmDeleteDish] = useState<SavedDish | null>(null);
+
+  const metrics = useMemo(
+    () =>
+      computeDishMetrics(
+        ingredients,
+        cookYield,
+        cookTimeMinutes,
+        buyTotalCost,
+        buyYield,
+        buyTimeMinutes
+      ),
+    [ingredients, cookYield, cookTimeMinutes, buyTotalCost, buyYield, buyTimeMinutes]
+  );
+
+  const resetForm = () => {
+    setEditingId(null);
+    setDishName('');
+    setDishImage('');
+    setRecipeText('');
+    setIsRecipeOpen(false);
+    setIngredients([{ id: `ing-${Date.now()}`, name: '', amount: '', cost: 0 }]);
+    setCookYield(1);
+    setCookTimeMinutes(30);
+    setBuyTotalCost(0);
+    setBuyYield(1);
+    setBuyTimeMinutes(0);
+  };
+
+  const handleLoadDish = (dish: SavedDish) => {
+    setEditingId(dish.id);
+    setDishName(dish.title);
+    setDishImage(dish.image);
+    setRecipeText(dish.recipe);
+    setIngredients(dish.homemade.ingredients);
+    setCookYield(dish.homemade.yield);
+    setCookTimeMinutes(dish.homemade.timeMinutes);
+    setBuyTotalCost(dish.storeBought.totalCost);
+    setBuyYield(dish.storeBought.yield);
+    setBuyTimeMinutes(dish.storeBought.timeMinutes);
+    playAppSound('tap');
+  };
+
+  const handleSaveDish = () => {
+    const title = dishName.trim() || 'Нова страва';
+    const nextDish: SavedDish = {
+      id: editingId || `dish-${Date.now()}`,
+      title,
+      image: dishImage,
+      recipe: recipeText,
+      createdAt: new Date().toISOString(),
+      homemade: {
+        yield: Math.max(1, Number(cookYield) || 1),
+        timeMinutes: Math.max(0, Number(cookTimeMinutes) || 0),
+        ingredients: ingredients.map((i) => ({ ...i, cost: Number(i.cost) || 0 }))
+      },
+      storeBought: {
+        totalCost: Math.max(0, Number(buyTotalCost) || 0),
+        yield: Math.max(1, Number(buyYield) || 1),
+        timeMinutes: Math.max(0, Number(buyTimeMinutes) || 0)
+      }
+    };
+
+    const updated = editingId
+      ? savedDishes.map((d) => (d.id === editingId ? nextDish : d))
+      : [nextDish, ...savedDishes];
+
+    setSavedDishes(updated);
+    saveDishes(updated);
+    setEditingId(nextDish.id);
+    onDishSaved?.();
+    playAppSound('success');
+    triggerHaptic('success');
+    setToast('Збережено в базу страв!');
+    window.setTimeout(() => setToast(null), 2200);
+  };
+
+  const handleDeleteDish = (id: string) => {
+    const updated = savedDishes.filter((d) => d.id !== id);
+    setSavedDishes(updated);
+    saveDishes(updated);
+    if (editingId === id) setEditingId(null);
+  };
+
+  const handleImageUpload = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setDishImage(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const verdict =
+    Math.abs(metrics.sTotal) < 0.01
+      ? {
+          type: 'equal' as const,
+          badge: 'Ціна однакова',
+          badgeCls: 'border-amber-400/45 bg-amber-500/15 text-amber-200',
+          cardCls: 'border-amber-400/35 bg-gradient-to-br from-amber-950/35 via-[#150d26] to-[#120920]',
+          text: 'По грошах виходить 1 в 1, орієнтуйся на смак та наявність вільного часу.'
+        }
+      : metrics.sTotal > 0
+        ? {
+            type: 'cook' as const,
+            badge: `Вигідніше вдома на ${Math.round(metrics.ePct)}%`,
+            badgeCls: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200',
+            cardCls: 'border-emerald-400/35 bg-gradient-to-br from-emerald-950/45 via-[#150d26] to-[#120920]',
+            text: `Економія ${fmtMoney(metrics.sTotal, currency)} на партії (${fmtMoney(metrics.deltaP, currency)} за шт).${
+              metrics.roiHour !== null
+                ? ` Твій час на кухні окупився по ставці ${fmtMoney(metrics.roiHour, currency)} / год.`
+                : ''
+            }`
+          }
+        : {
+            type: 'buy' as const,
+            badge: `Дешевше купити на ${Math.abs(Math.round(metrics.ePct))}%`,
+            badgeCls: 'border-rose-400/45 bg-rose-500/15 text-rose-200',
+            cardCls: 'border-rose-400/35 bg-gradient-to-br from-rose-950/45 via-[#150d26] to-[#120920]',
+            text: `Готувати дорожче на ${fmtMoney(metrics.sTotal, currency)}, плюс ти витрачаєш ${metrics.tCook} хв. Краще купити готове.`
+          };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: 24 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 24 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+    >
+      <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
+
+      {/* Header */}
+      <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Назад"
+          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/90 hover:bg-white/[0.1] active:scale-95"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+
+        <h1 className="truncate text-center text-[1rem] font-extrabold tracking-tight text-white">
+          🍳 Готувати vs Купити
+        </h1>
+
+        <button
+          type="button"
+          onClick={() =>
+            setCurrency((c) => (c === '₴' ? '$' : c === '$' ? '€' : '₴'))
+          }
+          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-purple-400/45 bg-purple-500/20 font-mono text-[0.82rem] font-black text-purple-200 active:scale-95"
+          title="Змінити валюту"
+        >
+          {currency}
+        </button>
+      </header>
+
+      <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-10 pt-4">
+        {/* Live Analytics Verdict Card */}
+        <div className={`rounded-3xl border p-4 shadow-xl ${verdict.cardCls}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[0.7rem] font-extrabold ${verdict.badgeCls}`}>
+              {verdict.badge}
+            </span>
+            {metrics.roiHour !== null && (
+              <span className="font-mono text-[0.7rem] font-bold text-emerald-300">
+                {fmtMoney(metrics.roiHour, currency)}/год
+              </span>
+            )}
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <div className="rounded-2xl border border-white/10 bg-black/30 p-2.5">
+              <p className="text-[0.64rem] font-bold uppercase tracking-wider text-white/50">
+                Вдома (за 1 шт)
+              </p>
+              <p className="mt-0.5 font-mono text-[1.05rem] font-black text-white">
+                {fmtMoney(metrics.pCook, currency)}
+              </p>
+              <p className="text-[0.64rem] text-white/45">
+                Разом: {fmtMoney(metrics.cIng, currency)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-black/30 p-2.5">
+              <p className="text-[0.64rem] font-bold uppercase tracking-wider text-white/50">
+                Готове (за 1 шт)
+              </p>
+              <p className="mt-0.5 font-mono text-[1.05rem] font-black text-white">
+                {fmtMoney(metrics.pBuy, currency)}
+              </p>
+              <p className="text-[0.64rem] text-white/45">
+                Чек: {fmtMoney(buyTotalCost, currency)}
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-3 text-[0.76rem] leading-relaxed text-white/80">{verdict.text}</p>
+        </div>
+
+        {/* Dish Header: Name, Photo, Recipe Accordion */}
+        <div className="tc-card space-y-3 p-3.5">
+          <div className="flex items-center gap-3">
+            <label className="relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white/[0.04] hover:border-purple-400/50">
+              {dishImage ? (
+                <img src={dishImage} alt={dishName} className="h-full w-full object-cover" />
+              ) : (
+                <span className="text-xl text-white/50">📷</span>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleImageUpload(file);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <input
+                type="text"
+                value={dishName}
+                onChange={(e) => setDishName(e.target.value)}
+                placeholder="Назва страви або продукту..."
+                className="w-full rounded-xl border border-white/12 bg-black/35 px-3 py-2 text-[0.86rem] font-bold text-white placeholder-white/35 outline-none focus:border-purple-400/60"
+              />
+              <button
+                type="button"
+                onClick={() => setIsRecipeOpen((v) => !v)}
+                className="flex cursor-pointer items-center gap-1.5 text-[0.72rem] font-bold text-purple-300 hover:text-purple-200"
+              >
+                <span>{isRecipeOpen ? '▾ Сховати рецепт' : '▸ Покроковий рецепт та нотатки'}</span>
+              </button>
+            </div>
+          </div>
+
+          {isRecipeOpen && (
+            <textarea
+              rows={3}
+              value={recipeText}
+              onChange={(e) => setRecipeText(e.target.value)}
+              placeholder="Крок 1: ... Крок 2: ... Поради та нотатки..."
+              className="w-full resize-none rounded-xl border border-white/12 bg-black/40 p-3 text-[0.78rem] text-white placeholder-white/35 outline-none focus:border-purple-400/60"
+            />
+          )}
+        </div>
+
+        {/* Column A: Homemade */}
+        <div className="tc-card space-y-3 p-3.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[0.84rem] font-extrabold text-purple-200">
+              👨‍🍳 Приготувати самому
+            </h2>
+            <span className="font-mono text-[0.72rem] font-bold text-white/60">
+              Сума: {fmtMoney(metrics.cIng, currency)}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {ingredients.map((ing) => (
+              <div key={ing.id} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={ing.name}
+                  onChange={(e) =>
+                    setIngredients((prev) =>
+                      prev.map((x) => (x.id === ing.id ? { ...x, name: e.target.value } : x))
+                    )
+                  }
+                  placeholder="Інгредієнт"
+                  className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/35 px-2.5 py-2 text-[0.76rem] text-white placeholder-white/35 outline-none"
+                />
+                <input
+                  type="text"
+                  value={ing.amount}
+                  onChange={(e) =>
+                    setIngredients((prev) =>
+                      prev.map((x) => (x.id === ing.id ? { ...x, amount: e.target.value } : x))
+                    )
+                  }
+                  placeholder="Вага"
+                  className="w-16 rounded-xl border border-white/10 bg-black/35 px-2 py-2 text-[0.74rem] text-white/80 placeholder-white/30 outline-none"
+                />
+                <input
+                  type="number"
+                  value={ing.cost}
+                  onChange={(e) =>
+                    setIngredients((prev) =>
+                      prev.map((x) => (x.id === ing.id ? { ...x, cost: Number(e.target.value) } : x))
+                    )
+                  }
+                  placeholder="Ціна"
+                  className="w-16 rounded-xl border border-white/10 bg-black/35 px-2 py-2 text-right font-mono text-[0.76rem] font-bold text-white outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setIngredients((prev) =>
+                      prev.length > 1 ? prev.filter((x) => x.id !== ing.id) : prev
+                    )
+                  }
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/[0.05] text-[0.7rem] text-white/50 hover:text-rose-300"
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+
+            <button
+              type="button"
+              onClick={() =>
+                setIngredients((prev) => [
+                  ...prev,
+                  { id: `ing-${Date.now()}`, name: '', amount: '', cost: 0 }
+                ])
+              }
+              className="w-full cursor-pointer rounded-xl border border-dashed border-purple-400/40 bg-purple-500/10 py-2 text-[0.74rem] font-bold text-purple-200 hover:bg-purple-500/20"
+            >
+              + Додати інгредієнт
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <div className="space-y-1">
+              <label className="text-[0.68rem] font-bold text-white/60">
+                Вихід (шт / порцій)
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={cookYield}
+                onChange={(e) => setCookYield(Number(e.target.value))}
+                className="w-full rounded-xl border border-white/12 bg-black/35 px-3 py-2 font-mono text-[0.84rem] font-bold text-white outline-none"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[0.68rem] font-bold text-white/60">
+                Час готування (хв)
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={cookTimeMinutes}
+                onChange={(e) => setCookTimeMinutes(Number(e.target.value))}
+                className="w-full rounded-xl border border-white/12 bg-black/35 px-3 py-2 font-mono text-[0.84rem] font-bold text-white outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Column B: Store / Delivery */}
+        <div className="tc-card space-y-3 p-3.5">
+          <h2 className="text-[0.84rem] font-extrabold text-amber-200">
+            🛍️ Купити готове (Магазин / Доставка)
+          </h2>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="space-y-1">
+              <label className="text-[0.66rem] font-bold text-white/60">Чек ({currency})</label>
+              <input
+                type="number"
+                min={0}
+                value={buyTotalCost}
+                onChange={(e) => setBuyTotalCost(Number(e.target.value))}
+                className="w-full rounded-xl border border-white/12 bg-black/35 px-2.5 py-2 font-mono text-[0.82rem] font-bold text-white outline-none"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[0.66rem] font-bold text-white/60">Шт / порцій</label>
+              <input
+                type="number"
+                min={1}
+                value={buyYield}
+                onChange={(e) => setBuyYield(Number(e.target.value))}
+                className="w-full rounded-xl border border-white/12 bg-black/35 px-2.5 py-2 font-mono text-[0.82rem] font-bold text-white outline-none"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[0.66rem] font-bold text-white/60">Час (хв)</label>
+              <input
+                type="number"
+                min={0}
+                value={buyTimeMinutes}
+                onChange={(e) => setBuyTimeMinutes(Number(e.target.value))}
+                className="w-full rounded-xl border border-white/12 bg-black/35 px-2.5 py-2 font-mono text-[0.82rem] font-bold text-white outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Save / New Action Bar */}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={handleSaveDish}
+            className="flex-1 cursor-pointer rounded-2xl border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 py-3 text-[0.82rem] font-black text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] active:scale-[0.98]"
+          >
+            💾 {editingId ? 'Оновити страву' : 'Зберегти розрахунок'}
+          </button>
+          <button
+            type="button"
+            onClick={resetForm}
+            aria-label="Скинути форму"
+            title="Скинути форму"
+            className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/85 transition hover:bg-white/10 active:scale-95"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </button>
+        </div>
+
+        {toast && (
+          <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 text-center text-[0.76rem] font-bold text-emerald-200">
+            ✓ {toast}
+          </div>
+        )}
+
+        {/* Saved Dishes Database */}
+        <div className="space-y-2.5 pt-2">
+          <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-widest text-white/55">
+            БАЗА ЗБЕРЕЖЕНИХ СТРАВ ({savedDishes.length})
+          </h2>
+
+          {savedDishes.length === 0 ? (
+            <div className="tc-card p-5 text-center text-[0.76rem] text-white/50">
+              Збережи перший розрахунок — і він з’явиться тут із фото, ціною за штуку та вердиктом.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              {savedDishes.map((dish) => {
+                const m = computeDishMetrics(
+                  dish.homemade.ingredients,
+                  dish.homemade.yield,
+                  dish.homemade.timeMinutes,
+                  dish.storeBought.totalCost,
+                  dish.storeBought.yield,
+                  dish.storeBought.timeMinutes
+                );
+                const cookWins = m.sTotal > 0;
+                return (
+                  <div
+                    key={dish.id}
+                    className="relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteDish(dish)}
+                      className="absolute right-2 top-2 z-10 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/65 text-[0.65rem] text-white/75 hover:text-rose-300"
+                    >
+                      ✕
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleLoadDish(dish)}
+                      className="w-full cursor-pointer text-left"
+                    >
+                      <div className="flex h-24 w-full items-center justify-center bg-gradient-to-br from-purple-950/60 to-black/60">
+                        {dish.image ? (
+                          <img src={dish.image} alt={dish.title} className="h-full w-full object-cover" />
+                        ) : (
+                          <span className="text-3xl opacity-70">🍳</span>
+                        )}
+                      </div>
+                      <div className="space-y-1 p-2.5">
+                        <p className="truncate text-[0.82rem] font-extrabold text-white">
+                          {dish.title}
+                        </p>
+                        <p className="font-mono text-[0.66rem] text-white/65">
+                          🏠 {fmtMoney(m.pCook, currency)} · 🛍️ {fmtMoney(m.pBuy, currency)}
+                        </p>
+                        <span
+                          className={`inline-block rounded-full px-2 py-0.5 text-[0.6rem] font-extrabold ${
+                            cookWins
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-rose-500/20 text-rose-300'
+                          }`}
+                        >
+                          {cookWins
+                            ? `Вдома -${Math.round(m.ePct)}%`
+                            : `Купити -${Math.abs(Math.round(m.ePct))}%`}
+                        </span>
+                      </div>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Delete Confirmation Dialog */}
+      {confirmDeleteDish && (
+        <div
+          onClick={() => setConfirmDeleteDish(null)}
+          className="fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-5 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[320px] space-y-4 rounded-3xl border border-white/15 bg-[#120922] p-5 text-center shadow-2xl"
+          >
+            <p className="text-2xl">🗑️</p>
+            <div>
+              <h3 className="text-[0.98rem] font-extrabold text-white">Видалити страву?</h3>
+              <p className="mt-1 text-[0.78rem] text-white/60">
+                Ти точно хочеш видалити «{confirmDeleteDish.title}» із бази збережених страв?
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteDish(null)}
+                className="cursor-pointer rounded-2xl border border-white/15 bg-white/[0.06] py-2.5 text-[0.78rem] font-bold text-white/85 hover:bg-white/10"
+              >
+                Скасувати
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleDeleteDish(confirmDeleteDish.id);
+                  setConfirmDeleteDish(null);
+                }}
+                className="cursor-pointer rounded-2xl border border-rose-400/50 bg-rose-500/25 py-2.5 text-[0.78rem] font-extrabold text-rose-200 hover:bg-rose-500/35"
+              >
+                Видалити
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </motion.div>
+  );
+}

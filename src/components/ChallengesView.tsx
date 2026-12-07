@@ -5,8 +5,11 @@ import {
   ChallengeDifficulty,
   LifeChallenge
 } from '../data/lifeChallenges';
-import { ALL_300_CHALLENGES } from '../data/challenges300';
+import { ALL_300_CHALLENGES, ALL_300_SKILL_NODES } from '../data/challenges300';
+import { SkillNode } from '../data/skillTreeData';
 import { LifeSkillTreeView } from './LifeSkillTreeView';
+import { VoiceRecorderWidget } from './VoiceRecorderWidget';
+import { addMemoriesToArchive } from '../utils/memoryArchive';
 
 interface ChallengesViewProps {
   initialOpenQuestId?: string | null;
@@ -25,6 +28,7 @@ interface ChallengesViewProps {
 interface ChallengeProgressEntry {
   completed: boolean;
   completedDate?: string;
+  pendingReviewUntil?: number;
   note?: string;
   photoDataUrl?: string;
 }
@@ -42,19 +46,19 @@ const DIFFICULTY_STYLES: Record<
     badge: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-300',
     label: 'Beginner',
     xp: 50,
-    time: 100
+    time: 15
   },
   Intermediate: {
     badge: 'border-amber-400/50 bg-amber-500/15 text-amber-300',
     label: 'Intermediate',
     xp: 150,
-    time: 300
+    time: 35
   },
   Hardcore: {
     badge: 'border-rose-500/70 bg-rose-500/20 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.35)]',
     label: 'Hardcore',
     xp: 400,
-    time: 1000
+    time: 120
   }
 };
 
@@ -91,6 +95,13 @@ export function ChallengesView({
     false
   ]);
   const [verifyNote, setVerifyNote] = useState('');
+  const [verifyPhotos, setVerifyPhotos] = useState<string[]>([]);
+  const [verifyVideos, setVerifyVideos] = useState<string[]>([]);
+  const [verifyAudios, setVerifyAudios] = useState<string[]>([]);
+  const [showVerifyVoice, setShowVerifyVoice] = useState(false);
+  const [limitNotice, setLimitNotice] = useState<string | null>(null);
+  const [rewardBanner, setRewardBanner] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('Усі теми');
@@ -99,6 +110,7 @@ export function ChallengesView({
   const [activeTags, setActiveTags] = useState<string[]>([]);
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
   const [expandedDiaryId, setExpandedDiaryId] = useState<number | null>(null);
+  const [expandedGuideId, setExpandedGuideId] = useState<number | null>(null);
 
   // Add custom challenge modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -110,6 +122,25 @@ export function ChallengesView({
   const [newTags, setNewTags] = useState<string[]>(['#на_один_вечір']);
 
   const cardRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const topAnchorRef = useRef<HTMLDivElement | null>(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    if (viewMode !== 'list') {
+      setShowScrollTop(false);
+      return;
+    }
+    const handleScroll = (e: Event) => {
+      const target = e.target as HTMLElement | Document | Window | null;
+      let y = window.scrollY || document.documentElement.scrollTop || 0;
+      if (target && 'scrollTop' in target && typeof target.scrollTop === 'number') {
+        y = Math.max(y, target.scrollTop);
+      }
+      setShowScrollTop(y > 320);
+    };
+    window.addEventListener('scroll', handleScroll, true);
+    return () => window.removeEventListener('scroll', handleScroll, true);
+  }, [viewMode]);
 
   useEffect(() => {
     try {
@@ -200,36 +231,219 @@ export function ChallengesView({
       }));
       return;
     }
+
+    // Anti-cheat quota check: Beginner 2/day, Intermediate 1/day, Hardcore 1/week
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+    const weekAgoMs = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+    let sameDiffCount = 0;
+    for (const c of allChallenges) {
+      if (c.difficulty !== challenge.difficulty) continue;
+      const entry = progress[c.id];
+      if (!entry?.completed || !entry.completedDate) continue;
+      if (challenge.difficulty === 'Hardcore') {
+        if (new Date(entry.completedDate).getTime() >= weekAgoMs) sameDiffCount += 1;
+      } else if (entry.completedDate === todayStr) {
+        sameDiffCount += 1;
+      }
+    }
+
+    const maxAllowed =
+      challenge.difficulty === 'Beginner' ? 2 : 1;
+    if (sameDiffCount >= maxAllowed) {
+      const msg =
+        challenge.difficulty === 'Beginner'
+          ? 'Ліміт простих місій: максимум 2 на день. Повертайся завтра!'
+          : challenge.difficulty === 'Intermediate'
+            ? 'Ліміт середніх місій: максимум 1 на день. Повертайся завтра!'
+            : 'Ліміт складних (Hardcore) місій: максимум 1 на тиждень.';
+      setLimitNotice(msg);
+      window.setTimeout(() => setLimitNotice(null), 3200);
+      return;
+    }
+
     setVerifyChecks([false, false, false]);
     setVerifyNote('');
+    setVerifyPhotos([]);
+    setVerifyVideos([]);
+    setVerifyAudios([]);
+    setShowVerifyVoice(false);
     setVerifyingChallenge(challenge);
   };
+
+  useEffect(() => {
+    const hasPending = Object.values(progress).some(
+      (p) => !p.completed && p.pendingReviewUntil && p.pendingReviewUntil > 0
+    );
+    if (!hasPending) return;
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setNowMs(now);
+      const readyIds = Object.entries(progress)
+        .filter(([, p]) => !p.completed && p.pendingReviewUntil && now >= p.pendingReviewUntil)
+        .map(([k]) => Number(k));
+      if (readyIds.length === 0) return;
+
+      setProgress((prev) => {
+        const next = { ...prev };
+        readyIds.forEach((cid) => {
+          next[cid] = { ...next[cid], completed: true, pendingReviewUntil: undefined };
+        });
+        return next;
+      });
+
+      readyIds.forEach((cid) => {
+        const ch = allChallenges.find((x) => x.id === cid);
+        if (!ch) return;
+        const reward = DIFFICULTY_STYLES[ch.difficulty];
+        onClaimReward?.(reward.xp, reward.time);
+        try {
+          const rawTree = localStorage.getItem('tc3_skill_tree_completed_v4_web');
+          const treeCompleted: string[] = rawTree ? JSON.parse(rawTree) : ['hub'];
+          const nodeId = `c-${cid}`;
+          if (!treeCompleted.includes(nodeId)) {
+            treeCompleted.push(nodeId);
+            localStorage.setItem('tc3_skill_tree_completed_v4_web', JSON.stringify(treeCompleted));
+          }
+          onQuestCompleted?.(nodeId);
+        } catch {
+          // ignore
+        }
+        const msg = `🎉 Все супер! Ваше завдання «${ch.title}» успішно пройшло перевірку — отримуйте нагороду: +${reward.xp} XP та +${reward.time} $TIME!`;
+        setRewardBanner(msg);
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          try {
+            new Notification('TIME CAPITAL · Завдання перевірено!', { body: msg });
+          } catch {
+            // ignore
+          }
+        }
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [progress, allChallenges, onClaimReward, onQuestCompleted]);
 
   const handleConfirmChallengeVerification = () => {
     if (!verifyingChallenge) return;
     const allChecked = verifyChecks[0] && verifyChecks[1] && verifyChecks[2];
-    if (!allChecked || verifyNote.trim().length < 5) return;
+    const hasMediaProof =
+      verifyPhotos.length > 0 || verifyVideos.length > 0 || verifyAudios.length > 0;
+    if (!allChecked || verifyNote.trim().length < 5 || !hasMediaProof) return;
 
     const todayStr = new Date().toISOString().slice(0, 10);
+    const reviewUntil = Date.now() + 5 * 60 * 1000;
+    setNowMs(Date.now());
     setProgress((prev) => ({
       ...prev,
       [verifyingChallenge.id]: {
         ...prev[verifyingChallenge.id],
-        completed: true,
+        completed: false,
         completedDate: todayStr,
-        note: verifyNote.trim()
+        pendingReviewUntil: reviewUntil,
+        note: verifyNote.trim(),
+        photoDataUrl: verifyPhotos[0] || prev[verifyingChallenge.id]?.photoDataUrl
       }
     }));
 
-    const reward = DIFFICULTY_STYLES[verifyingChallenge.difficulty];
-    onClaimReward?.(reward.xp, reward.time);
+    // Archive all unlimited photos, videos & voice memos into «Історія»
+    if (verifyPhotos.length > 0 || verifyVideos.length > 0 || verifyAudios.length > 0) {
+      const mems: Parameters<typeof addMemoriesToArchive>[0] = [];
+      verifyPhotos.forEach((url) =>
+        mems.push({
+          mediaType: 'photo',
+          mediaUrl: url,
+          source: 'challenge',
+          sourceTitle: verifyingChallenge.title,
+          category: verifyingChallenge.category,
+          reflection: verifyNote.trim()
+        })
+      );
+      verifyVideos.forEach((url) =>
+        mems.push({
+          mediaType: 'video',
+          mediaUrl: url,
+          source: 'challenge',
+          sourceTitle: verifyingChallenge.title,
+          category: verifyingChallenge.category,
+          reflection: verifyNote.trim()
+        })
+      );
+      verifyAudios.forEach((url) =>
+        mems.push({
+          mediaType: 'audio',
+          mediaUrl: url,
+          source: 'challenge',
+          sourceTitle: verifyingChallenge.title,
+          category: verifyingChallenge.category,
+          reflection: verifyNote.trim()
+        })
+      );
+      addMemoriesToArchive(mems);
+    }
+
     setExpandedDiaryId(verifyingChallenge.id);
     setVerifyingChallenge(null);
   };
 
+  const getAvailableUncompletedIds = () => {
+    let treeCompleted: string[] = ['hub'];
+    try {
+      const raw = localStorage.getItem('tc3_skill_tree_completed_v4_web');
+      if (raw) treeCompleted = JSON.parse(raw);
+    } catch {
+      // ignore
+    }
+    const doneSet = new Set<string>(treeCompleted);
+    Object.entries(progress).forEach(([idStr, entry]) => {
+      if (entry?.completed) doneSet.add(`c-${idStr}`);
+    });
+    doneSet.add('hub');
+
+    const availableIds = new Set<number>();
+    for (const node of ALL_300_SKILL_NODES) {
+      if (node.id === 'hub') continue;
+      if (doneSet.has(node.id)) continue;
+      const isUnlocked = node.parentIds.some((pid) => doneSet.has(pid));
+      if (isUnlocked) {
+        const numId = Number(node.id.replace(/\D/g, ''));
+        if (Number.isFinite(numId) && numId > 0) availableIds.add(numId);
+      }
+    }
+    // Custom challenges are always available if not completed
+    for (const c of customChallenges) {
+      if (!progress[c.id]?.completed) availableIds.add(c.id);
+    }
+    return availableIds;
+  };
+
+  const handleOpenNodeInList = (node: SkillNode) => {
+    const numId = Number(node.id.replace(/\D/g, ''));
+    const target =
+      allChallenges.find((c) => c.id === numId) ||
+      allChallenges.find((c) => c.title.toLowerCase() === node.title.toLowerCase());
+
+    setViewMode('list');
+    if (!target) return;
+
+    setSelectedCategory('Усі теми');
+    setSelectedDifficulty('Всі');
+    setSelectedStatus('Всі');
+    setActiveTags([]);
+    setSearch('');
+    setHighlightedId(target.id);
+
+    setTimeout(() => {
+      cardRefs.current[target.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
+  };
+
   const handleRandomChallenge = () => {
-    const pool = filteredChallenges.filter((c) => !progress[c.id]?.completed);
-    const source = pool.length > 0 ? pool : allChallenges.filter((c) => !progress[c.id]?.completed);
+    const availableIds = getAvailableUncompletedIds();
+    const isAvailableAndNotDone = (c: LifeChallenge) =>
+      !progress[c.id]?.completed && (availableIds.size === 0 || availableIds.has(c.id));
+
+    const pool = filteredChallenges.filter(isAvailableAndNotDone);
+    const source = pool.length > 0 ? pool : allChallenges.filter(isAvailableAndNotDone);
     if (source.length === 0) return;
 
     const pick = source[Math.floor(Math.random() * source.length)];
@@ -290,7 +504,7 @@ export function ChallengesView({
   };
 
   return (
-    <div className="flex flex-col gap-3.5 pb-6">
+    <div ref={topAnchorRef} className="flex flex-col gap-3.5 pb-6">
       {/* Header + Mode Switcher */}
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[1.18rem] font-extrabold tracking-tight text-white">
@@ -306,6 +520,25 @@ export function ChallengesView({
           </button>
         )}
       </div>
+
+      {rewardBanner && (
+        <div className="flex items-start justify-between gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-500/20 px-3.5 py-2.5 text-[0.76rem] font-bold text-emerald-100">
+          <span>{rewardBanner}</span>
+          <button
+            type="button"
+            onClick={() => setRewardBanner(null)}
+            className="shrink-0 cursor-pointer text-xs text-emerald-200/75 hover:text-white"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {limitNotice && (
+        <div className="rounded-2xl border border-amber-400/45 bg-amber-500/15 px-3.5 py-2.5 text-center text-[0.76rem] font-bold text-amber-200">
+          ⏳ {limitNotice}
+        </div>
+      )}
 
       {/* Mode Switcher: RPG Skill Tree vs List */}
       <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-1">
@@ -338,6 +571,7 @@ export function ChallengesView({
           initialOpenQuestId={initialOpenQuestId}
           onClearInitialQuest={onClearInitialQuest}
           onClaimReward={onClaimReward}
+          onOpenInList={handleOpenNodeInList}
           onQuestCompleted={onQuestCompleted}
           onAddToSchedule={onAddToSchedule}
         />
@@ -525,6 +759,12 @@ export function ChallengesView({
           filteredChallenges.map((c) => {
             const entry = progress[c.id];
             const isDone = Boolean(entry?.completed);
+            const pendingSecLeft =
+              !isDone && entry?.pendingReviewUntil
+                ? Math.max(0, Math.ceil((entry.pendingReviewUntil - nowMs) / 1000))
+                : 0;
+            const isPendingReview = pendingSecLeft > 0;
+            const pendingTimerStr = `${String(Math.floor(pendingSecLeft / 60)).padStart(2, '0')}:${String(pendingSecLeft % 60).padStart(2, '0')}`;
             const isHighlighted = highlightedId === c.id;
             const isDiaryOpen = expandedDiaryId === c.id;
             const diffStyle = DIFFICULTY_STYLES[c.difficulty];
@@ -541,11 +781,23 @@ export function ChallengesView({
                     ? 'border-amber-300/85 bg-amber-950/25 shadow-[0_0_28px_rgba(245,158,11,0.4)]'
                     : isDone
                       ? 'border-emerald-400/45 bg-emerald-950/20'
-                      : c.difficulty === 'Hardcore'
-                        ? 'border-rose-500/35 bg-[#150818]/80 hover:border-rose-400/60'
-                        : 'border-white/12 bg-[#110822]/75 hover:border-purple-400/45'
+                      : isPendingReview
+                        ? 'border-amber-400/55 bg-amber-950/20'
+                        : c.difficulty === 'Hardcore'
+                          ? 'border-rose-500/35 bg-[#150818]/80 hover:border-rose-400/60'
+                          : 'border-white/12 bg-[#110822]/75 hover:border-purple-400/45'
                 }`}
               >
+                {isPendingReview && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-[0.72rem] font-bold text-amber-200">
+                    <span>
+                      ⏳ Ми перевіряємо ваше підтвердження. Якщо все добре — завдання стане зеленим!
+                    </span>
+                    <span className="shrink-0 rounded-full border border-amber-400/40 bg-amber-500/20 px-2 py-0.5 text-[0.62rem] font-extrabold text-amber-300">
+                      На перевірці
+                    </span>
+                  </div>
+                )}
                 {/* Top Meta Row */}
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-[0.66rem] font-extrabold uppercase tracking-wider text-purple-300/85">
@@ -576,6 +828,60 @@ export function ChallengesView({
                     <p className="mt-1 text-[0.76rem] leading-relaxed text-white/65">
                       {c.description}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedGuideId((prev) => (prev === c.id ? null : c.id))
+                      }
+                      className="mt-1.5 inline-flex cursor-pointer items-center gap-1 text-[0.7rem] font-extrabold text-purple-300 hover:text-purple-200"
+                    >
+                      {expandedGuideId === c.id
+                        ? '▾ Сховати детальний гайд'
+                        : '▸ Детальніше: як виконати та що зарахується'}
+                    </button>
+
+                    {expandedGuideId === c.id && (
+                      <div className="mt-2.5 space-y-2 rounded-2xl border border-purple-400/25 bg-black/35 p-3 text-[0.73rem] leading-relaxed text-white/75">
+                        <div>
+                          <p className="text-[0.68rem] font-extrabold uppercase tracking-wider text-purple-300">
+                            🎯 Контекст і мета
+                          </p>
+                          <p className="mt-0.5">
+                            {c.description} Це завдання розвиває напрямок «{c.category}» та відкриває
+                            доступ до наступних гілок і перехідних мостів у Дереві навичок.
+                          </p>
+                        </div>
+
+                        <div>
+                          <p className="text-[0.68rem] font-extrabold uppercase tracking-wider text-purple-300">
+                            📋 Покроковий план
+                          </p>
+                          <ol className="mt-0.5 list-decimal space-y-1 pl-4 text-white/70">
+                            <li>
+                              <strong>Підготовка:</strong> виділи орієнтовно {c.estimatedTime} без
+                              відволікань і підготуй усе необхідне для «{c.title}».
+                            </li>
+                            <li>
+                              <strong>Практика:</strong> виконай головну умову завдання повністю,
+                              без скорочень і халтури.
+                            </li>
+                            <li>
+                              <strong>Підтвердження:</strong> зроби фото, коротке відео або запиши
+                              голосовий відгук та опиши враження у щоденнику.
+                            </li>
+                          </ol>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2 text-[0.68rem]">
+                          <span className="font-bold text-emerald-300">
+                            🏆 Нагорода: +{diffStyle.xp} XP · +{diffStyle.time} $TIME
+                          </span>
+                          <span className="text-white/50">
+                            Статус: перевірка підтвердження модератором
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <button
@@ -869,27 +1175,199 @@ export function ChallengesView({
                 );
               })}
 
-              <input
-                type="text"
+              <textarea
+                rows={4}
                 value={verifyNote}
                 onChange={(e) => setVerifyNote(e.target.value)}
-                placeholder="Опиши коротко результат / враження (мін. 5 симв.)..."
-                className="w-full rounded-xl border border-white/12 bg-black/50 px-3 py-2 text-[0.76rem] text-white placeholder:text-white/35 focus:border-amber-400/60 focus:outline-none"
+                placeholder="Опиши результат, емоції та враження від виклику (мін. 5 симв.)..."
+                className="min-h-[104px] w-full resize-none rounded-2xl border border-white/12 bg-black/50 p-3 text-[0.8rem] leading-relaxed text-white placeholder:text-white/35 focus:border-purple-400/60 focus:outline-none"
               />
+
+              {/* Unlimited Media Attachments (Camera / Gallery / Video / Voice) */}
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-2 text-[0.72rem] font-bold text-white/85 hover:bg-white/[0.08]">
+                    <span>📷 Зробити фото</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setVerifyPhotos((prev) => [...prev, reader.result as string]);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-2 text-[0.72rem] font-bold text-white/85 hover:bg-white/[0.08]">
+                    <span>🖼️ Фото ({verifyPhotos.length})</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        files.forEach((file) => {
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            if (typeof reader.result === 'string') {
+                              setVerifyPhotos((prev) => [...prev, reader.result as string]);
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        });
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-2 text-[0.72rem] font-bold text-white/85 hover:bg-white/[0.08]">
+                    <span>🎥 Відео ({verifyVideos.length})</span>
+                    <input
+                      type="file"
+                      accept="video/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        files.forEach((file) => {
+                          const url = URL.createObjectURL(file);
+                          setVerifyVideos((prev) => [...prev, url]);
+                        });
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowVerifyVoice((v) => !v)}
+                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[0.72rem] font-bold transition ${
+                      showVerifyVoice
+                        ? 'border-purple-400/60 bg-purple-500/25 text-white'
+                        : 'border-white/12 bg-white/[0.04] text-white/85 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <span>🎙️ Аудіо ({verifyAudios.length})</span>
+                  </button>
+                </div>
+
+                {showVerifyVoice && (
+                  <VoiceRecorderWidget
+                    audioUrl={null}
+                    onChangeAudio={(url) => {
+                      if (url) {
+                        setVerifyAudios((prev) => [...prev, url]);
+                        setShowVerifyVoice(false);
+                      }
+                    }}
+                  />
+                )}
+
+                {verifyPhotos.length > 0 && (
+                  <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                    {verifyPhotos.map((src, idx) => (
+                      <div key={idx} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/15">
+                        <img src={src} alt="" className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setVerifyPhotos((p) => p.filter((_, i) => i !== idx))}
+                          className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/75 text-[0.55rem] text-white"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {verifyVideos.length > 0 && (
+                  <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                    {verifyVideos.map((src, idx) => (
+                      <div key={idx} className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-black">
+                        <video src={src} className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setVerifyVideos((p) => p.filter((_, i) => i !== idx))}
+                          className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/75 text-[0.55rem] text-white"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {verifyAudios.length > 0 && (
+                  <div className="space-y-1.5">
+                    {verifyAudios.map((src, idx) => (
+                      <div key={idx} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5">
+                        <audio src={src} controls className="h-7 flex-1" />
+                        <button
+                          type="button"
+                          onClick={() => setVerifyAudios((p) => p.filter((_, i) => i !== idx))}
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-[0.65rem] text-white/75"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
                 disabled={
                   !(verifyChecks[0] && verifyChecks[1] && verifyChecks[2]) ||
-                  verifyNote.trim().length < 5
+                  verifyNote.trim().length < 5 ||
+                  (verifyPhotos.length === 0 &&
+                    verifyVideos.length === 0 &&
+                    verifyAudios.length === 0)
                 }
                 onClick={handleConfirmChallengeVerification}
                 className="tc-btn-primary w-full py-2.5 text-[0.8rem] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Підтвердити та зарахувати
+                {verifyPhotos.length === 0 &&
+                verifyVideos.length === 0 &&
+                verifyAudios.length === 0
+                  ? 'Додай фото, відео або аудіо для підтвердження'
+                  : 'Підтвердити та зарахувати'}
               </button>
             </motion.div>
           </motion.div>
+        )}
+      </AnimatePresence>
+      {/* Floating Scroll-to-Top button */}
+      <AnimatePresence>
+        {showScrollTop && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, scale: 0.85, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.85, y: 12 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => {
+              topAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            aria-label="Повернутись нагору"
+            className="fixed bottom-24 right-4 z-40 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#120b24]/75 text-white/90 shadow-[0_8px_24px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl transition-colors hover:border-purple-400/45 hover:bg-[#1a1033]/85 active:scale-95"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="18 15 12 9 6 15" />
+            </svg>
+          </motion.button>
         )}
       </AnimatePresence>
         </>

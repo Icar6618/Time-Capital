@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { getUserPrefs } from '../utils/userPrefs';
 
 interface StreakDetailsModalProps {
   streakDays: number;
@@ -9,6 +10,12 @@ interface StreakDetailsModalProps {
   dayOffset?: number;
   todayScheduleDoneCount?: number;
   todayQuickTasksDoneCount?: number;
+  previousStreak?: number;
+  repairAvailableUntil?: number | null;
+  timeBalance?: number;
+  onRepairStreak?: () => void;
+  onStartWager?: () => void;
+  wagerStartStreak?: number | null;
   onStartAction?: () => void;
   onClose: () => void;
 }
@@ -37,10 +44,26 @@ export function StreakDetailsModal({
   dayOffset = 0,
   todayScheduleDoneCount = 0,
   todayQuickTasksDoneCount = 0,
+  previousStreak = 0,
+  repairAvailableUntil = null,
+  timeBalance = 0,
+  onRepairStreak,
+  onStartWager,
+  wagerStartStreak = null,
   onStartAction,
   onClose
 }: StreakDetailsModalProps) {
+  const SHOW_SOCIAL_MVP = false;
+  const teamStreaksEnabled = SHOW_SOCIAL_MVP && getUserPrefs().teamStreaks;
   const [tab, setTab] = useState<'yours' | 'friends'>('yours');
+  const [widgetPromoDismissed, setWidgetPromoDismissed] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem('tc3_widget_promo_dismissed') || '0') || 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [widgetHintShown, setWidgetHintShown] = useState(false);
 
   const today = useMemo(() => {
     const d = new Date();
@@ -157,31 +180,33 @@ export function StreakDetailsModal({
         </button>
       </header>
 
-      {/* Tabs: ВАШ | З ДРУЗЯМИ */}
-      <div className="grid shrink-0 grid-cols-2 border-b border-white/10 px-4">
-        <button
-          type="button"
-          onClick={() => setTab('yours')}
-          className={`cursor-pointer border-b-2 py-2.5 text-[0.76rem] font-extrabold uppercase tracking-wider transition-colors ${
-            tab === 'yours'
-              ? 'border-amber-400 text-amber-300'
-              : 'border-transparent text-white/50 hover:text-white'
-          }`}
-        >
-          Ваш
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('friends')}
-          className={`cursor-pointer border-b-2 py-2.5 text-[0.76rem] font-extrabold uppercase tracking-wider transition-colors ${
-            tab === 'friends'
-              ? 'border-purple-400 text-purple-300'
-              : 'border-transparent text-white/50 hover:text-white'
-          }`}
-        >
-          З друзями
-        </button>
-      </div>
+      {/* Tabs: ВАШ | З ДРУЗЯМИ (controlled by Параметри -> Командні відрізки) */}
+      {teamStreaksEnabled && (
+        <div className="grid shrink-0 grid-cols-2 border-b border-white/10 px-4">
+          <button
+            type="button"
+            onClick={() => setTab('yours')}
+            className={`cursor-pointer border-b-2 py-2.5 text-[0.76rem] font-extrabold uppercase tracking-wider transition-colors ${
+              tab === 'yours'
+                ? 'border-amber-400 text-amber-300'
+                : 'border-transparent text-white/50 hover:text-white'
+            }`}
+          >
+            Ваш
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('friends')}
+            className={`cursor-pointer border-b-2 py-2.5 text-[0.76rem] font-extrabold uppercase tracking-wider transition-colors ${
+              tab === 'friends'
+                ? 'border-purple-400 text-purple-300'
+                : 'border-transparent text-white/50 hover:text-white'
+            }`}
+          >
+            З друзями
+          </button>
+        </div>
+      )}
 
       {/* Content */}
       {tab === 'yours' ? (
@@ -363,6 +388,114 @@ export function StreakDetailsModal({
               </div>
             </div>
           </div>
+
+          {/* Streak Repair (48h window after broken streak) */}
+          {streakDays === 0 &&
+            previousStreak > 0 &&
+            repairAvailableUntil &&
+            repairAvailableUntil > Date.now() && (
+              <div className="tc-card space-y-2.5 border-rose-400/45 bg-rose-950/30 p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-[0.82rem] font-extrabold text-rose-200">
+                    🩹 Відновлення серії ({previousStreak} дн.)
+                  </p>
+                  <span className="rounded-full bg-rose-500/20 px-2 py-0.5 font-mono text-[0.62rem] font-bold text-rose-200">
+                    48 год
+                  </span>
+                </div>
+                <p className="text-[0.74rem] text-white/70">
+                  Ти ще можеш повернути втрачену серію з {previousStreak} дн. за 400 $TIME!
+                </p>
+                <button
+                  type="button"
+                  disabled={timeBalance < 400}
+                  onClick={() => onRepairStreak?.()}
+                  className="w-full cursor-pointer rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-2.5 font-mono text-[0.76rem] font-black text-black disabled:opacity-40"
+                >
+                  {timeBalance >= 400
+                    ? '🔥 Відновити за 400 $TIME'
+                    : `Потрібно 400 $TIME (є ${timeBalance})`}
+                </button>
+              </div>
+            )}
+
+          {/* Streak Wager (50 -> 100 $TIME for 7 days) */}
+          <div className="tc-card space-y-2 border-amber-400/30 bg-amber-950/15 p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-[0.82rem] font-extrabold text-amber-200">
+                🎯 Ставка на 7-денну серію
+              </p>
+              <span className="font-mono text-[0.7rem] font-black text-amber-300">
+                50 → 100 $TIME
+              </span>
+            </div>
+            {wagerStartStreak !== null ? (
+              <p className="text-[0.74rem] text-emerald-300 font-bold">
+                ✓ Ставка активна! Прогрес: {Math.min(7, Math.max(0, streakDays - wagerStartStreak))}/7 днів
+              </p>
+            ) : (
+              <>
+                <p className="text-[0.72rem] text-white/60">
+                  Постав 50 $TIME, протримайся 7 днів без пропусків і забери 100 $TIME!
+                </p>
+                <button
+                  type="button"
+                  disabled={timeBalance < 50}
+                  onClick={() => onStartWager?.()}
+                  className="w-full cursor-pointer rounded-xl border border-amber-400/45 bg-amber-500/20 py-2 font-mono text-[0.74rem] font-extrabold text-amber-200 hover:bg-amber-500/30 disabled:opacity-40"
+                >
+                  Поставити 50 $TIME
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Smart Non-Spammy Home Screen Widget Promo (max 2 dismissals) */}
+          {widgetPromoDismissed < 2 && (
+            <div className="tc-card space-y-2.5 border-purple-400/35 bg-purple-950/25 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[0.82rem] font-extrabold text-white">
+                    📱 Віджет Вогника на екран телефону
+                  </p>
+                  <p className="mt-0.5 text-[0.72rem] leading-snug text-white/65">
+                    Люди з віджетом на 50% частіше тримають серію. Віджет TIME CAPITAL (2×2)
+                    автоматично змінює колір ввечері, щоб ти не забув!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = widgetPromoDismissed + 1;
+                    setWidgetPromoDismissed(next);
+                    try {
+                      localStorage.setItem('tc3_widget_promo_dismissed', String(next));
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="shrink-0 cursor-pointer text-xs text-white/45 hover:text-white"
+                  aria-label="Не зараз"
+                >
+                  ✕
+                </button>
+              </div>
+              {widgetHintShown ? (
+                <p className="rounded-xl border border-purple-400/30 bg-black/35 px-3 py-2 text-[0.7rem] text-purple-200">
+                  На головному екрані Android затисни порожнє місце → <strong>Віджети</strong> →{' '}
+                  <strong>TIME CAPITAL · Вогник (2×2)</strong>.
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setWidgetHintShown(true)}
+                  className="w-full cursor-pointer rounded-xl border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 py-2.5 text-[0.74rem] font-extrabold text-white shadow-[0_0_16px_rgba(139,92,246,0.45)] transition active:scale-95"
+                >
+                  Як додати віджет (2×2)
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Клуб наполегливих */}
           <div className="space-y-2">

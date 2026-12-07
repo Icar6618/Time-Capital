@@ -2,43 +2,106 @@ import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChestReward, ChestRewardModal } from './ChestRewardModal';
 import { ImageCropModal } from './ImageCropModal';
+import {
+  ALL_COLLECTIBLE_TIERS_BY_CATEGORY,
+  type AppLanguage,
+  type CollectibleCardTier,
+  type CollectibleCategory
+} from '../data/collectibleAwards';
+import {
+  BADGE_CATEGORY_LABELS,
+  loadTieredBadges,
+  type BadgeCategory
+} from '../data/tieredAchievements';
+import timeRegularityImg from '../assets/awards/vectors/time-regularity.jpg';
+import financeStreamsImg from '../assets/awards/vectors/finance-streams.jpg';
+import audioReportsImg from '../assets/awards/vectors/audio-reports.jpg';
+import templatesStructureImg from '../assets/awards/vectors/templates-structure.jpg';
+import ideasInsightsImg from '../assets/awards/vectors/ideas-insights.jpg';
+import mediaVisualImg from '../assets/awards/vectors/media-visual.jpg';
+import dailyMissionImg from '../assets/awards/vectors/daily-mission.jpg';
 
 export interface ProfileAchievement {
   id: string;
+  category: CollectibleCategory;
   title: string;
-  icon: string;
+  subtitle: string;
+  image: string;
   unlocked: boolean;
+  unlockedCount: number;
   progressText: string;
 }
 
 const ACHIEVEMENTS_2_0: ProfileAchievement[] = [
   {
-    id: 'first-note',
-    title: 'Перша думка',
-    icon: '✍️',
+    id: 'ideas-insights',
+    category: 'ideas',
+    title: 'Ідеї та інсайти',
+    subtitle: 'Нотатки, думки та бізнес-ідеї',
+    image: ideasInsightsImg,
     unlocked: true,
-    progressText: '1/1'
+    unlockedCount: 2,
+    progressText: '2/10'
   },
   {
-    id: 'streak-7',
-    title: '7 днів вогню',
-    icon: '🔥',
-    unlocked: false,
-    progressText: '1/7'
+    id: 'time-regularity',
+    category: 'days',
+    title: 'Час і регулярність',
+    subtitle: 'Стабільні серії днів у фокусі',
+    image: timeRegularityImg,
+    unlocked: true,
+    unlockedCount: 1,
+    progressText: '1/10'
   },
   {
-    id: 'focus-10',
-    title: 'Фокус-майстер',
-    icon: '⚡',
+    id: 'finance-streams',
+    category: 'streams',
+    title: 'Фінансові потоки',
+    subtitle: 'Облік доходів, витрат і балансу',
+    image: financeStreamsImg,
     unlocked: false,
+    unlockedCount: 1,
+    progressText: '1/10'
+  },
+  {
+    id: 'daily-mission',
+    category: 'missions',
+    title: 'Щоденні місії',
+    subtitle: 'Виконання життєвих викликів',
+    image: dailyMissionImg,
+    unlocked: false,
+    unlockedCount: 0,
     progressText: '0/10'
   },
   {
-    id: 'capital-100',
-    title: 'Капітал часу',
-    icon: '🏆',
+    id: 'templates-structure',
+    category: 'templates',
+    title: 'Структура дня',
+    subtitle: 'Ідеальний ритм і шаблони дня',
+    image: templatesStructureImg,
     unlocked: false,
-    progressText: '50/100'
+    unlockedCount: 1,
+    progressText: '1/10'
+  },
+  {
+    id: 'audio-reports',
+    category: 'audio',
+    title: 'Аудіо-звіти',
+    subtitle: 'Голосові нотатки та капсули',
+    image: audioReportsImg,
+    unlocked: false,
+    unlockedCount: 0,
+    progressText: '0/10'
+  },
+  {
+    id: 'media-visual',
+    category: 'media',
+    title: 'Медіа-архів',
+    subtitle: 'Фото та відео спогади в Історії',
+    image: mediaVisualImg,
+    unlocked: false,
+    unlockedCount: 0,
+    progressText: '0/10'
   }
 ];
 
@@ -84,6 +147,13 @@ export function ProfileModal({
   onOpenSecretAdmin
 }: ProfileModalProps) {
   const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
+  const [achievementsTab, setAchievementsTab] = useState<'cards' | 'badges'>('cards');
+  const [activeAwardVector, setActiveAwardVector] = useState<ProfileAchievement | null>(null);
+  const [cardLang, setCardLang] = useState<AppLanguage>('uk');
+  const [previewCard, setPreviewCard] = useState<{
+    tier: CollectibleCardTier;
+    unlocked: boolean;
+  } | null>(null);
   const [isChestOpen, setIsChestOpen] = useState(false);
   const [cropDraft, setCropDraft] = useState<{ src: string; mode: 'avatar' | 'banner' } | null>(
     null
@@ -418,15 +488,14 @@ export function ProfileModal({
             <h3 className="text-[0.75rem] font-extrabold uppercase tracking-widest text-white/55">
               Досягнення
             </h3>
-            <span className="flex items-center gap-1.5 text-[0.72rem] font-bold text-purple-300/80">
-              <span>1 / 4</span>
+            <span className="flex items-center text-white/40 transition-colors group-hover:text-white/75">
               <svg
-                width="14"
-                height="14"
+                width="16"
+                height="16"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.5"
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
@@ -435,24 +504,32 @@ export function ProfileModal({
             </span>
           </button>
 
-          <div className="grid grid-cols-4 gap-2">
+          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
             {ACHIEVEMENTS_2_0.map((ach) => (
-              <div
+              <button
                 key={ach.id}
-                className={`flex flex-col items-center justify-between rounded-2xl border p-2.5 text-center transition-all ${
+                type="button"
+                onClick={() => setIsAchievementsOpen(true)}
+                className={`flex w-[92px] shrink-0 cursor-pointer flex-col items-center justify-between rounded-2xl border p-2 text-center transition-all ${
                   ach.unlocked
                     ? 'border-purple-400/50 bg-purple-600/20 shadow-[0_0_18px_rgba(139,92,246,0.25)]'
-                    : 'border-white/10 bg-white/[0.03] opacity-55'
+                    : 'border-white/10 bg-white/[0.03] opacity-65'
                 }`}
               >
-                <span className="text-2xl leading-none">{ach.icon}</span>
+                <div className="h-12 w-12 overflow-hidden rounded-xl border border-white/15 bg-black/40">
+                  <img
+                    src={ach.image}
+                    alt={ach.title}
+                    className={`h-full w-full object-cover ${ach.unlocked ? '' : 'grayscale-[55%]'}`}
+                  />
+                </div>
                 <span className="mt-1.5 line-clamp-2 text-[0.62rem] font-bold leading-tight text-white">
                   {ach.title}
                 </span>
-                <span className="mt-1 font-mono text-[0.6rem] font-bold text-purple-200/80">
+                <span className="mt-1 font-mono text-[0.58rem] font-bold text-purple-200/80">
                   {ach.progressText}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         </div>
@@ -472,7 +549,13 @@ export function ProfileModal({
             <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
               <button
                 type="button"
-                onClick={() => setIsAchievementsOpen(false)}
+                onClick={() => {
+                  if (activeAwardVector) {
+                    setActiveAwardVector(null);
+                  } else {
+                    setIsAchievementsOpen(false);
+                  }
+                }}
                 aria-label="Назад"
                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/80 hover:border-purple-400/50 hover:text-white"
               >
@@ -489,51 +572,283 @@ export function ProfileModal({
                   <polyline points="15 18 9 12 15 6" />
                 </svg>
               </button>
-              <h2 className="text-[1.02rem] font-extrabold tracking-tight text-white">
-                Досягнення
+              <h2 className="truncate px-2 text-[1.02rem] font-extrabold tracking-tight text-white">
+                {activeAwardVector ? activeAwardVector.title : 'Досягнення'}
               </h2>
-              <span className="w-9 text-right font-mono text-[0.75rem] font-bold text-purple-300">
-                1/4
-              </span>
+              {activeAwardVector ? (
+                <button
+                  type="button"
+                  onClick={() => setCardLang((l) => (l === 'uk' ? 'en' : 'uk'))}
+                  className="cursor-pointer rounded-full border border-purple-400/45 bg-purple-500/20 px-2.5 py-1 font-mono text-[0.68rem] font-black text-purple-200 active:scale-95"
+                >
+                  {cardLang === 'uk' ? 'УКР' : 'EN'}
+                </button>
+              ) : (
+                <span className="w-9 text-right font-mono text-[0.75rem] font-bold text-purple-300">
+                  2/{ACHIEVEMENTS_2_0.length}
+                </span>
+              )}
             </header>
 
-            <div className="flex-1 space-y-2.5 overflow-y-auto px-4 pb-6 pt-4">
-              {ACHIEVEMENTS_2_0.map((ach) => (
-                <button
-                  key={ach.id}
-                  type="button"
-                  onClick={() => {
-                    if (ach.unlocked) setIsChestOpen(true);
-                  }}
-                  className={`tc-card flex w-full items-center justify-between gap-3 p-3.5 text-left ${
-                    ach.unlocked
-                      ? 'cursor-pointer border-purple-400/50 bg-purple-600/15 hover:bg-purple-600/25'
-                      : 'opacity-70'
-                  }`}
+            {!activeAwardVector ? (
+              <div className="flex flex-1 flex-col overflow-hidden">
+                <div className="px-4 pt-3">
+                  <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setAchievementsTab('cards')}
+                      className={`cursor-pointer rounded-xl py-2 text-[0.74rem] font-extrabold transition-all ${
+                        achievementsTab === 'cards'
+                          ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
+                          : 'text-white/55 hover:text-white'
+                      }`}
+                    >
+                      🃏 Колекційні картки
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAchievementsTab('badges')}
+                      className={`cursor-pointer rounded-xl py-2 text-[0.74rem] font-extrabold transition-all ${
+                        achievementsTab === 'badges'
+                          ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
+                          : 'text-white/55 hover:text-white'
+                      }`}
+                    >
+                      🏅 Рівневі бейджі (9)
+                    </button>
+                  </div>
+                </div>
+
+                {achievementsTab === 'cards' ? (
+                  <div className="flex-1 space-y-2.5 overflow-y-auto px-4 pb-6 pt-3">
+                    {ACHIEVEMENTS_2_0.map((ach) => (
+                      <button
+                        key={ach.id}
+                        type="button"
+                        onClick={() => setActiveAwardVector(ach)}
+                        className={`tc-card flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-colors ${
+                          ach.unlocked
+                            ? 'border-purple-400/50 bg-purple-600/15 hover:bg-purple-600/25'
+                            : 'hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-black/40">
+                            <img
+                              src={ach.image}
+                              alt={ach.title}
+                              className={`h-full w-full object-cover ${ach.unlocked ? '' : 'grayscale-[55%]'}`}
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-[0.9rem] font-extrabold text-white">{ach.title}</p>
+                            <p className="truncate text-[0.72rem] text-white/55">{ach.subtitle}</p>
+                            <p className="mt-0.5 font-mono text-[0.68rem] text-purple-200/80">
+                              Карток: {ach.unlockedCount}/
+                              {(ALL_COLLECTIBLE_TIERS_BY_CATEGORY[ach.category] || []).length}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-white/40">›</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-3">
+                    {(['discipline', 'focus', 'tasks', 'vision'] as BadgeCategory[]).map((cat) => {
+                      const badges = loadTieredBadges(streakDays).filter((b) => b.category === cat);
+                      return (
+                        <div key={cat} className="space-y-2">
+                          <h3 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-wider text-white/55">
+                            {BADGE_CATEGORY_LABELS[cat]}
+                          </h3>
+                          {badges.map((badge) => {
+                            const nextTarget =
+                              badge.tiers[badge.unlockedTier] ??
+                              badge.tiers[badge.tiers.length - 1];
+                            const nextReward =
+                              badge.rewards[badge.unlockedTier] ??
+                              badge.rewards[badge.rewards.length - 1];
+                            const pct = Math.min(
+                              100,
+                              Math.round((badge.currentValue / Math.max(1, nextTarget)) * 100)
+                            );
+                            return (
+                              <div key={badge.id} className="tc-card space-y-2 p-3.5">
+                                <div className="flex items-start justify-between gap-2.5">
+                                  <div className="flex min-w-0 items-center gap-3">
+                                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-purple-400/30 bg-purple-500/15 text-xl">
+                                      {badge.icon}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="truncate text-[0.88rem] font-extrabold text-white">
+                                        {badge.title}
+                                      </p>
+                                      <p className="text-[0.7rem] text-white/55">
+                                        {badge.description}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <span className="shrink-0 rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[0.64rem] font-black text-amber-300">
+                                    +{nextReward} $TIME
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between text-[0.68rem]">
+                                  <span className="tracking-widest text-amber-300">
+                                    {badge.tiers.map((_, i) => (i < badge.unlockedTier ? '★' : '☆')).join(' ')}
+                                  </span>
+                                  <span className="font-mono font-bold text-white/60">
+                                    {badge.currentValue} / {nextTarget}
+                                  </span>
+                                </div>
+                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                                  <div
+                                    className="h-full rounded-full bg-gradient-to-r from-purple-500 to-amber-400"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 overflow-y-auto px-4 pb-8 pt-4">
+                <div className="grid grid-cols-2 gap-3">
+                  {(ALL_COLLECTIBLE_TIERS_BY_CATEGORY[activeAwardVector.category] || []).map(
+                    (tier, idx) => {
+                      const isUnlocked = idx < activeAwardVector.unlockedCount;
+                      const imgSrc = cardLang === 'en' ? tier.imageUrlEn : tier.imageUrlUk;
+                      const title = cardLang === 'en' ? tier.titleEn : tier.titleUk;
+                      const badge = cardLang === 'en' ? tier.badgeTextEn : tier.badgeTextUk;
+
+                      return (
+                        <button
+                          key={tier.id}
+                          type="button"
+                          onClick={() => setPreviewCard({ tier, unlocked: isUnlocked })}
+                          className={`group relative overflow-hidden rounded-2xl border text-left transition active:scale-[0.98] ${
+                            isUnlocked
+                              ? 'border-purple-400/55 bg-purple-950/35 shadow-[0_0_20px_rgba(168,85,247,0.28)]'
+                              : 'border-white/10 bg-white/[0.03]'
+                          }`}
+                        >
+                          <div className="relative aspect-[3/4] w-full overflow-hidden bg-black/50">
+                            <img
+                              src={imgSrc}
+                              alt={title}
+                              loading="lazy"
+                              className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+                                isUnlocked ? '' : 'brightness-50 grayscale'
+                              }`}
+                            />
+                            <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[0.62rem] font-black text-purple-200 backdrop-blur-sm">
+                              {tier.rankLabel}
+                            </span>
+                            {!isUnlocked && (
+                              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/35">
+                                <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/70 text-lg">
+                                  🔒
+                                </span>
+                                <span className="mt-1.5 rounded-full bg-black/75 px-2 py-0.5 text-[0.62rem] font-bold text-white/80">
+                                  {badge}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                          <div className="p-2.5">
+                            <p className="truncate text-[0.78rem] font-extrabold text-white">
+                              {title}
+                            </p>
+                            <p className="mt-0.5 font-mono text-[0.66rem] font-bold text-amber-300">
+                              +{tier.rewardTime} $TIME
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Full Card Lightbox Preview */}
+            <AnimatePresence>
+              {previewCard && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setPreviewCard(null)}
+                  className="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 p-5 backdrop-blur-md"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/40 text-2xl">
-                      {ach.icon}
-                    </span>
-                    <div>
-                      <p className="text-[0.92rem] font-extrabold text-white">{ach.title}</p>
-                      <p className="font-mono text-[0.72rem] text-purple-200/75">
-                        Прогрес: {ach.progressText}
+                  <motion.div
+                    initial={{ scale: 0.92, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.92, opacity: 0 }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-[330px] overflow-hidden rounded-3xl border border-purple-400/45 bg-[#120922] shadow-2xl"
+                  >
+                    <div className="relative aspect-[3/4] w-full bg-black">
+                      <img
+                        src={
+                          cardLang === 'en'
+                            ? previewCard.tier.imageUrlEn
+                            : previewCard.tier.imageUrlUk
+                        }
+                        alt={
+                          cardLang === 'en'
+                            ? previewCard.tier.titleEn
+                            : previewCard.tier.titleUk
+                        }
+                        className={`h-full w-full object-cover ${
+                          previewCard.unlocked ? '' : 'brightness-50 grayscale'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setCardLang((l) => (l === 'uk' ? 'en' : 'uk'))}
+                        className="absolute left-3 top-3 cursor-pointer rounded-full border border-white/25 bg-black/70 px-3 py-1 font-mono text-[0.7rem] font-black text-white backdrop-blur-md"
+                      >
+                        {cardLang === 'uk' ? 'УКР → EN' : 'EN → УКР'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewCard(null)}
+                        className="absolute right-3 top-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/70 text-white"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <div className="space-y-1.5 p-4 text-center">
+                      <p className="text-[1rem] font-black text-white">
+                        {cardLang === 'en'
+                          ? previewCard.tier.titleEn
+                          : previewCard.tier.titleUk}
+                      </p>
+                      <p className="text-[0.76rem] text-white/65">
+                        {cardLang === 'en'
+                          ? previewCard.tier.subtitleEn
+                          : previewCard.tier.subtitleUk}
+                      </p>
+                      <p className="pt-1 font-mono text-[0.78rem] font-extrabold text-amber-300">
+                        {previewCard.unlocked
+                          ? `✓ Розблоковано · +${previewCard.tier.rewardTime} $TIME`
+                          : `🔒 Заблоковано · ${
+                              cardLang === 'en'
+                                ? previewCard.tier.badgeTextEn
+                                : previewCard.tier.badgeTextUk
+                            }`}
                       </p>
                     </div>
-                  </div>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[0.66rem] font-extrabold uppercase ${
-                      ach.unlocked
-                        ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'bg-white/10 text-white/50'
-                    }`}
-                  >
-                    {ach.unlocked ? 'Отримано' : 'У процесі'}
-                  </span>
-                </button>
-              ))}
-            </div>
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
             <AnimatePresence>
         {isChestOpen && (
           <ChestRewardModal

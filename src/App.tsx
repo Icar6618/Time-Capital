@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import {
+  applyMotionPreference,
+  getDailyMotivation,
+  getUserPrefs,
+  playAppSound,
+  PREFS_CHANGED_EVENT,
+  triggerHaptic,
+  type UserPrefs
+} from './utils/userPrefs';
 import { TopBar } from './components/TopBar';
 import { BottomNav, MainTabId } from './components/BottomNav';
 import { DayBalanceCard } from './components/DayBalanceCard';
@@ -23,6 +32,14 @@ import {
 import { TimeCapsuleModal } from './components/TimeCapsuleModal';
 import { HistoryAlbumModal } from './components/HistoryAlbumModal';
 import { StartupCalculatorsModal } from './components/StartupCalculatorsModal';
+import { TimeStoreModal } from './components/TimeStoreModal';
+import { CookVsBuyModal } from './components/CookVsBuyModal';
+import { ChestRewardModal } from './components/ChestRewardModal';
+import {
+  getStreakWidgetVisual,
+  syncNativeStreakWidget
+} from './utils/streakWidgetState';
+import { incrementTieredBadge } from './data/tieredAchievements';
 import { TimersModal } from './components/TimersModal';
 import { AdminQuickRoute, SecretAdminModal } from './components/SecretAdminModal';
 import OnboardingApp, { OnboardingResult } from '../onboarding/src/App';
@@ -44,8 +61,42 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<MainTabId>('home');
   const [tabHistory, setTabHistory] = useState<MainTabId[]>(['home']);
 
+  const [userPrefs, setUserPrefs] = useState<UserPrefs>(() => getUserPrefs());
+
+  useEffect(() => {
+    applyMotionPreference(userPrefs.animations);
+    const onPrefsChanged = (e: Event) => {
+      const detail = (e as CustomEvent<UserPrefs>).detail;
+      const next = detail ?? getUserPrefs();
+      setUserPrefs(next);
+      applyMotionPreference(next.animations);
+    };
+    window.addEventListener(PREFS_CHANGED_EVENT, onPrefsChanged);
+
+    // Global button click sound across the entire app
+    let lastSoundTs = 0;
+    const onGlobalPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const interactive = target.closest('button, [role="button"], label');
+      if (!interactive) return;
+      const now = Date.now();
+      if (now - lastSoundTs < 45) return;
+      lastSoundTs = now;
+      playAppSound('tap');
+    };
+    document.addEventListener('pointerdown', onGlobalPointerDown, true);
+
+    return () => {
+      window.removeEventListener(PREFS_CHANGED_EVENT, onPrefsChanged);
+      document.removeEventListener('pointerdown', onGlobalPointerDown, true);
+    };
+  }, []);
+
   const navigateTab = (next: MainTabId) => {
     if (next === activeTab) return;
+    playAppSound('tap');
+    triggerHaptic('light');
     setTabHistory((prev) => [...prev.slice(-15), next]);
     setActiveTab(next);
     window.history.pushState({ tcNav: true }, '');
@@ -85,6 +136,8 @@ export default function App() {
   );
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isStartupCalcOpen, setIsStartupCalcOpen] = useState(false);
+  const [isTimeStoreOpen, setIsTimeStoreOpen] = useState(false);
+  const [isCookVsBuyOpen, setIsCookVsBuyOpen] = useState(false);
   const [isTimeCapsuleOpen, setIsTimeCapsuleOpen] = useState(
     () => new URLSearchParams(window.location.search).get('open') === 'time-capsule'
   );
@@ -190,6 +243,18 @@ export default function App() {
   const [dayOffset, setDayOffset] = useState(0);
   const [todayScheduleDoneCount, setTodayScheduleDoneCount] = useState(0);
   const [todayQuickTasksDoneCount, setTodayQuickTasksDoneCount] = useState(0);
+  const [todayXpEarned, setTodayXpEarned] = useState(0);
+  const [claimedDailyCases, setClaimedDailyCases] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(`tc3_daily_cases_${new Date().toISOString().slice(0, 10)}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [activeCaseRewardId, setActiveCaseRewardId] = useState<string | null>(null);
+  const [earlyBirdUnlocked, setEarlyBirdUnlocked] = useState(false);
+  const [nightOwlUnlocked, setNightOwlUnlocked] = useState(false);
   const [scheduledQuestTasks, setScheduledQuestTasks] = useState<
     {
       id: string;
@@ -204,23 +269,157 @@ export default function App() {
   const [pendingQuestNodeId, setPendingQuestNodeId] = useState<string | null>(null);
   const [targetScheduleWeekOffset, setTargetScheduleWeekOffset] = useState<number | null>(null);
   const [streakCelebrationDay, setStreakCelebrationDay] = useState<number | null>(null);
+  const [previousStreak, setPreviousStreak] = useState<number>(0);
+  const [repairAvailableUntil, setRepairAvailableUntil] = useState<number | null>(null);
+  const [wagerStartStreak, setWagerStartStreak] = useState<number | null>(null);
+  const [isStorageHydrated, setIsStorageHydrated] = useState(false);
+
+  // Hydrate all core app state from device localStorage on startup
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('tc3_core_state_v1');
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (typeof s.firstName === 'string') setFirstName(s.firstName);
+        if (typeof s.lastName === 'string') setLastName(s.lastName);
+        if (typeof s.nickname === 'string') setNickname(s.nickname);
+        if (typeof s.email === 'string') setEmail(s.email);
+        if (typeof s.avatarUrl === 'string' || s.avatarUrl === null) setAvatarUrl(s.avatarUrl);
+        if (typeof s.bannerUrl === 'string' || s.bannerUrl === null) setBannerUrl(s.bannerUrl);
+        if (typeof s.isProfileCompleted === 'boolean') setIsProfileCompleted(s.isProfileCompleted);
+        if (typeof s.xp === 'number') setXp(s.xp);
+        if (typeof s.level === 'number') setLevel(s.level);
+        if (typeof s.timeBalance === 'number') setTimeBalance(s.timeBalance);
+        if (typeof s.streakDays === 'number') setStreakDays(s.streakDays);
+        if (typeof s.freezes === 'number') setFreezes(s.freezes);
+        if (Array.isArray(s.frozenDates)) setFrozenDates(s.frozenDates);
+        if (typeof s.isTodayCompleted === 'boolean') setIsTodayCompleted(s.isTodayCompleted);
+        if (Array.isArray(s.notes)) setNotes(s.notes);
+        if (Array.isArray(s.noteTags)) setNoteTags(s.noteTags);
+        if (Array.isArray(s.quickTasks)) setQuickTasks(s.quickTasks);
+        if (Array.isArray(s.financeStreams)) setFinanceStreams(s.financeStreams);
+        if (s.homeTimeWidget) setHomeTimeWidget(s.homeTimeWidget);
+        if (Array.isArray(s.scheduledQuestTasks)) setScheduledQuestTasks(s.scheduledQuestTasks);
+      }
+    } catch {
+      // ignore corrupted storage
+    } finally {
+      setIsStorageHydrated(true);
+    }
+  }, []);
+
+  // Auto-save all core app state to device localStorage on every change
+  useEffect(() => {
+    if (!isStorageHydrated) return;
+    try {
+      localStorage.setItem(
+        'tc3_core_state_v1',
+        JSON.stringify({
+          firstName,
+          lastName,
+          nickname,
+          email,
+          avatarUrl,
+          bannerUrl,
+          isProfileCompleted,
+          xp,
+          level,
+          timeBalance,
+          streakDays,
+          freezes,
+          frozenDates,
+          isTodayCompleted,
+          notes,
+          noteTags,
+          quickTasks,
+          financeStreams,
+          homeTimeWidget,
+          scheduledQuestTasks
+        })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [
+    isStorageHydrated,
+    firstName,
+    lastName,
+    nickname,
+    email,
+    avatarUrl,
+    bannerUrl,
+    isProfileCompleted,
+    xp,
+    level,
+    timeBalance,
+    streakDays,
+    freezes,
+    frozenDates,
+    isTodayCompleted,
+    notes,
+    noteTags,
+    quickTasks,
+    financeStreams,
+    homeTimeWidget,
+    scheduledQuestTasks
+  ]);
+
+  // Sync live streak state to native Android 2x2 Home Screen Widget
+  useEffect(() => {
+    const todayNum = new Date().getDate();
+    syncNativeStreakWidget(streakDays, isTodayCompleted, frozenDates.includes(todayNum));
+  }, [streakDays, isTodayCompleted, frozenDates]);
 
   const igniteTodayStreak = () => {
     if (isTodayCompleted) return;
+    playAppSound('celebrate');
+    triggerHaptic('success');
     setIsTodayCompleted(true);
     setStreakDays((prev) => {
       const next = prev + 1;
       setStreakCelebrationDay(next);
+      // Check 7-day Streak Wager completion
+      if (wagerStartStreak !== null && next - wagerStartStreak >= 7) {
+        setTimeBalance((bal) => bal + 100);
+        setWagerStartStreak(null);
+      }
       return next;
     });
   };
 
+  const grantXp = (baseXp: number) => {
+    const mult = xp2xRemainingSec > 0 ? 2 : 1;
+    const total = baseXp * mult;
+    setXp((prev) => prev + total);
+    setTodayXpEarned((prev) => prev + total);
+    const hr = new Date().getHours();
+    if (hr < 12) setEarlyBirdUnlocked(true);
+    if (hr >= 18) setNightOwlUnlocked(true);
+  };
+
+  const recordTaskAchievement = (count = 1) => {
+    let bonus = incrementTieredBadge('productivity_machine', count);
+    const now = new Date();
+    if (now.getHours() < 9) {
+      bonus += incrementTieredBadge('early_start', 1);
+    }
+    const day = now.getDay();
+    if (day === 0 || day === 6) {
+      bonus += incrementTieredBadge('weekend_hero', 1);
+    }
+    if (bonus > 0) {
+      setTimeBalance((p) => p + bonus);
+      playAppSound('celebrate');
+    }
+  };
+
   const handleScheduleTaskCompleted = () => {
-    setTodayScheduleDoneCount((prev) => {
-      const next = prev + 1;
-      if (next >= 3) igniteTodayStreak();
-      return next;
-    });
+    playAppSound('success');
+    triggerHaptic('medium');
+    setTodayScheduleDoneCount((prev) => prev + 1);
+    grantXp(15);
+    recordTaskAchievement(1);
+    igniteTodayStreak();
   };
 
   const handleQuickTasksChange = (
@@ -232,11 +431,10 @@ export default function App() {
       const nextDone = next.filter((t) => t.done).length;
       if (nextDone > prevDone) {
         const added = nextDone - prevDone;
-        setTodayQuickTasksDoneCount((count) => {
-          const updated = count + added;
-          if (updated >= 4) igniteTodayStreak();
-          return updated;
-        });
+        setTodayQuickTasksDoneCount((count) => count + added);
+        grantXp(10 * added);
+        recordTaskAchievement(added);
+        igniteTodayStreak();
       }
       return next;
     });
@@ -268,17 +466,17 @@ export default function App() {
       if (roll < 0.45 && freezes < 2) {
         setLevelUpReward({
           newLevel: nextLevel,
-          bonusTime: nextLevel * 45,
+          bonusTime: 30,
           extraPerk: 'freeze'
         });
       } else if (roll < 0.75) {
         setLevelUpReward({
           newLevel: nextLevel,
-          bonusTime: nextLevel * 45,
+          bonusTime: 30,
           extraPerk: 'xp2x'
         });
       } else {
-        setLevelUpReward({ newLevel: nextLevel, bonusTime: nextLevel * 75 });
+        setLevelUpReward({ newLevel: nextLevel, bonusTime: 50 });
       }
     }
   }, [xp, level, freezes]);
@@ -376,6 +574,7 @@ export default function App() {
   }
 
   return (
+    <MotionConfig reducedMotion={userPrefs.animations ? 'never' : 'always'}>
     <main className="tc-screen !pt-0">
       <div className="pointer-events-none absolute left-1/2 top-1/4 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -384,6 +583,7 @@ export default function App() {
           streakDays={streakDays}
           avatarUrl={avatarUrl}
           profileTitle={fullName}
+          profileSubtitle={isProfileCompleted || avatarUrl ? '' : 'Заповніть профіль →'}
           onProfileClick={() => setIsProfileOpen(true)}
           onStreakClick={() => setIsStreakOpen(true)}
           onQuickNoteClick={() => setIsQuickNoteOpen(true)}
@@ -492,6 +692,179 @@ export default function App() {
                       {p.label}
                     </button>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {/* Live 5-State Streak Widget Card (adapts to time of day & flame status) */}
+            {(() => {
+              const todayNum = new Date().getDate();
+              const visual = getStreakWidgetVisual(
+                streakDays,
+                isTodayCompleted,
+                frozenDates.includes(todayNum)
+              );
+              return (
+                <button
+                  type="button"
+                  onClick={() => setIsStreakOpen(true)}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-3xl border p-3.5 text-left transition active:scale-[0.99] ${visual.cardCls}`}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-black/35 text-2xl">
+                      {visual.icon}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[0.88rem] font-extrabold text-white">
+                        {visual.headline}
+                      </p>
+                      <p className="mt-0.5 line-clamp-1 text-[0.72rem] text-white/65">
+                        {visual.subtext}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full border px-2.5 py-1 font-mono text-[0.72rem] font-black ${visual.badgeCls}`}
+                  >
+                    {streakDays} дн.
+                  </span>
+                </button>
+              );
+            })()}
+
+            {/* Daily Quests & Cases + Early Bird / Night Owl */}
+            <div className="tc-card space-y-3 p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-[0.68rem] font-extrabold uppercase tracking-widest text-purple-300">
+                  💼 Щоденні квести та Кейси
+                </p>
+                <span className="font-mono text-[0.68rem] font-bold text-amber-300">
+                  +{todayXpEarned} XP сьогодні
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {[
+                  {
+                    id: 'bronze',
+                    label: 'Бронзовий кейс',
+                    task: 'Виконай 1 завдання у Розкладі',
+                    cur: Math.min(1, todayScheduleDoneCount),
+                    max: 1,
+                    accent: 'text-amber-300'
+                  },
+                  {
+                    id: 'silver',
+                    label: 'Срібний кейс',
+                    task: 'Зароби 50 XP за сьогодні',
+                    cur: Math.min(50, todayXpEarned),
+                    max: 50,
+                    accent: 'text-slate-200'
+                  },
+                  {
+                    id: 'gold',
+                    label: 'Золотий кейс',
+                    task: 'Виконай 3 швидкі задачі',
+                    cur: Math.min(3, todayQuickTasksDoneCount),
+                    max: 3,
+                    accent: 'text-yellow-300'
+                  }
+                ].map((q) => {
+                  const done = q.cur >= q.max;
+                  const claimed = claimedDailyCases.includes(q.id);
+                  const pct = Math.round((q.cur / q.max) * 100);
+                  return (
+                    <div
+                      key={q.id}
+                      className="flex items-center justify-between gap-2.5 rounded-2xl border border-white/10 bg-black/30 p-2.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-[0.76rem] font-bold text-white">{q.task}</p>
+                          <span className="font-mono text-[0.66rem] font-bold text-white/55">
+                            {q.cur}/{q.max}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-purple-500 to-amber-400 transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!done || claimed}
+                        onClick={() => setActiveCaseRewardId(q.id)}
+                        className={`shrink-0 cursor-pointer rounded-xl border px-2.5 py-1.5 text-[0.68rem] font-extrabold transition ${
+                          claimed
+                            ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-300'
+                            : done
+                              ? 'border-amber-400/70 bg-gradient-to-r from-amber-500 to-orange-500 text-black shadow-lg shadow-amber-500/30 animate-pulse'
+                              : 'border-white/10 bg-white/[0.04] text-white/40'
+                        }`}
+                      >
+                        {claimed ? '✓' : '💼 Кейс'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Early Bird / Night Owl Cases */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={!earlyBirdUnlocked || claimedDailyCases.includes('early_bird')}
+                  onClick={() => setActiveCaseRewardId('early_bird')}
+                  className={`flex cursor-pointer items-center justify-between rounded-xl border px-2.5 py-2 text-left transition ${
+                    claimedDailyCases.includes('early_bird')
+                      ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
+                      : earlyBirdUnlocked
+                        ? 'border-amber-400/50 bg-amber-500/15 text-amber-100'
+                        : 'border-white/10 bg-white/[0.03] text-white/45'
+                  }`}
+                >
+                  <div>
+                    <p className="text-[0.68rem] font-extrabold">🌅 Рання пташка</p>
+                    <p className="text-[0.6rem] opacity-75">До 12:00 → 2× XP</p>
+                  </div>
+                  <span className="text-sm">💼</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!nightOwlUnlocked || claimedDailyCases.includes('night_owl')}
+                  onClick={() => setActiveCaseRewardId('night_owl')}
+                  className={`flex cursor-pointer items-center justify-between rounded-xl border px-2.5 py-2 text-left transition ${
+                    claimedDailyCases.includes('night_owl')
+                      ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
+                      : nightOwlUnlocked
+                        ? 'border-purple-400/50 bg-purple-500/20 text-purple-100'
+                        : 'border-white/10 bg-white/[0.03] text-white/45'
+                  }`}
+                >
+                  <div>
+                    <p className="text-[0.68rem] font-extrabold">🦉 Нічна сова</p>
+                    <p className="text-[0.6rem] opacity-75">Після 18:00 → 2× XP</p>
+                  </div>
+                  <span className="text-sm">💼</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Daily Motivation Card (controlled by Параметри -> Мотиваційні повідомлення) */}
+            {userPrefs.motivationalMessages && (
+              <div className="tc-card flex items-start gap-3 border-purple-400/25 bg-gradient-to-r from-purple-950/45 via-white/[0.03] to-fuchsia-950/35 p-3.5">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-purple-500/20 text-[1rem]">
+                  ✨
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[0.65rem] font-extrabold uppercase tracking-widest text-purple-300">
+                    Мотивація дня
+                  </p>
+                  <p className="mt-0.5 text-[0.78rem] font-semibold leading-snug text-white/85">
+                    {getDailyMotivation()}
+                  </p>
                 </div>
               </div>
             )}
@@ -712,11 +1085,14 @@ export default function App() {
                 setMoreItemBadges((prev) => ({ ...prev, [id]: 0 }));
               }
               if (id === 'notes') setIsNotesListOpen(true);
+              if (id === 'shop') setIsTimeStoreOpen(true);
+              if (id === 'awards') setIsProfileOpen(true);
               if (id === 'life-calendar') setIsLifeCalendarOpen(true);
               if (id === 'finance') setIsFinanceOpen(true);
               if (id === 'time-capsule') setIsTimeCapsuleOpen(true);
               if (id === 'history') setIsHistoryOpen(true);
               if (id === 'startup-calc') setIsStartupCalcOpen(true);
+              if (id === 'cook-vs-buy') setIsCookVsBuyOpen(true);
               if (id === 'timers') setIsTimersOpen(true);
             }}
           />
@@ -884,6 +1260,69 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
+        {isTimeStoreOpen && (
+          <TimeStoreModal
+            timeBalance={timeBalance}
+            freezes={freezes}
+            userName={fullName}
+            userNickname={nickname}
+            avatarUrl={avatarUrl}
+            bannerUrl={bannerUrl}
+            level={level}
+            onSpendTime={(amt) => setTimeBalance((p) => Math.max(0, p - amt))}
+            onEarnTime={(amt) => setTimeBalance((p) => p + amt)}
+            onAddFreeze={(cnt) => setFreezes((p) => Math.min(2, p + cnt))}
+            onActivateXp2x={() => setXp2xEndsAt(Date.now() + 10 * 60 * 1000)}
+            onClose={() => setIsTimeStoreOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isCookVsBuyOpen && (
+          <CookVsBuyModal
+            onDishSaved={() => {
+              grantXp(20);
+              igniteTodayStreak();
+            }}
+            onClose={() => setIsCookVsBuyOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Daily Quest / Early Bird / Night Owl Case Opening Modal */}
+      <AnimatePresence>
+        {activeCaseRewardId && (
+          <ChestRewardModal
+            initialBalance={timeBalance}
+            onClaim={(reward) => {
+              if (reward.type === 'time') {
+                setTimeBalance((p) => p + reward.amount);
+              } else if (reward.type === 'freeze') {
+                setFreezes((p) => Math.min(2, p + 1));
+              } else if (reward.type === 'xp2x') {
+                setXp2xEndsAt(Date.now() + reward.minutes * 60 * 1000);
+              }
+              if (activeCaseRewardId === 'early_bird' || activeCaseRewardId === 'night_owl') {
+                setXp2xEndsAt(Date.now() + 15 * 60 * 1000);
+              }
+              const nextClaimed = [...claimedDailyCases, activeCaseRewardId];
+              setClaimedDailyCases(nextClaimed);
+              try {
+                localStorage.setItem(
+                  `tc3_daily_cases_${new Date().toISOString().slice(0, 10)}`,
+                  JSON.stringify(nextClaimed)
+                );
+              } catch {
+                // ignore
+              }
+              setActiveCaseRewardId(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {isStartupCalcOpen && (
           <StartupCalculatorsModal onClose={() => setIsStartupCalcOpen(false)} />
         )}
@@ -929,6 +1368,26 @@ export default function App() {
             dayOffset={dayOffset}
             todayScheduleDoneCount={todayScheduleDoneCount}
             todayQuickTasksDoneCount={todayQuickTasksDoneCount}
+            previousStreak={previousStreak}
+            repairAvailableUntil={repairAvailableUntil}
+            timeBalance={timeBalance}
+            wagerStartStreak={wagerStartStreak}
+            onRepairStreak={() => {
+              if (timeBalance < 400 || previousStreak <= 0) return;
+              setTimeBalance((b) => b - 400);
+              setStreakDays(previousStreak);
+              setPreviousStreak(0);
+              setRepairAvailableUntil(null);
+              playAppSound('celebrate');
+              triggerHaptic('success');
+            }}
+            onStartWager={() => {
+              if (timeBalance < 50 || wagerStartStreak !== null) return;
+              setTimeBalance((b) => b - 50);
+              setWagerStartStreak(streakDays);
+              playAppSound('success');
+              triggerHaptic('medium');
+            }}
             onStartAction={() => setActiveTab('schedule')}
             onClose={() => setIsStreakOpen(false)}
           />
@@ -984,9 +1443,13 @@ export default function App() {
                 setFrozenDates((prev) => (prev.includes(targetDay) ? prev : [...prev, targetDay]));
                 return `❄️ День ${targetDay}-го числа заморожено! Серія збережена (${streakDays} дн.). Залишилось заморозок: ${remaining}/2.`;
               }
+              if (streakDays > 0) {
+                setPreviousStreak(streakDays);
+                setRepairAvailableUntil(Date.now() + 48 * 60 * 60 * 1000);
+              }
               setStreakDays(0);
               setFrozenDates([]);
-              return '💔 Заморозок не залишилось (0/2) — серія обнулена до 0 дн.';
+              return '💔 Заморозок не залишилось (0/2) — серія обнулена до 0 дн. Доступне відновлення (48 год)!';
             }}
             onSkipDayWithoutFreeze={() => {
               setStreakDays(0);
@@ -1001,7 +1464,7 @@ export default function App() {
               setTodayQuickTasksDoneCount(0);
               const simDate = new Date();
               simDate.setDate(simDate.getDate() + nextOffset);
-              return `📅 Наступний день (${simDate.getDate()}-те число): вогник не горить! Виконай 3 завдання в розкладі або 4 задачі, щоб запалити.`;
+              return `📅 Наступний день (${simDate.getDate()}-те число): вогник не горить! Виконай 1 будь-яку дію (задача, розклад, виклик, фінанси, капсула чи Готувати vs Купити), щоб запалити.`;
             }}
             onActivateXp2x={() => setXp2xEndsAt(Date.now() + 10 * 60 * 1000)}
             onUnlockAll={() => {
@@ -1154,5 +1617,6 @@ export default function App() {
         )}
       </AnimatePresence>
     </main>
+    </MotionConfig>
   );
 }

@@ -14,6 +14,7 @@ interface LifeSkillTreeViewProps {
   onClearInitialQuest?: () => void;
   onClaimReward?: (addXp: number, addTime: number) => void;
   onQuestCompleted?: (questNodeId: string) => void;
+  onOpenInList?: (node: SkillNode) => void;
   onAddToSchedule?: (task: {
     dateKey: string;
     title: string;
@@ -34,7 +35,7 @@ interface VerificationState {
   screenshotUrl?: string;
 }
 
-const STORAGE_NODES_KEY = 'tc3_skill_tree_nodes_v4_web';
+const STORAGE_NODES_KEY = 'tc3_skill_tree_nodes_v8_epic';
 const STORAGE_COMPLETED_KEY = 'tc3_skill_tree_completed_v4_web';
 
 const DIFFICULTY_BADGE: Record<SkillDifficulty, { cls: string; xp: number; time: number }> = {
@@ -60,6 +61,7 @@ export function LifeSkillTreeView({
   onClearInitialQuest,
   onClaimReward,
   onQuestCompleted,
+  onOpenInList,
   onAddToSchedule
 }: LifeSkillTreeViewProps) {
   const [nodes, setNodes] = useState<SkillNode[]>(() => {
@@ -574,18 +576,33 @@ export function LifeSkillTreeView({
         <div
           className="absolute left-1/2 top-1/2"
           style={{
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-            transformOrigin: '0 0'
+            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+            transformOrigin: '0 0',
+            willChange: 'transform'
           }}
         >
-          {/* SVG Edges */}
+          {/* SVG Edges (viewport-culled for 60fps mobile performance) */}
           <svg
-            width="6400"
-            height="6400"
-            viewBox="-3200 -3200 6400 6400"
-            className="pointer-events-none absolute -left-[3200px] -top-[3200px] overflow-visible"
+            width="16000"
+            height="16000"
+            viewBox="-8000 -8000 16000 16000"
+            className="pointer-events-none absolute -left-[8000px] -top-[8000px] overflow-visible"
           >
-            {edges.map(({ from, to, state }) => {
+            {edges
+              .filter(({ from, to, state }) => {
+                if (zoom < 0.22 && state === 'locked') return false;
+                const vw = (viewportRef.current?.clientWidth || 440) / 2;
+                const vh = (viewportRef.current?.clientHeight || 680) / 2;
+                const margin = 220 / Math.max(zoom, 0.15);
+                const minX = (-pan.x - vw) / zoom - margin;
+                const maxX = (-pan.x + vw) / zoom + margin;
+                const minY = (-pan.y - vh) / zoom - margin;
+                const maxY = (-pan.y + vh) / zoom + margin;
+                const fromIn = from.x >= minX && from.x <= maxX && from.y >= minY && from.y <= maxY;
+                const toIn = to.x >= minX && to.x <= maxX && to.y >= minY && to.y <= maxY;
+                return fromIn || toIn;
+              })
+              .map(({ from, to, state }) => {
               const dimmed =
                 branchFilter !== 'Усі' &&
                 to.category !== branchFilter &&
@@ -607,18 +624,25 @@ export function LifeSkillTreeView({
                   strokeWidth={state === 'completed' ? 4 : state === 'available' ? 2.5 : 1.8}
                   strokeDasharray={state === 'locked' ? '5 5' : undefined}
                   opacity={dimmed ? 0.15 : 1}
-                  style={
-                    state === 'completed'
-                      ? { filter: 'drop-shadow(0 0 8px rgba(245,158,11,0.85))' }
-                      : undefined
-                  }
                 />
               );
             })}
           </svg>
 
-          {/* RPG Nodes */}
-          {nodes.map((node) => {
+          {/* RPG Nodes (viewport-culled for 60fps mobile performance) */}
+          {nodes
+            .filter((node) => {
+              if (node.id === 'hub' || node.id === focusedNodeId) return true;
+              const vw = (viewportRef.current?.clientWidth || 440) / 2;
+              const vh = (viewportRef.current?.clientHeight || 680) / 2;
+              const margin = 220 / Math.max(zoom, 0.15);
+              const minX = (-pan.x - vw) / zoom - margin;
+              const maxX = (-pan.x + vw) / zoom + margin;
+              const minY = (-pan.y - vh) / zoom - margin;
+              const maxY = (-pan.y + vh) / zoom + margin;
+              return node.x >= minX && node.x <= maxX && node.y >= minY && node.y <= maxY;
+            })
+            .map((node) => {
             const status = getNodeStatus(node);
             const isDimmedByBranch =
               branchFilter !== 'Усі' && node.category !== branchFilter && node.id !== 'hub';
@@ -629,22 +653,26 @@ export function LifeSkillTreeView({
             const isFocused = focusedNodeId === node.id;
             const isHardcore = node.difficulty === 'Hardcore' || node.type === 'boss';
 
-            const sizeCls =
-              node.type === 'boss'
+            const isHub = node.id === 'hub';
+            const sizeCls = isHub
+              ? 'h-40 w-40'
+              : node.type === 'boss'
                 ? 'h-16 w-16'
                 : node.type === 'milestone'
                   ? 'h-12 w-12'
                   : 'h-11 w-11';
 
-            const shapeCls =
-              node.type === 'milestone'
+            const shapeCls = isHub
+              ? 'rounded-full'
+              : node.type === 'milestone'
                 ? 'rotate-45 rounded-xl'
                 : node.type === 'boss'
                   ? 'rounded-2xl'
                   : 'rounded-full';
 
-            const stateCls =
-              status === 'completed'
+            const stateCls = isHub
+              ? 'border-purple-300/80 bg-[#120922] text-amber-300 shadow-[0_0_34px_rgba(168,85,247,0.7),inset_0_0_18px_rgba(168,85,247,0.4)]'
+              : status === 'completed'
                 ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-orange-600 text-white shadow-[0_0_24px_rgba(245,158,11,0.75)]'
                 : status === 'available'
                   ? isHardcore
@@ -666,6 +694,10 @@ export function LifeSkillTreeView({
                 <button
                   type="button"
                   onClick={() => {
+                    if (node.id !== 'hub' && onOpenInList) {
+                      onOpenInList(node);
+                      return;
+                    }
                     setSelectedNode(node);
                     setFocusedNodeId(node.id);
                   }}
@@ -674,24 +706,26 @@ export function LifeSkillTreeView({
                   }`}
                 >
                   <span
-                    className={`${node.type === 'milestone' ? '-rotate-45' : ''} ${
-                      node.type === 'boss' ? 'text-2xl' : 'text-lg'
+                    className={`${node.type === 'milestone' && !isHub ? '-rotate-45' : ''} ${
+                      isHub ? 'text-5xl drop-shadow-[0_0_16px_rgba(251,191,36,0.9)]' : node.type === 'boss' ? 'text-2xl' : 'text-lg'
                     }`}
                   >
                     {status === 'locked' ? '🔒' : node.icon}
                   </span>
                 </button>
-                <span
-                  className={`mt-2 max-w-[115px] truncate rounded-full bg-black/75 px-2 py-0.5 text-center text-[0.66rem] font-bold backdrop-blur-sm ${
-                    status === 'completed'
-                      ? 'text-amber-300'
-                      : isHardcore && status === 'available'
-                        ? 'text-rose-300'
-                        : 'text-white/80'
-                  }`}
-                >
-                  {node.title}
-                </span>
+                {zoom >= 0.25 && (
+                  <span
+                    className={`mt-2 max-w-[115px] truncate rounded-full bg-black/80 px-2 py-0.5 text-center text-[0.66rem] font-bold ${
+                      status === 'completed'
+                        ? 'text-amber-300'
+                        : isHardcore && status === 'available'
+                          ? 'text-rose-300'
+                          : 'text-white/80'
+                    }`}
+                  >
+                    {node.title}
+                  </span>
+                )}
               </div>
             );
           })}

@@ -26,12 +26,6 @@ const MORE_SECTIONS: MoreSection[] = [
         title: 'Магазин $TIME',
         subtitle: 'Реклама за винагороду та розблокування слотів',
         icon: '🪙'
-      },
-      {
-        id: 'awards',
-        title: 'Нагороди',
-        subtitle: 'Твої досягнення та відзнаки',
-        icon: '🏆'
       }
     ]
   },
@@ -72,6 +66,12 @@ const MORE_SECTIONS: MoreSection[] = [
         title: 'Калькулятори для стартапів',
         subtitle: '40 фінтех-інструментів: unit-економіка, runway, беззбитковість',
         icon: '🧮'
+      },
+      {
+        id: 'cook-vs-buy',
+        title: 'Готувати vs Купити',
+        subtitle: 'Оцінка фінансової та часової вигоди домашніх страв',
+        icon: '🍳'
       }
     ]
   }

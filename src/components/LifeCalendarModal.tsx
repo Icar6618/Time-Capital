@@ -250,7 +250,15 @@ export function LifeCalendarModal({
     const currentWeekMonday = new Date(now);
     currentWeekMonday.setDate(now.getDate() - todayMonOffset);
 
-    for (const dk of scheduledDateKeys) {
+    let storedDateKeys: string[] = [];
+    try {
+      const raw = localStorage.getItem('tc3_schedule_task_dates_v1');
+      if (raw) storedDateKeys = JSON.parse(raw);
+    } catch {
+      // ignore
+    }
+    const allDateKeys = Array.from(new Set([...scheduledDateKeys, ...storedDateKeys]));
+    for (const dk of allDateKeys) {
       const d = new Date(dk);
       if (Number.isNaN(d.getTime())) continue;
       d.setHours(0, 0, 0, 0);

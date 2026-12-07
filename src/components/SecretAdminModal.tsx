@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { clearAllMediaDb } from '../utils/mediaDb';
 
 export type AdminQuickRoute =
   | 'home'
@@ -86,6 +87,26 @@ export function SecretAdminModal({
   onClose
 }: SecretAdminModalProps) {
   const [freezeTestLog, setFreezeTestLog] = useState<string | null>(null);
+  const [confirmWipe, setConfirmWipe] = useState(false);
+
+  const handleWipeAllData = () => {
+    if (!confirmWipe) {
+      setConfirmWipe(true);
+      return;
+    }
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('tc3_')) keysToRemove.push(k);
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+      clearAllMediaDb().catch(() => {});
+    } catch {
+      // ignore
+    }
+    window.location.reload();
+  };
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.96 }}
@@ -313,14 +334,27 @@ export function SecretAdminModal({
           </div>
         </div>
 
-        {/* Reset Progress */}
-        <div className="pt-1">
+        {/* Reset Progress & Full Device Wipe */}
+        <div className="space-y-2.5 pt-1">
           <button
             type="button"
             onClick={onResetAll}
             className="w-full cursor-pointer rounded-2xl border border-rose-500/45 bg-rose-500/15 py-3 text-[0.78rem] font-extrabold text-rose-200 transition-colors hover:bg-rose-500/25"
           >
             ↺ Скинути прогресію на чистий День 1 (0 XP)
+          </button>
+          <button
+            type="button"
+            onClick={handleWipeAllData}
+            className={`w-full cursor-pointer rounded-2xl border py-3 text-[0.78rem] font-black uppercase tracking-wider transition ${
+              confirmWipe
+                ? 'border-rose-400 bg-rose-600 text-white shadow-lg shadow-rose-900/50'
+                : 'border-rose-500/45 bg-rose-950/40 text-rose-200 hover:bg-rose-500/25'
+            }`}
+          >
+            {confirmWipe
+              ? '⚠️ Підтвердити: стерти ВСІ дані та перезавантажити'
+              : '🗑️ Стерти всі дані додатку'}
           </button>
         </div>
       </div>

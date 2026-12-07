@@ -1,6 +1,20 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ProfileEditModal } from './ProfileEditModal';
+import {
+  exportAllTc3BackupJson,
+  importAllTc3BackupJson
+} from '../utils/mediaDb';
+import {
+  CLICK_SOUND_OPTIONS,
+  getUserPrefs,
+  playAppSound,
+  playClickSound,
+  saveUserPrefs,
+  triggerHaptic,
+  type ClickSoundStyle,
+  type UserPrefs
+} from '../utils/userPrefs';
 
 interface SettingsModalProps {
   avatarUrl?: string | null;
@@ -18,15 +32,212 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
+const SHOW_SOCIAL_MVP = false;
+
 const ACCOUNT_ITEMS = [
   'Параметри',
   'Профіль',
+  'Синхронізація та бекап',
   'Сповіщення',
   "Зв'язані облікові записи",
   'Налаштування конфіденційності'
 ];
 
 const SUPPORT_ITEMS = ['Довідковий центр', "Зворотний зв'язок"];
+
+const PREF_ROWS: { key: Exclude<keyof UserPrefs, 'clickSound'>; label: string }[] = [
+  { key: 'soundEffects', label: 'Звукові ефекти' },
+  { key: 'vibration', label: 'Вібрація' },
+  { key: 'animations', label: 'Анімації' },
+  { key: 'motivationalMessages', label: 'Мотиваційні повідомлення' },
+  { key: 'teamStreaks', label: 'Командні відрізки' }
+];
+
+const NOTIF_STORAGE_KEY = 'tc3_notification_prefs_v2';
+const LINKED_STORAGE_KEY = 'tc3_linked_contacts_v1';
+const PRIVACY_STORAGE_KEY = 'tc3_privacy_prefs_v1';
+const PLAN_STORAGE_KEY = 'tc3_active_plan_v1';
+
+interface PrivacyPrefs {
+  dataCollection: boolean;
+  showActivityToAll: boolean;
+}
+
+const DEFAULT_PRIVACY_PREFS: PrivacyPrefs = {
+  dataCollection: true,
+  showActivityToAll: true
+};
+
+type PlanTierId = 'free' | 'plus' | 'ai_lite' | 'ai_pro';
+type BillingCycle = 'monthly' | 'yearly';
+
+interface SubscriptionPlan {
+  id: PlanTierId;
+  name: string;
+  badge: string;
+  recommended?: boolean;
+  priceMonthly: number;
+  priceYearly: number;
+  tagline: string;
+  features: { label: string; included: boolean }[];
+}
+
+const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
+  {
+    id: 'ai_pro',
+    name: 'Повна Pro AI',
+    badge: 'Максимум',
+    recommended: true,
+    priceMonthly: 49.99,
+    priceYearly: 399.99,
+    tagline: 'Безлімітний AI, голос, CFO-аналітика та 15 слотів',
+    features: [
+      { label: 'Безлімітний AI-чат (∞ запитів без обмежень)', included: true },
+      { label: 'Голосовий AI-асистент (Voice AI) у реальному часі', included: true },
+      { label: 'Глибокий AI-аналіз прогресу, серій і фінансів', included: true },
+      { label: 'Повністю без реклами +15 слотів та 3 заморозки/міс', included: true },
+      { label: 'Усі теми, фони, звуки кліку та власні шпалери', included: true }
+    ]
+  },
+  {
+    id: 'ai_lite',
+    name: 'Укорочена AI',
+    badge: 'Золота середина',
+    priceMonthly: 25.99,
+    priceYearly: 209.99,
+    tagline: 'Золота середина для фаундерів: щоденний AI + 10 слотів',
+    features: [
+      { label: 'Усе з TIME CAPITAL Plus (без реклами, теми й звуки)', included: true },
+      { label: 'AI-чат: 30 запитів щодня для планування та ідей', included: true },
+      { label: '+10 додаткових слотів у всіх розділах', included: true },
+      { label: '2 безкоштовні заморозки серії щомісяця', included: true },
+      { label: 'Голосовий AI-асистент (Voice AI)', included: false }
+    ]
+  },
+  {
+    id: 'plus',
+    name: 'TIME CAPITAL Plus',
+    badge: 'Стартовий комфорт',
+    priceMonthly: 5.99,
+    priceYearly: 44.99,
+    tagline: 'Базовий комфорт без реклами, теми, звуки й заморозки',
+    features: [
+      { label: 'Повністю без реклами у всьому застосунку', included: true },
+      { label: '+5 слотів: фін. потоки, місії, капсули й шаблони', included: true },
+      { label: '2 безкоштовні заморозки серії щомісяця', included: true },
+      { label: 'Усі преміум-теми, фони та звуки кліку відкрито', included: true },
+      { label: '6 швидких AI-підказок щодня', included: true }
+    ]
+  },
+  {
+    id: 'free',
+    name: 'Безкоштовна',
+    badge: 'Базова',
+    priceMonthly: 0,
+    priceYearly: 0,
+    tagline: 'Старт із базовими лімітами та рекламою',
+    features: [
+      { label: 'Баланс часу, фокус в 1 дотик, розклад і нотатки', included: true },
+      { label: 'Ліміт: 2 потоки, 3 місії, 1 шаблон дня', included: true },
+      { label: '2 пробні легкі AI-запити на день', included: true },
+      { label: 'Без реклами, +слоти та щомісячні заморозки', included: false }
+    ]
+  }
+];
+
+type NotifSubScreen = 'reminders' | 'friends' | 'announcements' | null;
+
+interface ChannelToggle {
+  push?: boolean;
+  email?: boolean;
+}
+
+interface DetailedNotifPrefs {
+  focusReminder: ChannelToggle;
+  autoReminders: boolean;
+  reminderTime: string;
+  freezeActivated: ChannelToggle;
+  streakSaver: ChannelToggle;
+  weeklyProgress: ChannelToggle;
+  newFriend: ChannelToggle;
+  friendActivity: ChannelToggle;
+  teamStreakInvite: ChannelToggle;
+  newsAndOffers: ChannelToggle;
+  productUpdates: ChannelToggle;
+  researchInvites: ChannelToggle;
+}
+
+const DEFAULT_NOTIF_PREFS: DetailedNotifPrefs = {
+  focusReminder: { push: true, email: true },
+  autoReminders: true,
+  reminderTime: '17:00',
+  freezeActivated: { push: true, email: true },
+  streakSaver: { push: true },
+  weeklyProgress: { email: true },
+  newFriend: { push: true, email: true },
+  friendActivity: { push: true, email: true },
+  teamStreakInvite: { push: true },
+  newsAndOffers: { push: true, email: true },
+  productUpdates: { push: true, email: true },
+  researchInvites: { email: true }
+};
+
+const NOTIF_MENU_ROWS: { id: Exclude<NotifSubScreen, null>; title: string; subtitle: string }[] = [
+  {
+    id: 'reminders',
+    title: 'Нагадування',
+    subtitle: 'Щоденні нагадування про фокус та збереження відрізка'
+  },
+  ...(SHOW_SOCIAL_MVP
+    ? [
+        {
+          id: 'friends' as const,
+          title: 'Друзі',
+          subtitle: 'Сповіщення про нових підписників і досягнення друзів'
+        }
+      ]
+    : []),
+  {
+    id: 'announcements',
+    title: 'Оголошення',
+    subtitle: 'Інформація про нові функції, пропозиції та події'
+  }
+];
+
+function ChannelIconBtn({
+  type,
+  active,
+  onClick
+}: {
+  type: 'push' | 'email';
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={type === 'push' ? 'Push-сповіщення' : 'Email-сповіщення'}
+      className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border transition-all active:scale-95 ${
+        active
+          ? 'border-purple-400/75 bg-purple-500/25 text-purple-200 shadow-[0_0_12px_rgba(168,85,247,0.4)]'
+          : 'border-white/12 bg-white/[0.03] text-white/35 hover:text-white/60'
+      }`}
+    >
+      {type === 'push' ? (
+        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="6" y="3" width="12" height="18" rx="2.5" />
+          <line x1="11" y1="17.5" x2="13" y2="17.5" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="5" width="18" height="14" rx="2.5" />
+          <polyline points="4 7 12 13 20 7" />
+        </svg>
+      )}
+    </button>
+  );
+}
 
 function ChevronRight() {
   return (
@@ -46,6 +257,30 @@ function ChevronRight() {
   );
 }
 
+function BackChevronButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Назад"
+      className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/90 transition-colors hover:bg-white/[0.1] active:scale-95"
+    >
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <polyline points="15 18 9 12 15 6" />
+      </svg>
+    </button>
+  );
+}
+
 export function SettingsModal({
   avatarUrl,
   bannerUrl,
@@ -62,6 +297,133 @@ export function SettingsModal({
   onClose
 }: SettingsModalProps) {
   const [isProfileEditOpen, setIsProfileEditOpen] = useState(false);
+  const [isParamsOpen, setIsParamsOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isLinkedOpen, setIsLinkedOpen] = useState(false);
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [isPlansOpen, setIsPlansOpen] = useState(false);
+  const [isBackupOpen, setIsBackupOpen] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<string | null>(null);
+  const [notifSubScreen, setNotifSubScreen] = useState<NotifSubScreen>(null);
+  const [prefs, setPrefs] = useState<UserPrefs>(() => getUserPrefs());
+  const [contactsLinked, setContactsLinked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(LINKED_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [privacyPrefs, setPrivacyPrefs] = useState<PrivacyPrefs>(() => {
+    try {
+      const raw = localStorage.getItem(PRIVACY_STORAGE_KEY);
+      return raw ? { ...DEFAULT_PRIVACY_PREFS, ...JSON.parse(raw) } : DEFAULT_PRIVACY_PREFS;
+    } catch {
+      return DEFAULT_PRIVACY_PREFS;
+    }
+  });
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const [activePlan, setActivePlan] = useState<PlanTierId>(() => {
+    try {
+      return (localStorage.getItem(PLAN_STORAGE_KEY) as PlanTierId) || 'free';
+    } catch {
+      return 'free';
+    }
+  });
+
+  const toggleContactsLinked = () => {
+    setContactsLinked((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(LINKED_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      playAppSound('tap');
+      triggerHaptic('light');
+      return next;
+    });
+  };
+
+  const togglePrivacyPref = (key: keyof PrivacyPrefs) => {
+    setPrivacyPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem(PRIVACY_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      playAppSound('tap');
+      triggerHaptic('light');
+      return next;
+    });
+  };
+
+  const handleSelectPlan = (tierId: PlanTierId) => {
+    setActivePlan(tierId);
+    try {
+      localStorage.setItem(PLAN_STORAGE_KEY, tierId);
+    } catch {
+      // ignore
+    }
+    playAppSound('success');
+    triggerHaptic('success');
+  };
+  const [notifPrefs, setNotifPrefs] = useState<DetailedNotifPrefs>(() => {
+    try {
+      const raw = localStorage.getItem(NOTIF_STORAGE_KEY);
+      return raw ? { ...DEFAULT_NOTIF_PREFS, ...JSON.parse(raw) } : DEFAULT_NOTIF_PREFS;
+    } catch {
+      return DEFAULT_NOTIF_PREFS;
+    }
+  });
+
+  const updateNotifPrefs = (updater: (prev: DetailedNotifPrefs) => DetailedNotifPrefs) => {
+    setNotifPrefs((prev) => {
+      const next = updater(prev);
+      try {
+        localStorage.setItem(NOTIF_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      playAppSound('tap');
+      triggerHaptic('light');
+      return next;
+    });
+  };
+
+  const toggleNotifChannel = (
+    key: Exclude<keyof DetailedNotifPrefs, 'autoReminders' | 'reminderTime'>,
+    channel: 'push' | 'email'
+  ) => {
+    updateNotifPrefs((prev) => {
+      const curr = prev[key];
+      const nextVal = !curr[channel];
+      if (channel === 'push' && nextVal && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+      return { ...prev, [key]: { ...curr, [channel]: nextVal } };
+    });
+  };
+
+  const togglePref = (key: Exclude<keyof UserPrefs, 'clickSound'>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      saveUserPrefs(next);
+      if (next.soundEffects) playAppSound('tap');
+      if (next.vibration) triggerHaptic('light');
+      return next;
+    });
+  };
+
+  const selectClickSound = (style: ClickSoundStyle) => {
+    setPrefs((prev) => {
+      const next = { ...prev, clickSound: style, soundEffects: true };
+      saveUserPrefs(next);
+      playClickSound(style);
+      triggerHaptic('light');
+      return next;
+    });
+  };
 
   return (
     <motion.div
@@ -101,7 +463,12 @@ export function SettingsModal({
                 key={label}
                 type="button"
                 onClick={() => {
+                  if (label === 'Параметри') setIsParamsOpen(true);
                   if (label === 'Профіль') setIsProfileEditOpen(true);
+                  if (label === 'Синхронізація та бекап') setIsBackupOpen(true);
+                  if (label === 'Сповіщення') setIsNotificationsOpen(true);
+                  if (label === "Зв'язані облікові записи") setIsLinkedOpen(true);
+                  if (label === 'Налаштування конфіденційності') setIsPrivacyOpen(true);
                 }}
                 className="flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-left text-[0.9rem] font-bold text-white/90 transition-colors hover:bg-white/[0.04]"
               >
@@ -120,6 +487,7 @@ export function SettingsModal({
           <div className="tc-card overflow-hidden">
             <button
               type="button"
+              onClick={() => setIsPlansOpen(true)}
               className="flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-left text-[0.9rem] font-bold text-white/90 transition-colors hover:bg-white/[0.04]"
             >
               <span>Вибрати план</span>
@@ -147,6 +515,741 @@ export function SettingsModal({
           </div>
         </div>
       </div>
+
+      {/* Синхронізація та бекап */}
+      <AnimatePresence>
+        {isBackupOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+          >
+            <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
+
+            <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
+              <BackChevronButton onClick={() => setIsBackupOpen(false)} />
+              <h1 className="truncate text-center text-[1rem] font-extrabold tracking-tight text-white">
+                Синхронізація та бекап
+              </h1>
+              <span className="w-9 shrink-0" />
+            </header>
+
+            <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-4">
+              {/* 6-9 months data retention notice */}
+              <div className="tc-card space-y-1.5 border-amber-400/30 bg-amber-950/20 p-4">
+                <p className="text-[0.76rem] font-extrabold text-amber-200">
+                  ⏳ Політика зберігання даних (6–9 місяців)
+                </p>
+                <p className="text-[0.74rem] leading-relaxed text-white/70">
+                  Усі твої дані надійно зберігаються на пристрої. У разі видалення додатку резервна
+                  хмарна копія зберігатиметься протягом <strong>6–9 місяців</strong>, після чого
+                  буде автоматично й безповоротно видалена. Рекомендуємо періодично зберігати
+                  локальний файл бекапу.
+                </p>
+              </div>
+
+              <div className="tc-card space-y-3 p-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const json = exportAllTc3BackupJson();
+                    const blob = new Blob([json], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `time-capital-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    playAppSound('success');
+                    triggerHaptic('success');
+                    setBackupStatus('✓ Резервну копію збережено у файл .json');
+                  }}
+                  className="w-full cursor-pointer rounded-2xl border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 py-3 text-[0.82rem] font-black text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] active:scale-[0.98]"
+                >
+                  ⬇️ Експортувати резервну копію (.json)
+                </button>
+
+                <label className="flex w-full cursor-pointer items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] py-3 text-[0.82rem] font-extrabold text-white/90 hover:bg-white/10">
+                  <span>⬆️ Відновити з файлу (.json)</span>
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === 'string') {
+                          const res = importAllTc3BackupJson(reader.result);
+                          if (res.ok) {
+                            setBackupStatus(`✓ Відновлено ${res.count} розділів! Перезавантаження...`);
+                            window.setTimeout(() => window.location.reload(), 900);
+                          } else {
+                            setBackupStatus('✕ Некоректний файл резервної копії');
+                          }
+                        }
+                      };
+                      reader.readAsText(file);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+
+                {backupStatus && (
+                  <p className="rounded-xl border border-purple-400/35 bg-purple-500/15 px-3 py-2 text-center text-[0.74rem] font-bold text-purple-100">
+                    {backupStatus}
+                  </p>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Зв'язані облікові записи */}
+      <AnimatePresence>
+        {isLinkedOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+          >
+            <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
+
+            <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
+              <BackChevronButton onClick={() => setIsLinkedOpen(false)} />
+              <h1 className="truncate text-center text-[1rem] font-extrabold tracking-tight text-white">
+                Зв&apos;язані облікові записи
+              </h1>
+              <span className="w-9 shrink-0" />
+            </header>
+
+            <div className="relative z-10 flex-1 space-y-3 overflow-y-auto px-4 pb-8 pt-4">
+              <div className="tc-card overflow-hidden">
+                <button
+                  type="button"
+                  onClick={toggleContactsLinked}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-white/[0.03]"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-[1.1rem]">
+                      📒
+                    </span>
+                    <span className="text-[0.92rem] font-extrabold text-white">Контакти</span>
+                  </div>
+                  <span
+                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-all ${
+                      contactsLinked
+                        ? 'border-purple-400/70 bg-gradient-to-r from-purple-600 to-fuchsia-600 shadow-[0_0_14px_rgba(168,85,247,0.45)]'
+                        : 'border-white/15 bg-white/10'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                        contactsLinked ? 'translate-x-[22px]' : 'translate-x-[3px]'
+                      }`}
+                    />
+                  </span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Налаштування конфіденційності */}
+      <AnimatePresence>
+        {isPrivacyOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+          >
+            <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
+
+            <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
+              <BackChevronButton onClick={() => setIsPrivacyOpen(false)} />
+              <h1 className="truncate text-center text-[1rem] font-extrabold tracking-tight text-white">
+                Налаштування конфіденційності
+              </h1>
+              <span className="w-9 shrink-0" />
+            </header>
+
+            <div className="relative z-10 flex-1 space-y-3 overflow-y-auto px-4 pb-8 pt-4">
+              <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => togglePrivacyPref('dataCollection')}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-white/[0.03]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[0.92rem] font-extrabold text-white">Збір інформації</p>
+                    <p className="mt-0.5 text-[0.76rem] leading-snug text-white/55">
+                      Відстеження та персоналізація з метою реклами.
+                    </p>
+                  </div>
+                  <span
+                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-all ${
+                      privacyPrefs.dataCollection
+                        ? 'border-purple-400/70 bg-gradient-to-r from-purple-600 to-fuchsia-600 shadow-[0_0_14px_rgba(168,85,247,0.45)]'
+                        : 'border-white/15 bg-white/10'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                        privacyPrefs.dataCollection ? 'translate-x-[22px]' : 'translate-x-[3px]'
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => togglePrivacyPref('showActivityToAll')}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-white/[0.03]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[0.92rem] font-extrabold text-white">
+                      Показувати активність усім
+                    </p>
+                    <p className="mt-0.5 text-[0.76rem] leading-snug text-white/55">
+                      Дозволити всім користувачам (а не лише підписникам) бачити вашу активність у
+                      їхній стрічці.
+                    </p>
+                  </div>
+                  <span
+                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-all ${
+                      privacyPrefs.showActivityToAll
+                        ? 'border-purple-400/70 bg-gradient-to-r from-purple-600 to-fuchsia-600 shadow-[0_0_14px_rgba(168,85,247,0.45)]'
+                        : 'border-white/15 bg-white/10'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                        privacyPrefs.showActivityToAll ? 'translate-x-[22px]' : 'translate-x-[3px]'
+                      }`}
+                    />
+                  </span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Виберіть план */}
+      <AnimatePresence>
+        {isPlansOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+          >
+            <div className="pointer-events-none absolute left-1/2 top-10 h-60 w-60 -translate-x-1/2 rounded-full bg-purple-600/25 blur-3xl" />
+
+            <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
+              <BackChevronButton onClick={() => setIsPlansOpen(false)} />
+              <h1 className="truncate text-center text-[1rem] font-extrabold tracking-tight text-white">
+                Виберіть план
+              </h1>
+              <span className="w-9 shrink-0" />
+            </header>
+
+            <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-10 pt-4">
+              {/* Monthly / Yearly Toggle */}
+              <div className="grid grid-cols-2 gap-1.5 rounded-full border border-white/10 bg-white/[0.04] p-1">
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('monthly')}
+                  className={`cursor-pointer rounded-full py-2 text-[0.76rem] font-extrabold transition ${
+                    billingCycle === 'monthly'
+                      ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-purple-900/40'
+                      : 'text-white/60 hover:text-white'
+                  }`}
+                >
+                  Щомісячно
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('yearly')}
+                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 text-[0.76rem] font-extrabold transition ${
+                    billingCycle === 'yearly'
+                      ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-purple-900/40'
+                      : 'text-white/60 hover:text-white'
+                  }`}
+                >
+                  <span>Річна</span>
+                  <span className="rounded-full bg-emerald-500/25 px-1.5 py-0.5 text-[0.62rem] font-black text-emerald-200">
+                    -37%
+                  </span>
+                </button>
+              </div>
+
+              {/* Plans List */}
+              {SUBSCRIPTION_PLANS.map((plan) => {
+                const isSelected = activePlan === plan.id;
+                const price =
+                  billingCycle === 'yearly' ? plan.priceYearly : plan.priceMonthly;
+                const perMonth =
+                  billingCycle === 'yearly' && plan.priceYearly > 0
+                    ? (plan.priceYearly / 12).toFixed(2)
+                    : null;
+
+                return (
+                  <div
+                    key={plan.id}
+                    className={`overflow-hidden rounded-[24px] border bg-white/[0.04] transition-all ${
+                      isSelected
+                        ? 'border-purple-400/75 shadow-[0_0_24px_rgba(168,85,247,0.3)]'
+                        : plan.recommended
+                          ? 'border-purple-400/45'
+                          : 'border-white/10'
+                    }`}
+                  >
+                    {plan.recommended && (
+                      <div className="bg-gradient-to-r from-purple-600 via-fuchsia-500 to-amber-400 px-4 py-1.5 text-[0.68rem] font-black uppercase tracking-wider text-white">
+                        РЕКОМЕНДОВАНО
+                      </div>
+                    )}
+
+                    <div className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h2 className="text-[1.02rem] font-black text-white">{plan.name}</h2>
+                            <span className="rounded-full border border-purple-400/35 bg-purple-500/20 px-2 py-0.5 text-[0.62rem] font-bold text-purple-200">
+                              {plan.badge}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[0.72rem] text-white/55">{plan.tagline}</p>
+                        </div>
+
+                        <div className="shrink-0 text-right">
+                          <p className="font-mono text-[1.05rem] font-black text-white">
+                            {price === 0 ? 'Безкоштовно' : `$${price.toFixed(2)}`}
+                          </p>
+                          {price > 0 && (
+                            <p className="text-[0.64rem] text-white/45">
+                              {billingCycle === 'yearly' ? `$${perMonth}/міс` : 'на місяць'}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <ul className="space-y-1.5">
+                        {plan.features.map((feat) => (
+                          <li
+                            key={feat.label}
+                            className={`flex items-start gap-2 text-[0.76rem] ${
+                              feat.included ? 'text-white/85' : 'text-white/35 line-through'
+                            }`}
+                          >
+                            <span
+                              className={`mt-0.5 text-[0.75rem] font-black ${
+                                feat.included ? 'text-purple-300' : 'text-white/25'
+                              }`}
+                            >
+                              {feat.included ? '✓' : '✕'}
+                            </span>
+                            <span>{feat.label}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSelectPlan(plan.id)}
+                        className={`w-full cursor-pointer rounded-2xl border py-2.5 text-[0.78rem] font-black uppercase tracking-wider transition active:scale-[0.98] ${
+                          isSelected
+                            ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                            : plan.recommended
+                              ? 'border-purple-300/60 bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-purple-900/40'
+                              : 'border-white/15 bg-white/[0.06] text-purple-200 hover:bg-white/10'
+                        }`}
+                      >
+                        {isSelected
+                          ? '✓ Активний план'
+                          : price === 0
+                            ? 'Обрати базовий'
+                            : `Обрати за $${price.toFixed(2)}`}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isNotificationsOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+          >
+            <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
+
+            <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
+              <BackChevronButton
+                onClick={() => {
+                  if (notifSubScreen) {
+                    setNotifSubScreen(null);
+                  } else {
+                    setIsNotificationsOpen(false);
+                  }
+                }}
+              />
+              <h1 className="truncate text-center text-[1rem] font-extrabold tracking-tight text-white">
+                {notifSubScreen === 'reminders'
+                  ? 'Нагадування'
+                  : notifSubScreen === 'friends'
+                    ? 'Друзі'
+                    : notifSubScreen === 'announcements'
+                      ? 'Оголошення'
+                      : 'Сповіщення'}
+              </h1>
+              <span className="w-9 shrink-0" />
+            </header>
+
+            <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-4">
+              {!notifSubScreen ? (
+                <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                  {NOTIF_MENU_ROWS.map((row) => (
+                    <button
+                      key={row.id}
+                      type="button"
+                      onClick={() => {
+                        playAppSound('tap');
+                        triggerHaptic('light');
+                        setNotifSubScreen(row.id);
+                      }}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-white/[0.03]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[0.92rem] font-extrabold text-white">{row.title}</p>
+                        <p className="mt-0.5 text-[0.76rem] leading-snug text-white/55">
+                          {row.subtitle}
+                        </p>
+                      </div>
+                      <ChevronRight />
+                    </button>
+                  ))}
+                </div>
+              ) : notifSubScreen === 'reminders' ? (
+                <>
+                  <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                    <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                      <span className="text-[0.88rem] font-bold text-white/90">
+                        Нагадування про фокус
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <ChannelIconBtn
+                          type="push"
+                          active={Boolean(notifPrefs.focusReminder.push)}
+                          onClick={() => toggleNotifChannel('focusReminder', 'push')}
+                        />
+                        <ChannelIconBtn
+                          type="email"
+                          active={Boolean(notifPrefs.focusReminder.email)}
+                          onClick={() => toggleNotifChannel('focusReminder', 'email')}
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateNotifPrefs((prev) => ({ ...prev, autoReminders: !prev.autoReminders }))
+                      }
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.03]"
+                    >
+                      <span className="text-[0.88rem] font-bold text-white/90">
+                        Автоматичні нагадування
+                      </span>
+                      <span
+                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-all ${
+                          notifPrefs.autoReminders
+                            ? 'border-purple-400/70 bg-gradient-to-r from-purple-600 to-fuchsia-600 shadow-[0_0_14px_rgba(168,85,247,0.45)]'
+                            : 'border-white/15 bg-white/10'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                            notifPrefs.autoReminders ? 'translate-x-[22px]' : 'translate-x-[3px]'
+                          }`}
+                        />
+                      </span>
+                    </button>
+
+                    <div
+                      className={`flex items-center justify-between gap-3 px-4 py-3.5 transition-opacity ${
+                        notifPrefs.autoReminders ? 'opacity-45' : 'opacity-100'
+                      }`}
+                    >
+                      <span className="text-[0.88rem] font-bold text-white/90">
+                        Час нагадування
+                      </span>
+                      <input
+                        type="time"
+                        disabled={notifPrefs.autoReminders}
+                        value={notifPrefs.reminderTime}
+                        onChange={(e) =>
+                          updateNotifPrefs((prev) => ({ ...prev, reminderTime: e.target.value }))
+                        }
+                        className="rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 font-mono text-[0.84rem] font-bold text-white outline-none disabled:cursor-not-allowed"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                    <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                      <span className="text-[0.88rem] font-bold text-white/90">
+                        Активовано замороження відрізка
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <ChannelIconBtn
+                          type="push"
+                          active={Boolean(notifPrefs.freezeActivated.push)}
+                          onClick={() => toggleNotifChannel('freezeActivated', 'push')}
+                        />
+                        <ChannelIconBtn
+                          type="email"
+                          active={Boolean(notifPrefs.freezeActivated.email)}
+                          onClick={() => toggleNotifChannel('freezeActivated', 'email')}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                      <span className="text-[0.88rem] font-bold text-white/90">
+                        Збереження відрізка
+                      </span>
+                      <ChannelIconBtn
+                        type="push"
+                        active={Boolean(notifPrefs.streakSaver.push)}
+                        onClick={() => toggleNotifChannel('streakSaver', 'push')}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                      <span className="text-[0.88rem] font-bold text-white/90">
+                        Прогрес за тиждень
+                      </span>
+                      <ChannelIconBtn
+                        type="email"
+                        active={Boolean(notifPrefs.weeklyProgress.email)}
+                        onClick={() => toggleNotifChannel('weeklyProgress', 'email')}
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : notifSubScreen === 'friends' ? (
+                <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                  <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                    <span className="text-[0.88rem] font-bold text-white/90">Новий друг</span>
+                    <div className="flex items-center gap-2">
+                      <ChannelIconBtn
+                        type="push"
+                        active={Boolean(notifPrefs.newFriend.push)}
+                        onClick={() => toggleNotifChannel('newFriend', 'push')}
+                      />
+                      <ChannelIconBtn
+                        type="email"
+                        active={Boolean(notifPrefs.newFriend.email)}
+                        onClick={() => toggleNotifChannel('newFriend', 'email')}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                    <span className="text-[0.88rem] font-bold text-white/90">Активність друзів</span>
+                    <div className="flex items-center gap-2">
+                      <ChannelIconBtn
+                        type="push"
+                        active={Boolean(notifPrefs.friendActivity.push)}
+                        onClick={() => toggleNotifChannel('friendActivity', 'push')}
+                      />
+                      <ChannelIconBtn
+                        type="email"
+                        active={Boolean(notifPrefs.friendActivity.email)}
+                        onClick={() => toggleNotifChannel('friendActivity', 'email')}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                    <span className="text-[0.88rem] font-bold text-white/90">
+                      Запрошення взяти участь у командному відрізку
+                    </span>
+                    <ChannelIconBtn
+                      type="push"
+                      active={Boolean(notifPrefs.teamStreakInvite.push)}
+                      onClick={() => toggleNotifChannel('teamStreakInvite', 'push')}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                  <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                    <span className="text-[0.88rem] font-bold text-white/90">
+                      Новини + спеціальні пропозиції
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <ChannelIconBtn
+                        type="push"
+                        active={Boolean(notifPrefs.newsAndOffers.push)}
+                        onClick={() => toggleNotifChannel('newsAndOffers', 'push')}
+                      />
+                      <ChannelIconBtn
+                        type="email"
+                        active={Boolean(notifPrefs.newsAndOffers.email)}
+                        onClick={() => toggleNotifChannel('newsAndOffers', 'email')}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                    <span className="text-[0.88rem] font-bold text-white/90">
+                      Оновлення продукту та поради
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <ChannelIconBtn
+                        type="push"
+                        active={Boolean(notifPrefs.productUpdates.push)}
+                        onClick={() => toggleNotifChannel('productUpdates', 'push')}
+                      />
+                      <ChannelIconBtn
+                        type="email"
+                        active={Boolean(notifPrefs.productUpdates.email)}
+                        onClick={() => toggleNotifChannel('productUpdates', 'email')}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                    <span className="text-[0.88rem] font-bold text-white/90">
+                      Запрошення для участі в дослідженні
+                    </span>
+                    <ChannelIconBtn
+                      type="email"
+                      active={Boolean(notifPrefs.researchInvites.email)}
+                      onClick={() => toggleNotifChannel('researchInvites', 'email')}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isParamsOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+          >
+            <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
+
+            <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
+              <BackChevronButton onClick={() => setIsParamsOpen(false)} />
+              <h1 className="truncate text-center text-[1rem] font-extrabold tracking-tight text-white">
+                Параметри
+              </h1>
+              <span className="w-9 shrink-0" />
+            </header>
+
+            <div className="relative z-10 flex-1 space-y-3 overflow-y-auto px-4 pb-8 pt-4">
+              <h2 className="px-1 text-[0.76rem] font-extrabold uppercase tracking-wider text-white/60">
+                Основні
+              </h2>
+              <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                {PREF_ROWS.map((row) => {
+                  const enabled = prefs[row.key];
+                  return (
+                    <button
+                      key={row.key}
+                      type="button"
+                      onClick={() => togglePref(row.key)}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.03]"
+                    >
+                      <span className="text-[0.9rem] font-bold text-white/90">{row.label}</span>
+                      <span
+                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-all ${
+                          enabled
+                            ? 'border-purple-400/70 bg-gradient-to-r from-purple-600 to-fuchsia-600 shadow-[0_0_14px_rgba(168,85,247,0.45)]'
+                            : 'border-white/15 bg-white/10'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                            enabled ? 'translate-x-[22px]' : 'translate-x-[3px]'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <h2 className="px-1 pt-3 text-[0.76rem] font-extrabold uppercase tracking-wider text-white/60">
+                🔊 Звук кліку кнопок
+              </h2>
+              <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                {CLICK_SOUND_OPTIONS.map((opt) => {
+                  const active = prefs.clickSound === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => selectClickSound(opt.id)}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors ${
+                        active ? 'bg-purple-500/15' : 'hover:bg-white/[0.03]'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-base">
+                          {opt.icon}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-[0.88rem] font-extrabold text-white">
+                            {opt.title}
+                          </p>
+                          <p className="truncate text-[0.72rem] text-white/55">{opt.desc}</p>
+                        </div>
+                      </div>
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[0.72rem] font-black ${
+                          active
+                            ? 'border-purple-400 bg-purple-500 text-white'
+                            : 'border-white/20 text-transparent'
+                        }`}
+                      >
+                        ✓
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {isProfileEditOpen && (

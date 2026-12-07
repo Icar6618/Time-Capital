@@ -45,30 +45,34 @@ export function TopBar({
               <circle cx="12" cy="7" r="4" />
             </svg>
           )}
-          <span className="absolute -bottom-0.5 -right-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-white/20 bg-[#18102b] text-[0.55rem] text-white/85">
-            <svg
-              width="10"
-              height="10"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-              <circle cx="12" cy="13" r="3" />
-            </svg>
-          </span>
+          {!avatarUrl && (
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-white/20 bg-[#18102b] text-[0.55rem] text-white/85">
+              <svg
+                width="10"
+                height="10"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                <circle cx="12" cy="13" r="3" />
+              </svg>
+            </span>
+          )}
         </div>
 
         <div className="min-w-0">
           <p className="truncate text-[0.95rem] font-black tracking-tight text-white">
             {profileTitle}
           </p>
-          <p className="truncate text-[0.74rem] font-medium text-purple-200/70">
-            {profileSubtitle}
-          </p>
+          {profileSubtitle && (
+            <p className="truncate text-[0.74rem] font-medium text-purple-200/70">
+              {profileSubtitle}
+            </p>
+          )}
         </div>
       </button>
 
