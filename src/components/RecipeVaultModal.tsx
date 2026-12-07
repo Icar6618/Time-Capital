@@ -64,7 +64,7 @@ export function RecipeVaultModal({
   onJumpToEarn,
   onClose
 }: RecipeVaultModalProps) {
-  const [activeTab, setActiveTab] = useState<'official' | 'user'>('official');
+  const [activeTab, setActiveTab] = useState<'official' | 'unlocked' | 'user'>('official');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Усі');
   const [visibleCount, setVisibleCount] = useState(20);
@@ -215,9 +215,19 @@ export function RecipeVaultModal({
     setIsEditorOpen(false);
   };
 
-  const baseRecipes = activeTab === 'official' ? OFFICIAL_RECIPES : userRecipes;
+  const unlockedOfficialRecipes = OFFICIAL_RECIPES.filter((r) => unlockedIds.includes(r.id));
+  const baseRecipes =
+    activeTab === 'official'
+      ? OFFICIAL_RECIPES
+      : activeTab === 'unlocked'
+        ? unlockedOfficialRecipes
+        : userRecipes;
   const displayedRecipes = baseRecipes.filter((r) => {
-    if (activeTab === 'official' && selectedCategory !== 'Усі' && r.category !== selectedCategory) {
+    if (
+      (activeTab === 'official' || activeTab === 'unlocked') &&
+      selectedCategory !== 'Усі' &&
+      r.category !== selectedCategory
+    ) {
       return false;
     }
     const q = searchQuery.trim().toLowerCase();
@@ -227,6 +237,10 @@ export function RecipeVaultModal({
     }
     return true;
   });
+
+  const unlockedCategories = RECIPE_CATEGORIES.filter(
+    (cat) => cat === 'Усі' || unlockedOfficialRecipes.some((r) => r.category === cat)
+  );
 
   return (
     <motion.div
@@ -297,28 +311,50 @@ export function RecipeVaultModal({
 
       {/* Tabs + Add CTA */}
       <div className="relative z-10 space-y-2.5 px-4 pt-3">
-        <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-black/40 p-1">
           <button
             type="button"
-            onClick={() => setActiveTab('official')}
-            className={`cursor-pointer rounded-xl py-2 text-[0.75rem] font-extrabold transition-all ${
+            onClick={() => {
+              setActiveTab('official');
+              setSelectedCategory('Усі');
+              setVisibleCount(20);
+            }}
+            className={`cursor-pointer rounded-xl py-2 text-[0.7rem] font-extrabold transition-all ${
               activeTab === 'official'
                 ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_14px_rgba(139,92,246,0.4)]'
                 : 'text-white/55 hover:text-white'
             }`}
           >
-            🏪 Магазин проєкту ({OFFICIAL_RECIPES.length})
+            🏪 Усі ({OFFICIAL_RECIPES.length})
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('user')}
-            className={`cursor-pointer rounded-xl py-2 text-[0.75rem] font-extrabold transition-all ${
+            onClick={() => {
+              setActiveTab('unlocked');
+              setSelectedCategory('Усі');
+              setVisibleCount(20);
+            }}
+            className={`cursor-pointer rounded-xl py-2 text-[0.7rem] font-extrabold transition-all ${
+              activeTab === 'unlocked'
+                ? 'border border-emerald-400/55 bg-emerald-500/25 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
+                : 'text-white/55 hover:text-white'
+            }`}
+          >
+            🔓 Відкриті ({unlockedOfficialRecipes.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('user');
+              setVisibleCount(20);
+            }}
+            className={`cursor-pointer rounded-xl py-2 text-[0.7rem] font-extrabold transition-all ${
               activeTab === 'user'
                 ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_14px_rgba(139,92,246,0.4)]'
                 : 'text-white/55 hover:text-white'
             }`}
           >
-            👨‍🍳 Мої рецепти ({userRecipes.length})
+            👨‍🍳 Мої ({userRecipes.length})
           </button>
         </div>
 
@@ -347,9 +383,9 @@ export function RecipeVaultModal({
             />
           </div>
 
-          {activeTab === 'official' && (
+          {(activeTab === 'official' || activeTab === 'unlocked') && (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {RECIPE_CATEGORIES.map((cat) => (
+              {(activeTab === 'unlocked' ? unlockedCategories : RECIPE_CATEGORIES).map((cat) => (
                 <button
                   key={cat}
                   type="button"

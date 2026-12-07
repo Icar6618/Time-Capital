@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ProfileEditModal } from './ProfileEditModal';
+import { LanguagePickerScreen } from './LanguagePickerScreen';
+import { getAppLanguage, getLanguageMeta, type SupportedLangCode } from '../utils/appLanguage';
 import {
   exportAllTc3BackupJson,
   importAllTc3BackupJson
@@ -38,6 +40,7 @@ const ACCOUNT_ITEMS = [
   'Параметри',
   'Профіль',
   'Синхронізація та бекап',
+  'Мова / Language',
   'Сповіщення',
   "Зв'язані облікові записи",
   'Налаштування конфіденційності'
@@ -303,6 +306,8 @@ export function SettingsModal({
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [isPlansOpen, setIsPlansOpen] = useState(false);
   const [isBackupOpen, setIsBackupOpen] = useState(false);
+  const [isLanguageOpen, setIsLanguageOpen] = useState(false);
+  const [currentLang, setCurrentLang] = useState<SupportedLangCode>(() => getAppLanguage());
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [notifSubScreen, setNotifSubScreen] = useState<NotifSubScreen>(null);
   const [prefs, setPrefs] = useState<UserPrefs>(() => getUserPrefs());
@@ -477,6 +482,7 @@ export function SettingsModal({
                   if (label === 'Параметри') setIsParamsOpen(true);
                   if (label === 'Профіль') setIsProfileEditOpen(true);
                   if (label === 'Синхронізація та бекап') setIsBackupOpen(true);
+                  if (label === 'Мова / Language') setIsLanguageOpen(true);
                   if (label === 'Сповіщення') setIsNotificationsOpen(true);
                   if (label === "Зв'язані облікові записи") setIsLinkedOpen(true);
                   if (label === 'Налаштування конфіденційності') setIsPrivacyOpen(true);
@@ -484,7 +490,14 @@ export function SettingsModal({
                 className="flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-left text-[0.9rem] font-bold text-white/90 transition-colors hover:bg-white/[0.04]"
               >
                 <span>{label}</span>
-                <ChevronRight />
+                <div className="flex items-center gap-2">
+                  {label === 'Мова / Language' && (
+                    <span className="text-[0.74rem] font-bold text-purple-200/80">
+                      {getLanguageMeta(currentLang).flag} {getLanguageMeta(currentLang).nativeName}
+                    </span>
+                  )}
+                  <ChevronRight />
+                </div>
               </button>
             ))}
           </div>
@@ -520,7 +533,14 @@ export function SettingsModal({
                 className="flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-left text-[0.9rem] font-bold text-white/90 transition-colors hover:bg-white/[0.04]"
               >
                 <span>{label}</span>
-                <ChevronRight />
+                <div className="flex items-center gap-2">
+                  {label === 'Мова / Language' && (
+                    <span className="text-[0.74rem] font-bold text-purple-200/80">
+                      {getLanguageMeta(currentLang).flag} {getLanguageMeta(currentLang).nativeName}
+                    </span>
+                  )}
+                  <ChevronRight />
+                </div>
               </button>
             ))}
           </div>
@@ -1259,6 +1279,19 @@ export function SettingsModal({
               </div>
             </div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isLanguageOpen && (
+          <LanguagePickerScreen
+            mode="settings"
+            onComplete={(code) => {
+              setCurrentLang(code);
+              setIsLanguageOpen(false);
+            }}
+            onBack={() => setIsLanguageOpen(false)}
+          />
         )}
       </AnimatePresence>
 

@@ -35,6 +35,8 @@ import { StartupCalculatorsModal } from './components/StartupCalculatorsModal';
 import { TimeStoreModal } from './components/TimeStoreModal';
 import { CookVsBuyModal } from './components/CookVsBuyModal';
 import { RecipeCookVsBuyPayload, RecipeVaultModal } from './components/RecipeVaultModal';
+import { LanguagePickerScreen } from './components/LanguagePickerScreen';
+import { isAppLanguageChosen } from './utils/appLanguage';
 import { ChestRewardModal } from './components/ChestRewardModal';
 import {
   getStreakWidgetVisual,
@@ -54,6 +56,11 @@ const TAB_TITLES: Record<MainTabId, string> = {
 };
 
 export default function App() {
+  const [isLangChosen, setIsLangChosen] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('open')) return true;
+    return isAppLanguageChosen();
+  });
   const [isOnboardingDone, setIsOnboardingDone] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('open')) return true;
@@ -621,6 +628,15 @@ export default function App() {
     isTimersOpen,
     activeTab
   ]);
+
+  if (!isLangChosen && !isOnboardingDone) {
+    return (
+      <LanguagePickerScreen
+        mode="startup"
+        onComplete={() => setIsLangChosen(true)}
+      />
+    );
+  }
 
   if (!isOnboardingDone) {
     return (

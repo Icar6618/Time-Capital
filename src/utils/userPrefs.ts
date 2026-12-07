@@ -184,6 +184,27 @@ export function playAppSound(kind: 'tap' | 'success' | 'celebrate' = 'tap'): voi
 export function triggerHaptic(kind: 'light' | 'medium' | 'success' = 'light'): void {
   const prefs = getUserPrefs();
   if (!prefs.vibration) return;
+  try {
+    const bridge = (
+      window as unknown as {
+        TimeCapitalBridge?: {
+          vibrateMode?: (style: string) => void;
+          vibrateClick?: () => void;
+        };
+      }
+    ).TimeCapitalBridge;
+    if (bridge?.vibrateMode) {
+      const style = kind === 'success' ? 'double' : kind === 'medium' ? 'crisp' : 'soft';
+      bridge.vibrateMode(style);
+      return;
+    }
+    if (bridge?.vibrateClick) {
+      bridge.vibrateClick();
+      return;
+    }
+  } catch {
+    // fallback to web vibrate
+  }
   if (typeof navigator === 'undefined' || !('vibrate' in navigator)) return;
   try {
     if (kind === 'success') {
