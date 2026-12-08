@@ -98,47 +98,47 @@ const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
     id: 'ai_pro',
     name: 'Повна Pro AI',
-    badge: 'Максимум',
+    badge: '+$6 за повний безліміт',
     recommended: true,
-    priceMonthly: 49.99,
-    priceYearly: 399.99,
-    tagline: 'Безлімітний AI, голос, CFO-аналітика та 15 слотів',
+    priceMonthly: 25.99,
+    priceYearly: 209.99,
+    tagline: 'Топова AI-модель, повний безліміт, глибока аналітика й усі 135 рецептів',
     features: [
-      { label: 'Безлімітний AI-чат (∞ запитів без обмежень)', included: true },
-      { label: 'Голосовий AI-асистент (Voice AI) у реальному часі', included: true },
-      { label: 'Глибокий AI-аналіз прогресу, серій і фінансів', included: true },
-      { label: 'Повністю без реклами +15 слотів та 3 заморозки/міс', included: true },
-      { label: 'Усі теми, фони, звуки кліку та власні шпалери', included: true }
+      { label: 'Топова PRO AI-модель: глибокий аналіз дня, фінансів (Runway / Burn Rate) й голосу', included: true },
+      { label: 'AI-генерація в модулі: квести, рецепти, автозбір багажу під країну', included: true },
+      { label: 'Повний безліміт (∞): папки, теги, потоки, капсули, поїздки, шаблони й розрахунки', included: true },
+      { label: 'Усі 135 офіційних рецептів відкрито миттєво + легендарні рамки PRO AI', included: true },
+      { label: 'Подвійний множник 2× XP та $TIME за квести й збір багажу', included: true }
     ]
   },
   {
     id: 'ai_lite',
     name: 'Укорочена AI',
-    badge: 'Золота середина',
-    priceMonthly: 25.99,
-    priceYearly: 209.99,
-    tagline: 'Золота середина для фаундерів: щоденний AI + 10 слотів',
+    badge: 'Щоденний AI',
+    priceMonthly: 19.99,
+    priceYearly: 159.99,
+    tagline: 'Щоденний AI-асистент для продуктивності + високі ліміти',
     features: [
-      { label: 'Усе з TIME CAPITAL Plus (без реклами, теми й звуки)', included: true },
-      { label: 'AI-чат: 30 запитів щодня для планування та ідей', included: true },
-      { label: '+10 додаткових слотів у всіх розділах', included: true },
-      { label: '2 безкоштовні заморозки серії щомісяця', included: true },
-      { label: 'Голосовий AI-асистент (Voice AI)', included: false }
+      { label: 'Усе з TIME CAPITAL Plus + швидкий AI-чат (до 100 запитів/день)', included: true },
+      { label: 'AI-допомога: розклад, саммарі нотаток, квести й рецепти з наявного', included: true },
+      { label: 'До 25 папок і тегів, 15 шаблонів/таймерів, 20 фін. потоків, 10 поїздок', included: true },
+      { label: 'Книга Рецептів: 50% бази (68 страв) відкрито + знижка 50% на решту', included: true },
+      { label: 'Стартап-калькулятори: до 50 збережених розрахунків', included: true }
     ]
   },
   {
     id: 'plus',
     name: 'TIME CAPITAL Plus',
-    badge: 'Стартовий комфорт',
-    priceMonthly: 5.99,
-    priceYearly: 44.99,
-    tagline: 'Базовий комфорт без реклами, теми, звуки й заморозки',
+    badge: 'Комфорт без реклами',
+    priceMonthly: 4.99,
+    priceYearly: 39.99,
+    tagline: 'Комфорт без реклами та розширені ліміти у всіх модулях',
     features: [
-      { label: 'Повністю без реклами у всьому застосунку', included: true },
-      { label: '+5 слотів: фін. потоки, місії, капсули й шаблони', included: true },
-      { label: '2 безкоштовні заморозки серії щомісяця', included: true },
-      { label: 'Усі преміум-теми, фони та звуки кліку відкрито', included: true },
-      { label: '6 швидких AI-підказок щодня', included: true }
+      { label: 'Повністю без реклами + бонус +20% до щоденного $TIME', included: true },
+      { label: 'До 10 папок нотаток, 10 тегів/модуль, 5 шаблонів і 5 таймерів', included: true },
+      { label: '8 фін. потоків, усі 40 калькуляторів (15 збережень), 6 капсул, 3 поїздки', included: true },
+      { label: '6 ексклюзивних міфічних рамок профілю та закриті теми', included: true },
+      { label: 'Онлайн AI-чат: 10 швидких запитів щодня', included: true }
     ]
   },
   {
@@ -147,12 +147,13 @@ const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     badge: 'Базова',
     priceMonthly: 0,
     priceYearly: 0,
-    tagline: 'Старт із базовими лімітами та рекламою',
+    tagline: 'Знайомство та гейміфікація з базовими лімітами',
     features: [
-      { label: 'Баланс часу, фокус в 1 дотик, розклад і нотатки', included: true },
-      { label: 'Ліміт: 2 потоки, 3 місії, 1 шаблон дня', included: true },
-      { label: '2 пробні легкі AI-запити на день', included: true },
-      { label: 'Без реклами, +слоти та щомісячні заморозки', included: false }
+      { label: 'Баланс 24 год, вогник (2 заморозки), усі віджети й бекап .json', included: true },
+      { label: '1200 квестів, Дерево навичок, рулетка + до 2 своїх викликів', included: true },
+      { label: 'Ліміт: 2 потоки, 2 папки нотаток, 1 свій шаблон, до 3 тегів/модуль', included: true },
+      { label: 'AI Чат: офлайн-підказки та шаблони порад', included: true },
+      { label: 'Без реклами, хмарний AI та безліміт слотів', included: false }
     ]
   }
 ];

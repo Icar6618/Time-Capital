@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { APP_LANG_CHANGED_EVENT, getAppLanguage, type SupportedLangCode } from '../utils/appLanguage';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
+import { FREE_LIMITS } from '../utils/freeLimits';
 
 export type BagType = 'carry_on' | 'luggage';
 export type TransportType = 'plane' | 'train' | 'car';
@@ -509,6 +510,16 @@ export function TravelGearModal({
   const handleAddCustomCategory = () => {
     const name = newCatName.trim();
     if (!name) return;
+    const customCount = state.categories.filter((c) => c.isCustom).length;
+    if (customCount >= FREE_LIMITS.maxCustomCategoriesPerModule) {
+      showToast(
+        isUk
+          ? `🔒 Free-план: максимум ${FREE_LIMITS.maxCustomCategoriesPerModule} власні категорії`
+          : `🔒 Free plan: max ${FREE_LIMITS.maxCustomCategoriesPerModule} custom categories`
+      );
+      setIsCatModalOpen(false);
+      return;
+    }
     const cat: GearCategory = {
       id: `cat_${Date.now()}`,
       icon: newCatIcon || '📦',

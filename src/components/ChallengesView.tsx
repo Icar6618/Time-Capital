@@ -13,6 +13,7 @@ import { LifeSkillTreeView } from './LifeSkillTreeView';
 import { VoiceRecorderWidget } from './VoiceRecorderWidget';
 import { addMemoriesToArchive } from '../utils/memoryArchive';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
+import { FREE_LIMITS } from '../utils/freeLimits';
 
 interface ChallengesViewProps {
   initialOpenQuestId?: string | null;
@@ -719,10 +720,21 @@ export function ChallengesView({
         {viewMode === 'list' && (
           <button
             type="button"
-            onClick={() => setIsAddModalOpen(true)}
-            className="cursor-pointer rounded-full border border-purple-300/55 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 px-3.5 py-1.5 text-[0.74rem] font-extrabold text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] transition-transform hover:scale-[1.02] active:scale-95"
+            disabled={customChallenges.length >= FREE_LIMITS.maxCustomChallenges}
+            onClick={() => {
+              if (customChallenges.length < FREE_LIMITS.maxCustomChallenges) {
+                setIsAddModalOpen(true);
+              }
+            }}
+            className={`rounded-full border px-3.5 py-1.5 text-[0.74rem] font-extrabold transition-transform ${
+              customChallenges.length >= FREE_LIMITS.maxCustomChallenges
+                ? 'cursor-not-allowed border-white/15 bg-white/[0.05] text-white/45'
+                : 'cursor-pointer border-purple-300/55 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] hover:scale-[1.02] active:scale-95'
+            }`}
           >
-            + Свій виклик
+            {customChallenges.length >= FREE_LIMITS.maxCustomChallenges
+              ? `🔒 Ліміт (${customChallenges.length}/${FREE_LIMITS.maxCustomChallenges})`
+              : '+ Свій виклик'}
           </button>
         )}
       </div>

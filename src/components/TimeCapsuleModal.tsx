@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { addMemoriesToArchive } from '../utils/memoryArchive';
+import { FREE_LIMITS } from '../utils/freeLimits';
 
 type CapsuleScenarioId = 'sprint' | 'equator' | 'year' | 'horizon';
 
@@ -148,6 +149,13 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
     const clean = customMood.trim();
     if (!clean) return;
     if (!allMoodWords.includes(clean)) {
+      if (customMoods.length >= FREE_LIMITS.maxCustomCategoriesPerModule) {
+        setToastText(
+          `🔒 Free-план: максимум ${FREE_LIMITS.maxCustomCategoriesPerModule} власні теги настрою`
+        );
+        window.setTimeout(() => setToastText(null), 2600);
+        return;
+      }
       const next = [clean, ...customMoods];
       setCustomMoods(next);
       try {
