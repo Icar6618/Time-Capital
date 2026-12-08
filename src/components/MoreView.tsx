@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { useAppTranslation } from '../i18n/translations';
+import { BOTTOM_NAV_CHANGED_EVENT, getBottomNavSlots, type NavSlotId } from '../utils/bottomNavConfig';
 
 interface MoreItem {
   id: string;
@@ -94,7 +96,50 @@ interface MoreViewProps {
 export function MoreView({ xp, itemBadges, onOpenItem }: MoreViewProps) {
   const { t, lang } = useAppTranslation();
   const isUk = lang === 'uk';
+  const [navSlots, setNavSlots] = useState<NavSlotId[]>(() => getBottomNavSlots());
+
+  useEffect(() => {
+    const onSlots = () => setNavSlots(getBottomNavSlots());
+    window.addEventListener(BOTTOM_NAV_CHANGED_EVENT, onSlots);
+    return () => window.removeEventListener(BOTTOM_NAV_CHANGED_EVENT, onSlots);
+  }, []);
+
+  const unpinnedMainItems: MoreItem[] = [
+    {
+      id: 'home',
+      title: t.navHome,
+      subtitle: isUk ? 'Баланс 24 годин, вогник серії та віджети' : '24h balance, streak & home widgets',
+      icon: '🏠'
+    },
+    {
+      id: 'schedule',
+      title: t.navSchedule,
+      subtitle: isUk ? 'День, тиждень, місяць, рік та Календар життя' : 'Day, week, month, year & Life Calendar',
+      icon: '📅'
+    },
+    {
+      id: 'ai',
+      title: t.navAi,
+      subtitle: isUk ? 'AI-помічник для планування та ідей' : 'AI assistant for planning & ideas',
+      icon: '✨'
+    },
+    {
+      id: 'missions',
+      title: t.navMissions,
+      subtitle: isUk ? '1200 квестів, Дерево навичок та рулетка' : '1,200 quests, Skill Tree & roulette',
+      icon: '📋'
+    }
+  ].filter((item) => !navSlots.includes(item.id as NavSlotId));
+
   const sections: MoreSection[] = [
+    ...(unpinnedMainItems.length > 0
+      ? [
+          {
+            title: isUk ? 'ОСНОВНІ РОЗДІЛИ' : 'MAIN SECTIONS',
+            items: unpinnedMainItems
+          }
+        ]
+      : []),
     {
       title: t.secTools,
       items: [

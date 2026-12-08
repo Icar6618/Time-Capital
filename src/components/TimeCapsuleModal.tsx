@@ -356,7 +356,7 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
       </div>
 
       {/* Scrollable Body */}
-      <div className="relative z-10 flex-1 overflow-y-auto px-4 pb-8">
+      <div className="relative z-10 flex-1 overflow-y-auto px-4 pb-32">
         {activeTab === 'list' ? (
           capsules.length === 0 ? (
             <div className="tc-card mt-3 flex flex-col items-center space-y-4 px-5 py-8 text-center">

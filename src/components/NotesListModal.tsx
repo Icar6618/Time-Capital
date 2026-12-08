@@ -610,7 +610,7 @@ export function NotesListModal({
               <span className="w-9" />
             </header>
 
-            <div className="relative z-10 flex-1 space-y-5 overflow-y-auto px-4 pb-8 pt-3">
+            <div className="relative z-10 flex-1 space-y-5 overflow-y-auto px-4 pb-32 pt-3">
               {/* Стиль */}
               <div className="space-y-2">
                 <p className="px-2 text-[0.74rem] font-bold text-purple-200/70">Стиль</p>
@@ -909,7 +909,7 @@ export function NotesListModal({
           </div>
 
           {/* 2-Column Masonry Grid */}
-          <div className="relative z-10 flex-1 overflow-y-auto px-4 pb-24 pt-1">
+          <div className="relative z-10 flex-1 overflow-y-auto px-4 pb-32 pt-1">
             {filtered.length === 0 ? (
               <div className="tc-card mt-6 space-y-3 p-6 text-center">
                 <p className="text-3xl">{viewingHidden ? '🔒' : '📝'}</p>
@@ -934,7 +934,7 @@ export function NotesListModal({
         </>
       ) : (
         /* Quick Tasks Section (Задачі tab) */
-        <div className="relative z-10 flex-1 space-y-3 overflow-y-auto px-4 pb-24 pt-2">
+        <div className="relative z-10 flex-1 space-y-3 overflow-y-auto px-4 pb-32 pt-2">
           {/* Pin to Home Screen Bar */}
           <div className="tc-card flex items-center justify-between gap-2 p-3">
             <div className="min-w-0">

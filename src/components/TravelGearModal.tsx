@@ -638,7 +638,7 @@ export function TravelGearModal({
       </div>
 
       {/* Main Scroll Area */}
-      <div className="flex-1 overflow-y-auto px-4 pb-24 pt-3.5">
+      <div className="flex-1 overflow-y-auto px-4 pb-32 pt-3.5">
         {/* Active Trip Card + Progress Bar */}
         <div className="tc-card p-4">
           <div className="flex items-start justify-between gap-2">
@@ -1019,7 +1019,7 @@ export function TravelGearModal({
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className="fixed inset-0 z-[90] mx-auto flex max-w-[430px] flex-col bg-[#06030d] text-white shadow-[0_0_60px_rgba(0,0,0,0.9)]"
+            className="fixed inset-0 z-[150] mx-auto flex max-w-[430px] flex-col bg-[#06030d] text-white shadow-[0_0_60px_rgba(0,0,0,0.9)]"
             style={{
               backgroundImage:
                 'radial-gradient(ellipse at top, rgba(124, 58, 237, 0.22) 0%, rgba(6, 3, 13, 0) 55%)'
@@ -1344,8 +1344,8 @@ export function TravelGearModal({
               </div>
             </div>
 
-            {/* Bottom Footer: CANCEL / SAVE (exact Add Task pill buttons) */}
-            <div className="grid grid-cols-2 gap-3 border-t border-white/10 bg-[#090414]/90 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl">
+            {/* Bottom Footer: CANCEL / SAVE (cleared above BottomNav) */}
+            <div className="grid grid-cols-2 gap-3 border-t border-white/10 bg-[#090414]/90 px-4 pb-[92px] pt-3 backdrop-blur-xl">
               <button
                 type="button"
                 onClick={() => setIsItemModalOpen(false)}
@@ -1372,7 +1372,7 @@ export function TravelGearModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[150] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
             onClick={() => setIsTripModalOpen(false)}
           >
             <div
@@ -1524,7 +1524,7 @@ export function TravelGearModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[155] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
             onClick={() => setIsCatModalOpen(false)}
           >
             <div
@@ -1598,7 +1598,7 @@ export function TravelGearModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[98] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[158] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
             onClick={() => setConfirmDeleteItem(null)}
           >
             <motion.div
@@ -1647,7 +1647,7 @@ export function TravelGearModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[99] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[159] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
             onClick={() => setConfirmDeleteCat(null)}
           >
             <motion.div

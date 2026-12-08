@@ -471,8 +471,8 @@ export function FinancialFlowModal({
           className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/85 transition-colors hover:border-purple-400/50 hover:text-white"
         >
           <svg
-            width="18"
-            height="18"
+            width="17"
+            height="17"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -480,8 +480,7 @@ export function FinancialFlowModal({
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
+            <polyline points="15 18 9 12 15 6" />
           </svg>
         </button>
 
@@ -517,7 +516,7 @@ export function FinancialFlowModal({
       </header>
 
       {/* Scrollable Body */}
-      <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-1">
+      <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-32 pt-1">
         {/* Currency Switcher Bar */}
         <div className="tc-card flex items-center justify-between gap-2 p-2">
           <div className="flex items-center gap-1 rounded-full bg-black/45 p-1">

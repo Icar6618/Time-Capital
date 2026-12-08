@@ -320,7 +320,7 @@ export function CookVsBuyModal({ onClose, onDishSaved, initialRecipe }: CookVsBu
         </button>
       </header>
 
-      <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-10 pt-4">
+      <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-32 pt-4">
         {/* Dish Header: Name, Photo, Recipe Accordion */}
         <div className="tc-card space-y-3 p-3.5">
           <div className="flex items-center gap-3">

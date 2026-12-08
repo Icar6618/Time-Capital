@@ -427,7 +427,7 @@ export function RecipeVaultModal({
       </div>
 
       {/* Recipes Grid */}
-      <div className="relative z-10 flex-1 overflow-y-auto px-4 pb-8 pt-3">
+      <div className="relative z-10 flex-1 overflow-y-auto px-4 pb-32 pt-3">
         {displayedRecipes.length === 0 ? (
           <div className="tc-card mt-4 space-y-3 p-6 text-center">
             <p className="text-3xl">📖</p>
@@ -623,7 +623,7 @@ export function RecipeVaultModal({
               <span className="w-9" />
             </header>
 
-            <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-4">
+            <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-32 pt-4">
               {/* Cover */}
               <div
                 className={`relative flex h-44 w-full items-center justify-center overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-br ${viewingRecipe.gradient}`}
@@ -761,7 +761,7 @@ export function RecipeVaultModal({
               <span className="w-9" />
             </header>
 
-            <div className="flex-1 space-y-3.5 overflow-y-auto px-4 pb-8 pt-4">
+            <div className="flex-1 space-y-3.5 overflow-y-auto px-4 pb-32 pt-4">
               {/* Photo Upload */}
               <div className="tc-card space-y-2.5 p-3.5">
                 <p className="text-[0.68rem] font-extrabold uppercase tracking-wider text-white/55">

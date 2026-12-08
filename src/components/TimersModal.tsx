@@ -285,7 +285,7 @@ export function TimersModal({ onClose }: TimersModalProps) {
       </div>
 
       {/* Scrollable Body */}
-      <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-8">
+      <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-32">
         {/* Main Timer / Stopwatch Card */}
         <div className="tc-card space-y-5 p-4">
           {/* Mode Toggle: Таймер | Секундомір */}

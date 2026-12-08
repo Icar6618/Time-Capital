@@ -1179,6 +1179,10 @@ export default function App() {
               if (moreItemBadges[id]) {
                 setMoreItemBadges((prev) => ({ ...prev, [id]: 0 }));
               }
+              if (id === 'home' || id === 'schedule' || id === 'ai' || id === 'missions') {
+                navigateTab(id);
+                return;
+              }
               if (id === 'notes') setIsNotesListOpen(true);
               if (id === 'shop') setIsTimeStoreOpen(true);
               if (id === 'awards') setIsProfileOpen(true);
