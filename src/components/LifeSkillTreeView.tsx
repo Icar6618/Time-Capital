@@ -6,6 +6,8 @@ import {
   SkillNodeType
 } from '../data/skillTreeData';
 import { ALL_300_SKILL_NODES } from '../data/challenges300';
+import { localizeSkillNode } from '../data/challengesEn';
+import { APP_LANG_CHANGED_EVENT, getAppLanguage, type SupportedLangCode } from '../utils/appLanguage';
 import { VoiceRecorderWidget } from './VoiceRecorderWidget';
 import { addMemoriesToArchive } from '../utils/memoryArchive';
 
@@ -64,14 +66,35 @@ export function LifeSkillTreeView({
   onOpenInList,
   onAddToSchedule
 }: LifeSkillTreeViewProps) {
-  const [nodes, setNodes] = useState<SkillNode[]>(() => {
+  const [appLang, setAppLang] = useState<SupportedLangCode>(() => getAppLanguage());
+
+  useEffect(() => {
+    const onLangChange = (e: Event) => {
+      const next = (e as CustomEvent<SupportedLangCode>).detail ?? getAppLanguage();
+      setAppLang(next);
+    };
+    window.addEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
+    return () => window.removeEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
+  }, []);
+
+  const [rawNodes, setNodes] = useState<SkillNode[]>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_NODES_KEY);
-      return raw ? (JSON.parse(raw) as SkillNode[]) : ALL_300_SKILL_NODES;
+      if (!raw) return ALL_300_SKILL_NODES;
+      const saved = JSON.parse(raw) as SkillNode[];
+      const baseMap = new Map(ALL_300_SKILL_NODES.map((n) => [n.id, n]));
+      // Keep base Ukrainian nodes pristine from ALL_300_SKILL_NODES; preserve any custom user nodes
+      const customOnly = saved.filter((n) => !baseMap.has(n.id));
+      return [...ALL_300_SKILL_NODES, ...customOnly];
     } catch {
       return ALL_300_SKILL_NODES;
     }
   });
+
+  const nodes = useMemo(
+    () => rawNodes.map((n) => localizeSkillNode(n, appLang)),
+    [rawNodes, appLang]
+  );
 
   const [completedIds, setCompletedIds] = useState<string[]>(() => {
     try {
@@ -139,11 +162,11 @@ export function LifeSkillTreeView({
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_NODES_KEY, JSON.stringify(nodes));
+      localStorage.setItem(STORAGE_NODES_KEY, JSON.stringify(rawNodes));
     } catch {
       // ignore
     }
-  }, [nodes]);
+  }, [rawNodes]);
 
   useEffect(() => {
     try {
@@ -568,8 +591,9 @@ export function LifeSkillTreeView({
 
   return (
     <div className="relative -mt-3.5 flex flex-col">
-      {/* Top Bar: Frosted Glass Header (seamless full edge-to-edge with Життєві виклики) */}
-      <div className="relative z-20 -mx-5 space-y-2 border-b border-white/[0.06] bg-transparent px-5 pb-2.5 pt-0.5 backdrop-blur-md">
+      {/* Top Bar: Frosted Glass Header (seamless full viewport width with Життєві виклики) */}
+      <div className="relative z-20 ml-[calc(50%-50vw)] w-screen border-b border-white/[0.06] bg-transparent pb-2.5 pt-0.5 backdrop-blur-md">
+        <div className="mx-auto max-w-[430px] space-y-2 px-5">
         <div className="flex items-center gap-1.5">
           <div className="relative flex-1">
             <div className="flex items-center gap-2 rounded-2xl border border-white/12 bg-black/45 px-3 py-2 focus-within:border-purple-400/65">
@@ -652,6 +676,7 @@ export function LifeSkillTreeView({
             ⭐ Пройдено: {completedCount}/{totalCount}
           </div>
         </div>
+      </div>
       </div>
 
       {/* Interactive Pan/Zoom RPG Canvas (True full-screen fixed layer, zero scroll, zero clipping) */}

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   OFFICIAL_RECIPES,
@@ -6,6 +6,8 @@ import {
   type RecipeIngredient,
   type VaultRecipe
 } from '../data/officialRecipes';
+import { localizeRecipe } from '../data/officialRecipesEn';
+import { APP_LANG_CHANGED_EVENT, getAppLanguage, type SupportedLangCode } from '../utils/appLanguage';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
 
 export interface RecipeCookVsBuyPayload {
@@ -65,6 +67,21 @@ export function RecipeVaultModal({
   onClose
 }: RecipeVaultModalProps) {
   const [activeTab, setActiveTab] = useState<'official' | 'unlocked' | 'user'>('official');
+  const [appLang, setAppLang] = useState<SupportedLangCode>(() => getAppLanguage());
+
+  useEffect(() => {
+    const onLangChange = (e: Event) => {
+      const next = (e as CustomEvent<SupportedLangCode>).detail ?? getAppLanguage();
+      setAppLang(next);
+    };
+    window.addEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
+    return () => window.removeEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
+  }, []);
+
+  const localizedOfficialRecipes = useMemo(
+    () => OFFICIAL_RECIPES.map((r) => localizeRecipe(r, appLang)),
+    [appLang]
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Усі');
   const [visibleCount, setVisibleCount] = useState(20);
@@ -215,10 +232,12 @@ export function RecipeVaultModal({
     setIsEditorOpen(false);
   };
 
-  const unlockedOfficialRecipes = OFFICIAL_RECIPES.filter((r) => unlockedIds.includes(r.id));
+  const unlockedOfficialRecipes = localizedOfficialRecipes.filter((r) =>
+    unlockedIds.includes(r.id)
+  );
   const baseRecipes =
     activeTab === 'official'
-      ? OFFICIAL_RECIPES
+      ? localizedOfficialRecipes
       : activeTab === 'unlocked'
         ? unlockedOfficialRecipes
         : userRecipes;

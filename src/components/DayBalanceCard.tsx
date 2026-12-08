@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useAppTranslation } from '../i18n/translations';
 
 const UK_WEEKDAYS = ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', "П'ятниця", 'Субота'];
+const EN_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const UK_MONTHS = [
   'Січень',
   'Лютий',
@@ -15,12 +17,31 @@ const UK_MONTHS = [
   'Листопад',
   'Грудень'
 ];
+const EN_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December'
+];
 
 function formatNum(n: number): string {
   return n.toLocaleString('en-US');
 }
 
 export function DayBalanceCard() {
+  const { lang, t } = useAppTranslation();
+  const isEn = lang !== 'uk';
+  const weekdays = isEn ? EN_WEEKDAYS : UK_WEEKDAYS;
+  const months = isEn ? EN_MONTHS : UK_MONTHS;
+  const dUnit = isEn ? 'd' : 'д';
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -80,14 +101,17 @@ export function DayBalanceCard() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[0.76rem] font-semibold text-white/45">
-            З <span className="text-white/80">24 годин</span> у вас залишилось:
+            {t.leftFrom24h}
           </p>
           <div className="mt-1 flex items-baseline gap-1.5">
             <span className="font-mono text-[1.95rem] font-black leading-none tracking-tight text-white">
-              {remHours}г {String(remMinutes).padStart(2, '0')}хв
+              {remHours}
+              {isEn ? 'h' : 'г'} {String(remMinutes).padStart(2, '0')}
+              {isEn ? 'm' : 'хв'}
             </span>
             <span className="font-mono text-[0.9rem] font-bold text-purple-300">
-              {String(remSeconds).padStart(2, '0')}с
+              {String(remSeconds).padStart(2, '0')}
+              {isEn ? 's' : 'с'}
             </span>
           </div>
         </div>
@@ -126,7 +150,7 @@ export function DayBalanceCard() {
               {dayElapsedPct}%
             </span>
           </div>
-          <span className="-mt-1 text-[0.65rem] font-semibold text-white/45">доби минуло</span>
+          <span className="-mt-1 text-[0.65rem] font-semibold text-white/45">{t.dayPassed}</span>
         </div>
       </div>
 
@@ -136,10 +160,13 @@ export function DayBalanceCard() {
         <div className="rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 py-2.5 backdrop-blur-md">
           <div className="flex items-center justify-between text-[0.75rem]">
             <span className="font-bold text-white/90">
-              Тиждень <span className="font-normal text-white/45">({UK_WEEKDAYS[now.getDay()]})</span>
+              {t.weekLabel} <span className="font-normal text-white/45">({weekdays[now.getDay()]})</span>
             </span>
             <div className="flex items-center gap-2">
-              <span className="text-[0.66rem] text-white/45">залиш. {daysUntilSunday}д</span>
+              <span className="text-[0.66rem] text-white/45">
+                {t.leftShort} {daysUntilSunday}
+                {dUnit}
+              </span>
               <span className="font-mono font-extrabold text-purple-200">{weekElapsedPct}%</span>
             </div>
           </div>
@@ -155,13 +182,16 @@ export function DayBalanceCard() {
         <div className="rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 py-2.5 backdrop-blur-md">
           <div className="flex items-center justify-between text-[0.75rem]">
             <span className="font-bold text-white/90">
-              {UK_MONTHS[now.getMonth()]}{' '}
+              {months[now.getMonth()]}{' '}
               <span className="font-normal text-white/45">
                 ({currentDay}/{daysInMonth})
               </span>
             </span>
             <div className="flex items-center gap-2">
-              <span className="text-[0.66rem] text-white/45">залиш. {daysLeftInMonth}д</span>
+              <span className="text-[0.66rem] text-white/45">
+                {t.leftShort} {daysLeftInMonth}
+                {dUnit}
+              </span>
               <span className="font-mono font-extrabold text-purple-200">{monthElapsedPct}%</span>
             </div>
           </div>
@@ -176,9 +206,14 @@ export function DayBalanceCard() {
         {/* Рік */}
         <div className="rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 py-2.5 backdrop-blur-md">
           <div className="flex items-center justify-between text-[0.75rem]">
-            <span className="font-bold text-white/90">{now.getFullYear()} рік</span>
+            <span className="font-bold text-white/90">
+              {now.getFullYear()} {t.yearSuffix}
+            </span>
             <div className="flex items-center gap-2">
-              <span className="text-[0.66rem] text-white/45">залиш. {daysLeftInYear}д</span>
+              <span className="text-[0.66rem] text-white/45">
+                {t.leftShort} {daysLeftInYear}
+                {dUnit}
+              </span>
               <span className="font-mono font-extrabold text-purple-200">{yearElapsedPct}%</span>
             </div>
           </div>

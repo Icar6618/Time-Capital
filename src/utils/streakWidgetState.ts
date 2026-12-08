@@ -1,3 +1,5 @@
+import { getAppLanguage } from './appLanguage';
+
 export type StreakWidgetMood = 'lit' | 'frozen' | 'morning' | 'evening' | 'critical';
 
 export interface StreakWidgetVisual {
@@ -14,6 +16,7 @@ export function getStreakWidgetVisual(
   isTodayCompleted: boolean,
   isTodayFrozen = false
 ): StreakWidgetVisual {
+  const isEn = getAppLanguage() !== 'uk';
   const now = new Date();
   const hour = now.getHours();
   const hoursLeft = Math.max(1, 24 - hour);
@@ -22,8 +25,10 @@ export function getStreakWidgetVisual(
     return {
       mood: 'frozen',
       icon: '❄️',
-      headline: `${streakDays} дн. під захистом`,
-      subtext: 'Серію врятовано заморозкою. Повертайся завтра!',
+      headline: isEn ? `${streakDays}d protected` : `${streakDays} дн. під захистом`,
+      subtext: isEn
+        ? 'Streak saved with a Freeze. Come back tomorrow!'
+        : 'Серію врятовано заморозкою. Повертайся завтра!',
       cardCls: 'border-sky-400/45 bg-gradient-to-br from-sky-950/50 via-[#120b24] to-[#0d081c]',
       badgeCls: 'border-sky-400/40 bg-sky-500/20 text-sky-200'
     };
@@ -33,8 +38,10 @@ export function getStreakWidgetVisual(
     return {
       mood: 'lit',
       icon: '🔥',
-      headline: `Вогник горить · ${streakDays} дн.`,
-      subtext: 'Чудова робота! Сьогоднішній день уже зараховано.',
+      headline: isEn ? `Flame is lit · ${streakDays}d` : `Вогник горить · ${streakDays} дн.`,
+      subtext: isEn
+        ? 'Great job! Today is already counted.'
+        : 'Чудова робота! Сьогоднішній день уже зараховано.',
       cardCls: 'border-amber-400/45 bg-gradient-to-br from-amber-950/45 via-[#180d29] to-[#120920]',
       badgeCls: 'border-amber-400/45 bg-amber-500/20 text-amber-200'
     };
@@ -44,8 +51,10 @@ export function getStreakWidgetVisual(
     return {
       mood: 'critical',
       icon: '🚨',
-      headline: `Залишилось ~${hoursLeft} год!`,
-      subtext: 'Критична зона: виконай 1 дію, щоб не втратити серію.',
+      headline: isEn ? `~${hoursLeft}h left!` : `Залишилось ~${hoursLeft} год!`,
+      subtext: isEn
+        ? 'Critical zone: complete 1 action to keep your streak.'
+        : 'Критична зона: виконай 1 дію, щоб не втратити серію.',
       cardCls:
         'border-rose-500/65 bg-gradient-to-br from-rose-950/60 via-[#1a0a1f] to-[#12081a] animate-pulse',
       badgeCls: 'border-rose-400/55 bg-rose-500/25 text-rose-200'
@@ -56,8 +65,10 @@ export function getStreakWidgetVisual(
     return {
       mood: 'evening',
       icon: '🌆',
-      headline: 'Вечір! Вогник ще чекає',
-      subtext: `До кінця доби ~${hoursLeft} год — закрий 1 задачу або виклик.`,
+      headline: isEn ? 'Evening! Your flame awaits' : 'Вечір! Вогник ще чекає',
+      subtext: isEn
+        ? `~${hoursLeft}h left today — finish 1 task or quest.`
+        : `До кінця доби ~${hoursLeft} год — закрий 1 задачу або виклик.`,
       cardCls: 'border-amber-400/40 bg-gradient-to-br from-orange-950/40 via-[#150d26] to-[#120920]',
       badgeCls: 'border-amber-400/40 bg-amber-500/15 text-amber-200'
     };
@@ -66,8 +77,10 @@ export function getStreakWidgetVisual(
   return {
     mood: 'morning',
     icon: '✨',
-    headline: 'Почни день із 1 дії',
-    subtext: `Серія: ${streakDays} дн. Виконай 1 задачу, щоб запалити вогник.`,
+    headline: isEn ? 'Start your day with 1 action' : 'Почни день із 1 дії',
+    subtext: isEn
+      ? `Streak: ${streakDays}d. Complete 1 task to light your flame.`
+      : `Серія: ${streakDays} дн. Виконай 1 задачу, щоб запалити вогник.`,
     cardCls: 'border-purple-400/35 bg-gradient-to-br from-purple-950/45 via-[#140c24] to-[#0f081c]',
     badgeCls: 'border-purple-400/40 bg-purple-500/20 text-purple-200'
   };

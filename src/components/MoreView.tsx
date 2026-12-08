@@ -1,3 +1,5 @@
+import { useAppTranslation } from '../i18n/translations';
+
 interface MoreItem {
   id: string;
   title: string;
@@ -90,9 +92,48 @@ interface MoreViewProps {
 }
 
 export function MoreView({ xp, itemBadges, onOpenItem }: MoreViewProps) {
+  const { t, lang } = useAppTranslation();
+  const isUk = lang === 'uk';
+  const sections: MoreSection[] = [
+    {
+      title: t.secTools,
+      items: [
+        { id: 'notes', title: t.moreNotes, subtitle: t.moreNotesSub, icon: '📝' },
+        { id: 'shop', title: t.moreStore, subtitle: t.moreStoreSub, icon: '🪙' }
+      ]
+    },
+    {
+      title: t.secFinance,
+      items: [
+        { id: 'finance', title: t.moreFinance, subtitle: t.moreFinanceSub, icon: '💎' },
+        { id: 'timers', title: t.moreTimers, subtitle: t.moreTimersSub, icon: '⏱️' }
+      ]
+    },
+    {
+      title: t.secLifestyle,
+      items: [
+        { id: 'time-capsule', title: t.moreCapsule, subtitle: t.moreCapsuleSub, icon: '⏳' },
+        { id: 'history', title: t.moreHistory, subtitle: t.moreHistorySub, icon: '📖' },
+        { id: 'startup-calc', title: t.moreCalcs, subtitle: t.moreCalcsSub, icon: '🧮' },
+        { id: 'cook-vs-buy', title: t.moreCookVsBuy, subtitle: t.moreCookVsBuySub, icon: '🍳' },
+        { id: 'recipe-vault', title: t.moreRecipes, subtitle: t.moreRecipesSub, icon: '📖' },
+        {
+          id: 'travel-gear',
+          title: isUk ? 'Мій Багаж' : 'Travel Gear',
+          subtitle: isUk
+            ? 'База речей, збір валізи та перевірка перед виїздом'
+            : 'Gear inventory, trip packing & departure check',
+          icon: '🧳'
+        }
+      ]
+    }
+  ];
+
+  void MORE_SECTIONS;
+
   return (
     <div className="flex flex-col gap-4 pb-2">
-      {MORE_SECTIONS.map((section) => (
+      {sections.map((section) => (
         <div key={section.title} className="space-y-2">
           <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-widest text-white/55">
             {section.title}

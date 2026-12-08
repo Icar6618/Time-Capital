@@ -35,8 +35,11 @@ import { StartupCalculatorsModal } from './components/StartupCalculatorsModal';
 import { TimeStoreModal } from './components/TimeStoreModal';
 import { CookVsBuyModal } from './components/CookVsBuyModal';
 import { RecipeCookVsBuyPayload, RecipeVaultModal } from './components/RecipeVaultModal';
+import { TravelGearModal } from './components/TravelGearModal';
 import { LanguagePickerScreen } from './components/LanguagePickerScreen';
 import { isAppLanguageChosen } from './utils/appLanguage';
+import { useAppTranslation } from './i18n/translations';
+import { useAutoEnglishTranslator } from './i18n/enAutoTranslate';
 import { ChestRewardModal } from './components/ChestRewardModal';
 import {
   getStreakWidgetVisual,
@@ -56,6 +59,8 @@ const TAB_TITLES: Record<MainTabId, string> = {
 };
 
 export default function App() {
+  const { t } = useAppTranslation();
+  useAutoEnglishTranslator();
   const [isLangChosen, setIsLangChosen] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('open')) return true;
@@ -150,6 +155,7 @@ export default function App() {
   const [cookVsBuyInitialRecipe, setCookVsBuyInitialRecipe] =
     useState<RecipeCookVsBuyPayload | null>(null);
   const [isRecipeVaultOpen, setIsRecipeVaultOpen] = useState(false);
+  const [isTravelGearOpen, setIsTravelGearOpen] = useState(false);
   const [isTimeCapsuleOpen, setIsTimeCapsuleOpen] = useState(
     () => new URLSearchParams(window.location.search).get('open') === 'time-capsule'
   );
@@ -559,6 +565,7 @@ export default function App() {
     isTimeStoreOpen ||
     isCookVsBuyOpen ||
     isRecipeVaultOpen ||
+    isTravelGearOpen ||
     isTimeCapsuleOpen ||
     isTimersOpen;
 
@@ -587,6 +594,7 @@ export default function App() {
       if (isTimeStoreOpen) return setIsTimeStoreOpen(false);
       if (isCookVsBuyOpen) return setIsCookVsBuyOpen(false);
       if (isRecipeVaultOpen) return setIsRecipeVaultOpen(false);
+      if (isTravelGearOpen) return setIsTravelGearOpen(false);
       if (isTimeCapsuleOpen) return setIsTimeCapsuleOpen(false);
       if (isTimersOpen) return setIsTimersOpen(false);
 
@@ -624,6 +632,7 @@ export default function App() {
     isTimeStoreOpen,
     isCookVsBuyOpen,
     isRecipeVaultOpen,
+    isTravelGearOpen,
     isTimeCapsuleOpen,
     isTimersOpen,
     activeTab
@@ -822,10 +831,10 @@ export default function App() {
             <div className="tc-card space-y-3 p-4">
               <div className="flex items-center justify-between">
                 <p className="text-[0.68rem] font-extrabold uppercase tracking-widest text-purple-300">
-                  💼 Щоденні квести та Кейси
+                  {t.dailyQuestsTitle}
                 </p>
                 <span className="font-mono text-[0.68rem] font-bold text-amber-300">
-                  +{todayXpEarned} XP сьогодні
+                  +{todayXpEarned} {t.xpTodaySuffix}
                 </span>
               </div>
 
@@ -834,7 +843,7 @@ export default function App() {
                   {
                     id: 'bronze',
                     label: 'Бронзовий кейс',
-                    task: 'Виконай 1 завдання у Розкладі',
+                    task: t.questSchedule,
                     cur: Math.min(1, todayScheduleDoneCount),
                     max: 1,
                     accent: 'text-amber-300'
@@ -842,7 +851,7 @@ export default function App() {
                   {
                     id: 'silver',
                     label: 'Срібний кейс',
-                    task: 'Зароби 50 XP за сьогодні',
+                    task: t.questXp50,
                     cur: Math.min(50, todayXpEarned),
                     max: 50,
                     accent: 'text-slate-200'
@@ -850,7 +859,7 @@ export default function App() {
                   {
                     id: 'gold',
                     label: 'Золотий кейс',
-                    task: 'Виконай 3 швидкі задачі',
+                    task: t.questQuick3,
                     cur: Math.min(3, todayQuickTasksDoneCount),
                     max: 3,
                     accent: 'text-yellow-300'
@@ -890,7 +899,7 @@ export default function App() {
                               : 'border-white/10 bg-white/[0.04] text-white/40'
                         }`}
                       >
-                        {claimed ? '✓' : '💼 Кейс'}
+                        {claimed ? '✓' : t.caseBtn}
                       </button>
                     </div>
                   );
@@ -912,8 +921,8 @@ export default function App() {
                   }`}
                 >
                   <div>
-                    <p className="text-[0.68rem] font-extrabold">🌅 Рання пташка</p>
-                    <p className="text-[0.6rem] opacity-75">До 12:00 → 2× XP</p>
+                    <p className="text-[0.68rem] font-extrabold">{t.earlyBird}</p>
+                    <p className="text-[0.6rem] opacity-75">{t.earlyBirdSub}</p>
                   </div>
                   <span className="text-sm">💼</span>
                 </button>
@@ -930,8 +939,8 @@ export default function App() {
                   }`}
                 >
                   <div>
-                    <p className="text-[0.68rem] font-extrabold">🦉 Нічна сова</p>
-                    <p className="text-[0.6rem] opacity-75">Після 18:00 → 2× XP</p>
+                    <p className="text-[0.68rem] font-extrabold">{t.nightOwl}</p>
+                    <p className="text-[0.6rem] opacity-75">{t.nightOwlSub}</p>
                   </div>
                   <span className="text-sm">💼</span>
                 </button>
@@ -946,7 +955,7 @@ export default function App() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[0.65rem] font-extrabold uppercase tracking-widest text-purple-300">
-                    Мотивація дня
+                    {t.dailyMotivation}
                   </p>
                   <p className="mt-0.5 text-[0.78rem] font-semibold leading-snug text-white/85">
                     {getDailyMotivation()}
@@ -1183,6 +1192,7 @@ export default function App() {
                 setIsCookVsBuyOpen(true);
               }
               if (id === 'recipe-vault') setIsRecipeVaultOpen(true);
+              if (id === 'travel-gear') setIsTravelGearOpen(true);
               if (id === 'timers') setIsTimersOpen(true);
             }}
           />
@@ -1205,9 +1215,47 @@ export default function App() {
 
       <BottomNav
         activeTab={activeTab}
+        activeToolId={
+          isTravelGearOpen
+            ? 'travel-gear'
+            : isNotesListOpen
+              ? 'notes'
+              : isFinanceOpen
+                ? 'finance'
+                : isTimersOpen
+                  ? 'timers'
+                  : isRecipeVaultOpen
+                    ? 'recipe-vault'
+                    : isCookVsBuyOpen
+                      ? 'cook-vs-buy'
+                      : isTimeCapsuleOpen
+                        ? 'time-capsule'
+                        : isTimeStoreOpen
+                          ? 'shop'
+                          : null
+        }
         onChangeTab={(tab) => {
+          setIsTravelGearOpen(false);
+          setIsNotesListOpen(false);
+          setIsFinanceOpen(false);
+          setIsTimersOpen(false);
+          setIsRecipeVaultOpen(false);
+          setIsCookVsBuyOpen(false);
+          setIsTimeCapsuleOpen(false);
+          setIsTimeStoreOpen(false);
           navigateTab(tab);
           if (tab === 'missions' && missionsBadge > 0) setMissionsBadge(0);
+        }}
+        onOpenTool={(toolId) => {
+          setIsTravelGearOpen(toolId === 'travel-gear');
+          setIsNotesListOpen(toolId === 'notes');
+          setIsFinanceOpen(toolId === 'finance');
+          setIsTimersOpen(toolId === 'timers');
+          setIsRecipeVaultOpen(toolId === 'recipe-vault');
+          if (toolId === 'cook-vs-buy') setCookVsBuyInitialRecipe(null);
+          setIsCookVsBuyOpen(toolId === 'cook-vs-buy');
+          setIsTimeCapsuleOpen(toolId === 'time-capsule');
+          setIsTimeStoreOpen(toolId === 'shop');
         }}
         tabBadges={{
           more: totalMoreBadges,
@@ -1385,6 +1433,34 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
+        {isTravelGearOpen && (
+          <TravelGearModal
+            onClose={() => setIsTravelGearOpen(false)}
+            onClaimReward={(addTime) => {
+              setTimeBalance((prev) => prev + addTime);
+              grantXp(25);
+              igniteTodayStreak();
+            }}
+            onAddToSchedule={({ dateKey, title, startTime, durationMin }) => {
+              setScheduledQuestTasks((prev) => [
+                ...prev,
+                {
+                  id: `gear_${Date.now()}`,
+                  dateKey,
+                  title,
+                  startTime,
+                  durationMin,
+                  done: false
+                }
+              ]);
+            }}
+            onOpenTimers={() => setIsTimersOpen(true)}
+            onOpenCookVsBuy={() => {
+              setCookVsBuyInitialRecipe(null);
+              setIsCookVsBuyOpen(true);
+            }}
+          />
+        )}
         {isRecipeVaultOpen && (
           <RecipeVaultModal
             timeBalance={timeBalance}

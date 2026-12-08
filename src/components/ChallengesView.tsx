@@ -6,10 +6,13 @@ import {
   LifeChallenge
 } from '../data/lifeChallenges';
 import { ALL_300_CHALLENGES, ALL_300_SKILL_NODES } from '../data/challenges300';
+import { localizeChallenge, localizeSkillNode } from '../data/challengesEn';
+import { APP_LANG_CHANGED_EVENT, getAppLanguage, type SupportedLangCode } from '../utils/appLanguage';
 import { SkillNode } from '../data/skillTreeData';
 import { LifeSkillTreeView } from './LifeSkillTreeView';
 import { VoiceRecorderWidget } from './VoiceRecorderWidget';
 import { addMemoriesToArchive } from '../utils/memoryArchive';
+import { playAppSound, triggerHaptic } from '../utils/userPrefs';
 
 interface ChallengesViewProps {
   initialOpenQuestId?: string | null;
@@ -184,9 +187,25 @@ export function ChallengesView({
     }
   }, [customChallenges]);
 
+  const [appLang, setAppLang] = useState<SupportedLangCode>(() => getAppLanguage());
+
+  useEffect(() => {
+    const onLangChange = (e: Event) => {
+      const next = (e as CustomEvent<SupportedLangCode>).detail ?? getAppLanguage();
+      setAppLang(next);
+    };
+    window.addEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
+    return () => window.removeEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
+  }, []);
+
+  const localized300Challenges = useMemo(
+    () => ALL_300_CHALLENGES.map((c) => localizeChallenge(c, appLang)),
+    [appLang]
+  );
+
   const allChallenges = useMemo(
-    () => [...customChallenges, ...ALL_300_CHALLENGES],
-    [customChallenges]
+    () => [...customChallenges, ...localized300Challenges],
+    [customChallenges, localized300Challenges]
   );
 
   const categories = useMemo(() => {
@@ -521,6 +540,37 @@ export function ChallengesView({
     }, 100);
   };
 
+  const [rouletteState, setRouletteState] = useState<{
+    items: LifeChallenge[];
+    centerIndex: number;
+    winner: LifeChallenge;
+    done: boolean;
+    secondsLeft: number;
+  } | null>(null);
+  const rouletteRafRef = useRef<number | null>(null);
+  const rouletteFinishRef = useRef<(() => void) | null>(null);
+
+  const jumpToChallenge = (pick: LifeChallenge) => {
+    setHighlightedId(pick.id);
+    if (!filteredChallenges.some((c) => c.id === pick.id)) {
+      setSelectedCategory('Усі теми');
+      setSelectedDifficulty('Всі');
+      setSelectedStatus('Всі');
+      setActiveTags([]);
+      setSearch('');
+    }
+    setVisibleLimit((curr) => Math.max(curr, allChallenges.length));
+    setTimeout(() => {
+      cardRefs.current[pick.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (rouletteRafRef.current) cancelAnimationFrame(rouletteRafRef.current);
+    };
+  }, []);
+
   const handleRandomChallenge = () => {
     const availableIds = getAvailableUncompletedIds();
     const isAvailableAndNotDone = (c: LifeChallenge) =>
@@ -530,21 +580,83 @@ export function ChallengesView({
     const source = pool.length > 0 ? pool : allChallenges.filter(isAvailableAndNotDone);
     if (source.length === 0) return;
 
-    const pick = source[Math.floor(Math.random() * source.length)];
-    setHighlightedId(pick.id);
-
-    // Ensure it's visible if it was outside current filters
-    if (!filteredChallenges.some((c) => c.id === pick.id)) {
-      setSelectedCategory('Усі теми');
-      setSelectedDifficulty('Всі');
-      setSelectedStatus('Всі');
-      setActiveTags([]);
-      setSearch('');
+    const winner = source[Math.floor(Math.random() * source.length)];
+    const totalSteps = 95;
+    const items: LifeChallenge[] = [];
+    for (let i = 0; i < totalSteps + 5; i++) {
+      items.push(source[Math.floor(Math.random() * source.length)]);
     }
+    const targetIndex = totalSteps;
+    items[targetIndex] = winner;
 
-    setTimeout(() => {
-      cardRefs.current[pick.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 80);
+    if (rouletteRafRef.current) cancelAnimationFrame(rouletteRafRef.current);
+
+    const DURATION_MS = 15000;
+    const startTs = performance.now();
+    let lastTickIdx = 2;
+
+    const finishSpin = () => {
+      if (rouletteRafRef.current) {
+        cancelAnimationFrame(rouletteRafRef.current);
+        rouletteRafRef.current = null;
+      }
+      setRouletteState({
+        items,
+        centerIndex: targetIndex,
+        winner,
+        done: true,
+        secondsLeft: 0
+      });
+      playAppSound('celebrate');
+      triggerHaptic('success');
+      window.setTimeout(() => {
+        setRouletteState(null);
+        jumpToChallenge(winner);
+      }, 1300);
+    };
+
+    rouletteFinishRef.current = finishSpin;
+
+    setRouletteState({
+      items,
+      centerIndex: 2,
+      winner,
+      done: false,
+      secondsLeft: 15
+    });
+
+    const tick = (now: number) => {
+      const elapsed = now - startTs;
+      const t = Math.min(1, elapsed / DURATION_MS);
+      // Smooth cubic ease-out over 30 seconds
+      const eased = 1 - Math.pow(1 - t, 3);
+      const currentIdx = Math.min(targetIndex, Math.floor(2 + eased * (targetIndex - 2)));
+      const secLeft = Math.max(0, Math.ceil((DURATION_MS - elapsed) / 1000));
+
+      if (currentIdx !== lastTickIdx) {
+        lastTickIdx = currentIdx;
+        playAppSound('tap');
+        setRouletteState({
+          items,
+          centerIndex: currentIdx,
+          winner,
+          done: false,
+          secondsLeft: secLeft
+        });
+      } else {
+        setRouletteState((prev) =>
+          prev && prev.secondsLeft !== secLeft ? { ...prev, secondsLeft: secLeft } : prev
+        );
+      }
+
+      if (t >= 1) {
+        finishSpin();
+      } else {
+        rouletteRafRef.current = requestAnimationFrame(tick);
+      }
+    };
+
+    rouletteRafRef.current = requestAnimationFrame(tick);
   };
 
   const handleUpdateDiary = (id: number, patch: Partial<ChallengeProgressEntry>) => {
@@ -592,12 +704,13 @@ export function ChallengesView({
       ref={topAnchorRef}
       className={`relative flex flex-col gap-3.5 ${viewMode === 'tree' ? 'pb-0' : 'pb-6'}`}
     >
-      {/* Unified Frosted Glass Header + Mode Switcher (Home TopBar style, full edge-to-edge) */}
+      {/* Unified Frosted Glass Header + Mode Switcher (Home TopBar style, full viewport width) */}
       <div
-        className={`relative z-30 -mx-5 -mt-20 space-y-3 bg-transparent px-5 pb-2.5 pt-20 backdrop-blur-md ${
+        className={`relative z-30 ml-[calc(50%-50vw)] -mt-20 w-screen bg-transparent pb-2.5 pt-20 backdrop-blur-md ${
           viewMode === 'list' ? 'border-b border-white/[0.06]' : ''
         }`}
       >
+      <div className="mx-auto max-w-[430px] space-y-3 px-5">
       {/* Header + Mode Switcher */}
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[1.18rem] font-extrabold tracking-tight text-white">
@@ -657,6 +770,7 @@ export function ChallengesView({
         >
           📋 Список ({stats.done}/{stats.total})
         </button>
+      </div>
       </div>
       </div>
 
@@ -1690,6 +1804,69 @@ export function ChallengesView({
       </AnimatePresence>
         </>
       )}
+
+      {/* 5-Slot Vertical Drum Random Quest Roulette (30s spin with scroll tick sound) */}
+      <AnimatePresence>
+        {rouletteState && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[120] mx-auto flex max-w-[430px] flex-col items-center justify-center bg-[#06030d]/92 px-5 backdrop-blur-xl"
+          >
+            <div className="mb-5 text-center">
+              <p className="text-[0.72rem] font-extrabold uppercase tracking-[0.2em] text-purple-300/80">
+                {rouletteState.done
+                  ? appLang === 'uk'
+                    ? '🎯 Твій виклик обрано!'
+                    : '🎯 Your quest is chosen!'
+                  : appLang === 'uk'
+                    ? `🎲 Крутимо барабан · ${rouletteState.secondsLeft}с`
+                    : `🎲 Spinning the drum · ${rouletteState.secondsLeft}s`}
+              </p>
+            </div>
+
+            {/* 5 Slots: 2 gray above, 1 bright white center, 2 gray below */}
+            <div className="relative w-full space-y-2 py-2">
+              {[-2, -1, 0, 1, 2].map((offset) => {
+                const idx = Math.max(
+                  0,
+                  Math.min(rouletteState.items.length - 1, rouletteState.centerIndex + offset)
+                );
+                const item = rouletteState.items[idx];
+                const isCenter = offset === 0;
+                const isNear = Math.abs(offset) === 1;
+                return (
+                  <div
+                    key={`${offset}-${idx}`}
+                    className={`flex items-center justify-center rounded-2xl px-4 text-center transition-all duration-75 ${
+                      isCenter
+                        ? rouletteState.done
+                          ? 'min-h-[68px] border-2 border-purple-300 bg-gradient-to-r from-[#7c3aed]/45 via-[#9333ea]/40 to-[#6d28d9]/45 py-3.5 text-[1rem] font-black text-white shadow-[0_0_36px_rgba(168,85,247,0.75)]'
+                          : 'min-h-[64px] border border-white/40 bg-white/[0.10] py-3 text-[0.96rem] font-black text-white shadow-[0_0_24px_rgba(168,85,247,0.4)]'
+                        : isNear
+                          ? 'min-h-[46px] border border-white/[0.06] bg-white/[0.03] py-2 text-[0.8rem] font-semibold text-white/45'
+                          : 'min-h-[40px] border border-white/[0.03] bg-white/[0.015] py-1.5 text-[0.72rem] font-medium text-white/22'
+                    }`}
+                  >
+                    <span className="line-clamp-2 leading-snug">{item?.title}</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {!rouletteState.done && (
+              <button
+                type="button"
+                onClick={() => rouletteFinishRef.current?.()}
+                className="mt-6 cursor-pointer rounded-full border border-white/15 bg-white/[0.06] px-5 py-2 text-[0.76rem] font-bold text-white/70 hover:text-white active:scale-95"
+              >
+                ⏩ {appLang === 'uk' ? 'Перейти до результату' : 'Skip to result'}
+              </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -210,8 +210,18 @@ export function AddTaskModal({
               <input
                 type="text"
                 value={customIcon}
-                onChange={(e) => setCustomIcon(e.target.value)}
-                placeholder="Введи або встав свій значок..."
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) {
+                    setCustomIcon('');
+                    return;
+                  }
+                  const match = val.match(
+                    /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/u
+                  );
+                  if (match) setCustomIcon(match[0]);
+                }}
+                placeholder="Встав свою іконку (лише емодзі, без тексту)..."
                 className="w-full bg-transparent text-[0.84rem] text-white placeholder:text-white/35 focus:outline-none"
               />
             </div>

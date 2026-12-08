@@ -4,6 +4,14 @@ import { ProfileEditModal } from './ProfileEditModal';
 import { LanguagePickerScreen } from './LanguagePickerScreen';
 import { getAppLanguage, getLanguageMeta, type SupportedLangCode } from '../utils/appLanguage';
 import {
+  ALL_NAV_SLOT_OPTIONS,
+  DEFAULT_NAV_SLOTS,
+  getBottomNavSlots,
+  setBottomNavSlots,
+  type NavSlotId
+} from '../utils/bottomNavConfig';
+import { useAppTranslation } from '../i18n/translations';
+import {
   exportAllTc3BackupJson,
   importAllTc3BackupJson
 } from '../utils/mediaDb';
@@ -41,6 +49,7 @@ const ACCOUNT_ITEMS = [
   'Профіль',
   'Синхронізація та бекап',
   'Мова / Language',
+  'Нижня панель',
   'Сповіщення',
   "Зв'язані облікові записи",
   'Налаштування конфіденційності'
@@ -299,6 +308,7 @@ export function SettingsModal({
   onChangeBanner,
   onClose
 }: SettingsModalProps) {
+  const { t } = useAppTranslation();
   const [isProfileEditOpen, setIsProfileEditOpen] = useState(false);
   const [isParamsOpen, setIsParamsOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -307,6 +317,8 @@ export function SettingsModal({
   const [isPlansOpen, setIsPlansOpen] = useState(false);
   const [isBackupOpen, setIsBackupOpen] = useState(false);
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
+  const [isBottomNavOpen, setIsBottomNavOpen] = useState(false);
+  const [navSlots, setNavSlots] = useState<NavSlotId[]>(() => getBottomNavSlots());
   const [currentLang, setCurrentLang] = useState<SupportedLangCode>(() => getAppLanguage());
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [notifSubScreen, setNotifSubScreen] = useState<NotifSubScreen>(null);
@@ -455,14 +467,14 @@ export function SettingsModal({
       <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/10 px-5 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
         <span className="w-14" />
         <h1 className="text-[1.02rem] font-extrabold tracking-tight text-white">
-          Налаштування
+          {t.settingsTitle}
         </h1>
         <button
           type="button"
           onClick={onClose}
           className="w-14 cursor-pointer text-right text-[0.78rem] font-black uppercase tracking-wider text-purple-300 transition-colors hover:text-white"
         >
-          Готово
+          {t.doneBtn}
         </button>
       </header>
 
@@ -471,7 +483,7 @@ export function SettingsModal({
         {/* Обліковий запис */}
         <div className="space-y-2">
           <h2 className="px-1 text-[0.76rem] font-extrabold uppercase tracking-wider text-white/60">
-            Обліковий запис
+            {t.secAccount}
           </h2>
           <div className="tc-card divide-y divide-white/8 overflow-hidden">
             {ACCOUNT_ITEMS.map((label) => (
@@ -483,13 +495,34 @@ export function SettingsModal({
                   if (label === 'Профіль') setIsProfileEditOpen(true);
                   if (label === 'Синхронізація та бекап') setIsBackupOpen(true);
                   if (label === 'Мова / Language') setIsLanguageOpen(true);
+                  if (label === 'Нижня панель') setIsBottomNavOpen(true);
                   if (label === 'Сповіщення') setIsNotificationsOpen(true);
                   if (label === "Зв'язані облікові записи") setIsLinkedOpen(true);
                   if (label === 'Налаштування конфіденційності') setIsPrivacyOpen(true);
                 }}
                 className="flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-left text-[0.9rem] font-bold text-white/90 transition-colors hover:bg-white/[0.04]"
               >
-                <span>{label}</span>
+                <span>
+                  {label === 'Параметри'
+                    ? t.setParams
+                    : label === 'Профіль'
+                      ? t.setProfile
+                      : label === 'Синхронізація та бекап'
+                        ? t.setBackup
+                        : label === 'Мова / Language'
+                          ? t.setLanguage
+                          : label === 'Нижня панель'
+                            ? currentLang === 'uk'
+                              ? 'Нижня панель'
+                              : 'Bottom Bar'
+                          : label === 'Сповіщення'
+                            ? t.setNotifications
+                            : label === "Зв'язані облікові записи"
+                              ? t.setLinked
+                              : label === 'Налаштування конфіденційності'
+                                ? t.setPrivacy
+                                : label}
+                </span>
                 <div className="flex items-center gap-2">
                   {label === 'Мова / Language' && (
                     <span className="text-[0.74rem] font-bold text-purple-200/80">
@@ -506,7 +539,7 @@ export function SettingsModal({
         {/* Підписка */}
         <div className="space-y-2">
           <h2 className="px-1 text-[0.76rem] font-extrabold uppercase tracking-wider text-white/60">
-            Підписка
+            {t.secSubscription}
           </h2>
           <div className="tc-card overflow-hidden">
             <button
@@ -514,7 +547,7 @@ export function SettingsModal({
               onClick={() => setIsPlansOpen(true)}
               className="flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-left text-[0.9rem] font-bold text-white/90 transition-colors hover:bg-white/[0.04]"
             >
-              <span>Вибрати план</span>
+              <span>{t.setPlan}</span>
               <ChevronRight />
             </button>
           </div>
@@ -532,7 +565,27 @@ export function SettingsModal({
                 type="button"
                 className="flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-left text-[0.9rem] font-bold text-white/90 transition-colors hover:bg-white/[0.04]"
               >
-                <span>{label}</span>
+                <span>
+                  {label === 'Параметри'
+                    ? t.setParams
+                    : label === 'Профіль'
+                      ? t.setProfile
+                      : label === 'Синхронізація та бекап'
+                        ? t.setBackup
+                        : label === 'Мова / Language'
+                          ? t.setLanguage
+                          : label === 'Нижня панель'
+                            ? currentLang === 'uk'
+                              ? 'Нижня панель'
+                              : 'Bottom Bar'
+                          : label === 'Сповіщення'
+                            ? t.setNotifications
+                            : label === "Зв'язані облікові записи"
+                              ? t.setLinked
+                              : label === 'Налаштування конфіденційності'
+                                ? t.setPrivacy
+                                : label}
+                </span>
                 <div className="flex items-center gap-2">
                   {label === 'Мова / Language' && (
                     <span className="text-[0.74rem] font-bold text-purple-200/80">
@@ -1283,6 +1336,157 @@ export function SettingsModal({
       </AnimatePresence>
 
       <AnimatePresence>
+        {isBottomNavOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] flex-col bg-[#06030d] text-white"
+            style={{
+              backgroundImage:
+                'radial-gradient(ellipse at top, rgba(124, 58, 237, 0.22) 0%, rgba(6, 3, 13, 0) 55%)'
+            }}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 bg-[#090414]/85 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] backdrop-blur-xl">
+              <button
+                type="button"
+                onClick={() => setIsBottomNavOpen(false)}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/80 active:scale-95"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <h2 className="text-[1rem] font-black text-white">
+                {currentLang === 'uk' ? 'Нижня панель' : 'Bottom Bar'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setNavSlots(DEFAULT_NAV_SLOTS);
+                  setBottomNavSlots(DEFAULT_NAV_SLOTS);
+                }}
+                className="cursor-pointer rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[0.7rem] font-bold text-white/75 active:scale-95"
+              >
+                {currentLang === 'uk' ? 'Скинути' : 'Reset'}
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-10 pt-4">
+              {/* Live Preview */}
+              <div className="tc-card p-3.5">
+                <p className="mb-2.5 text-[0.68rem] font-extrabold uppercase tracking-wider text-purple-300/80">
+                  {currentLang === 'uk'
+                    ? `Попередній перегляд (${navSlots.length}/4)`
+                    : `Live Preview (${navSlots.length}/4)`}
+                </p>
+                <div className="flex items-center gap-2">
+                  <div className="flex flex-1 items-center justify-around rounded-full border border-white/15 bg-[#120b24]/90 px-2 py-2">
+                    {navSlots.map((id, idx) => {
+                      const opt = ALL_NAV_SLOT_OPTIONS.find((o) => o.id === id);
+                      if (!opt) return null;
+                      return (
+                        <div key={id} className="flex flex-col items-center gap-0.5">
+                          <span className="text-base">{opt.icon}</span>
+                          <span className="text-[0.6rem] font-bold text-white/85">
+                            {currentLang === 'uk' ? opt.labelUk : opt.labelEn}
+                          </span>
+                          <div className="mt-1 flex gap-1">
+                            {idx > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = [...navSlots];
+                                  [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                  setNavSlots(next);
+                                  setBottomNavSlots(next);
+                                }}
+                                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/80 hover:border-purple-400/50 hover:text-white active:scale-90"
+                              >
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                                  <polyline points="15 18 9 12 15 6" />
+                                </svg>
+                              </button>
+                            )}
+                            {idx < navSlots.length - 1 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = [...navSlots];
+                                  [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                                  setNavSlots(next);
+                                  setBottomNavSlots(next);
+                                }}
+                                className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/80 hover:border-purple-400/50 hover:text-white active:scale-90"
+                              >
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                                  <polyline points="9 18 15 12 9 6" />
+                                </svg>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-full border border-purple-400/40 bg-purple-600/35 text-[0.6rem] font-bold text-white">
+                    <span>❖</span>
+                    <span>{currentLang === 'uk' ? 'Ще' : 'More'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* All Available Items */}
+              <div className="tc-card p-3.5">
+                <p className="mb-2.5 text-[0.68rem] font-extrabold uppercase tracking-wider text-white/55">
+                  {currentLang === 'uk'
+                    ? 'Обери до 4 швидких кнопок'
+                    : 'Choose up to 4 quick buttons'}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {ALL_NAV_SLOT_OPTIONS.map((opt) => {
+                    const active = navSlots.includes(opt.id);
+                    const disabled = !active && navSlots.length >= 4;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          let next: NavSlotId[];
+                          if (active) {
+                            if (navSlots.length <= 2) return;
+                            next = navSlots.filter((s) => s !== opt.id);
+                          } else {
+                            if (navSlots.length >= 4) return;
+                            next = [...navSlots, opt.id];
+                          }
+                          setNavSlots(next);
+                          setBottomNavSlots(next);
+                        }}
+                        className={`flex cursor-pointer items-center justify-between rounded-2xl border px-3 py-2.5 text-left transition active:scale-95 ${
+                          active
+                            ? 'border-purple-400 bg-purple-600/30 text-white shadow-[0_0_14px_rgba(168,85,247,0.3)]'
+                            : disabled
+                              ? 'cursor-not-allowed border-white/5 bg-white/[0.015] text-white/30'
+                              : 'border-white/10 bg-white/[0.03] text-white/75 hover:border-white/25'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 text-[0.8rem] font-bold">
+                          <span>{opt.icon}</span>
+                          <span>{currentLang === 'uk' ? opt.labelUk : opt.labelEn}</span>
+                        </span>
+                        <span className="text-xs font-black">
+                          {active ? '✓' : '+'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
         {isLanguageOpen && (
           <LanguagePickerScreen
             mode="settings"

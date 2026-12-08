@@ -16,6 +16,7 @@ import {
   type CollectibleCardTier,
   type CollectibleCategory
 } from '../data/collectibleAwards';
+import { APP_LANG_CHANGED_EVENT, getAppLanguage, type SupportedLangCode } from '../utils/appLanguage';
 import {
   BADGE_CATEGORY_LABELS,
   loadTieredBadges,
@@ -157,7 +158,18 @@ export function ProfileModal({
   const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
   const [achievementsTab, setAchievementsTab] = useState<'cards' | 'badges'>('cards');
   const [activeAwardVector, setActiveAwardVector] = useState<ProfileAchievement | null>(null);
-  const [cardLang, setCardLang] = useState<AppLanguage>('uk');
+  const [cardLang, setCardLang] = useState<AppLanguage>(() =>
+    getAppLanguage() === 'uk' ? 'uk' : 'en'
+  );
+
+  useEffect(() => {
+    const onLangChange = (e: Event) => {
+      const next = (e as CustomEvent<SupportedLangCode>).detail ?? getAppLanguage();
+      setCardLang(next === 'uk' ? 'uk' : 'en');
+    };
+    window.addEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
+    return () => window.removeEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
+  }, []);
   const [previewCard, setPreviewCard] = useState<{
     tier: CollectibleCardTier;
     unlocked: boolean;
@@ -704,13 +716,7 @@ export function ProfileModal({
                 {activeAwardVector ? activeAwardVector.title : 'Досягнення'}
               </h2>
               {activeAwardVector ? (
-                <button
-                  type="button"
-                  onClick={() => setCardLang((l) => (l === 'uk' ? 'en' : 'uk'))}
-                  className="cursor-pointer rounded-full border border-purple-400/45 bg-purple-500/20 px-2.5 py-1 font-mono text-[0.68rem] font-black text-purple-200 active:scale-95"
-                >
-                  {cardLang === 'uk' ? 'УКР' : 'EN'}
-                </button>
+                <span className="h-9 w-9" />
               ) : (
                 <span className="w-9 text-right font-mono text-[0.75rem] font-bold text-purple-300">
                   2/{ACHIEVEMENTS_2_0.length}
@@ -937,13 +943,6 @@ export function ProfileModal({
                           previewCard.unlocked ? '' : 'brightness-50 grayscale'
                         }`}
                       />
-                      <button
-                        type="button"
-                        onClick={() => setCardLang((l) => (l === 'uk' ? 'en' : 'uk'))}
-                        className="absolute left-3 top-3 cursor-pointer rounded-full border border-white/25 bg-black/70 px-3 py-1 font-mono text-[0.7rem] font-black text-white backdrop-blur-md"
-                      >
-                        {cardLang === 'uk' ? 'УКР → EN' : 'EN → УКР'}
-                      </button>
                       <button
                         type="button"
                         onClick={() => setPreviewCard(null)}
