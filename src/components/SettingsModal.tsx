@@ -951,20 +951,29 @@ export function SettingsModal({
 
                       <button
                         type="button"
-                        onClick={() => handleSelectPlan(plan.id)}
-                        className={`w-full cursor-pointer rounded-2xl border py-2.5 text-[0.78rem] font-black uppercase tracking-wider transition active:scale-[0.98] ${
-                          isSelected
-                            ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-                            : plan.recommended
-                              ? 'border-purple-300/60 bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-purple-900/40'
-                              : 'border-white/15 bg-white/[0.06] text-purple-200 hover:bg-white/10'
+                        disabled={plan.id !== 'free'}
+                        onClick={() => {
+                          if (plan.id === 'free') handleSelectPlan(plan.id);
+                        }}
+                        className={`w-full rounded-2xl border py-2.5 text-[0.78rem] font-black uppercase tracking-wider transition ${
+                          plan.id !== 'free'
+                            ? 'cursor-not-allowed border-white/10 bg-white/[0.04] text-white/45'
+                            : isSelected
+                              ? 'cursor-pointer border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                              : 'cursor-pointer border-white/15 bg-white/[0.06] text-purple-200 hover:bg-white/10 active:scale-[0.98]'
                         }`}
                       >
-                        {isSelected
-                          ? '✓ Активний план'
-                          : price === 0
-                            ? 'Обрати базовий'
-                            : `Обрати за $${price.toFixed(2)}`}
+                        {plan.id !== 'free'
+                          ? currentLang === 'uk'
+                            ? '🔒 Скоро буде доступно'
+                            : '🔒 Coming Soon'
+                          : isSelected
+                            ? currentLang === 'uk'
+                              ? '✓ Активний план'
+                              : '✓ Active Plan'
+                            : currentLang === 'uk'
+                              ? 'Обрати базовий'
+                              : 'Choose Free'}
                       </button>
                     </div>
                   </div>

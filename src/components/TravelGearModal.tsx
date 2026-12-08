@@ -474,18 +474,36 @@ export function TravelGearModal({
   };
 
   const handleSaveTrip = () => {
+    const cleanTitle = tripTitleDraft.trim() || (isUk ? 'Нова поїздка' : 'New Trip');
+    const cleanCity = tripCityDraft.trim();
+    const cleanDate = tripDateDraft || getDefaultDate();
     setState((prev) => ({
       ...prev,
       activeTrip: {
         ...prev.activeTrip,
-        title: tripTitleDraft.trim() || (isUk ? 'Нова поїздка' : 'New Trip'),
-        destinationCity: tripCityDraft.trim(),
-        departureDate: tripDateDraft || getDefaultDate(),
+        title: cleanTitle,
+        destinationCity: cleanCity,
+        departureDate: cleanDate,
         transportType: tripTransportDraft
       }
     }));
+    if (onAddToSchedule && cleanDate) {
+      const transportEmoji =
+        tripTransportDraft === 'plane' ? '✈️' : tripTransportDraft === 'train' ? '🚂' : '🚗';
+      onAddToSchedule({
+        dateKey: cleanDate,
+        title: `${transportEmoji} ${cleanTitle}${cleanCity ? ` → ${cleanCity}` : ''}`,
+        startTime: '09:00',
+        durationMin: 60
+      });
+    }
     setIsTripModalOpen(false);
     playAppSound('success');
+    showToast(
+      isUk
+        ? `📅 Поїздку додано в Розклад на ${cleanDate}`
+        : `📅 Trip added to Schedule for ${cleanDate}`
+    );
   };
 
   const handleAddCustomCategory = () => {
@@ -1509,7 +1527,18 @@ export function TravelGearModal({
                 <input
                   type="text"
                   value={newCatIcon}
-                  onChange={(e) => setNewCatIcon(e.target.value.slice(0, 2))}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val) {
+                      setNewCatIcon('');
+                      return;
+                    }
+                    const match = val.match(
+                      /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/u
+                    );
+                    if (match) setNewCatIcon(match[0]);
+                  }}
+                  placeholder="📦"
                   className="w-12 rounded-xl border border-white/12 bg-white/[0.04] text-center text-lg"
                 />
                 <input
