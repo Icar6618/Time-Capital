@@ -599,6 +599,8 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
                   return (
                     <div
                       key={sc.id}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setSelectedScenarioId(sc.id)}
                       className={`cursor-pointer rounded-2xl border p-3.5 transition-all ${
                         selected

@@ -532,8 +532,8 @@ export const TRANSLATIONS = {
     },
     streakStep: {
       dayStreak: '連続記録',
-      title: 'おめでとうございます！炎が灯りました！',
-      subtitle: '毎日ログインして連続記録を伸ばしましょう。お休みに備えてフリーズを購入することもできます。',
+      title: 'おめでとう！炎が灯りました！',
+      subtitle: '毎日ログインして連続記録を伸ばしましょう。',
       weekHeader: '直近7日間の記録',
       weekdays: ['日', '月', '火', '水', '木', '金', '土'],
       continueBtn: '連続記録を続ける！'

@@ -109,28 +109,28 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
         titleEn: '1. Open Month overview',
         hintUk: 'Натисни на підсвічену вкладку «Місяць» зверху.',
         hintEn: 'Tap the highlighted "Month" tab at the top.',
-        matchPattern: /місяць|month/i
+        matchPattern: /місяць|month|月/i
       },
       {
         titleUk: '2. Перейди у режим «Тиждень»',
         titleEn: '2. Switch to "Week" view',
         hintUk: 'Натисни на підсвічену вкладку «Тиждень», щоб побачити план на 7 днів.',
         hintEn: 'Tap the highlighted "Week" tab to see your 7-day plan.',
-        matchPattern: /тиждень|week/i
+        matchPattern: /тиждень|week|週/i
       },
       {
         titleUk: '3. Перегорни тиждень вперед',
         titleEn: '3. Jump to next week',
         hintUk: 'Натисни на підсвічену стрілку «Наступний тиждень».',
         hintEn: 'Tap the highlighted "Next week" arrow.',
-        matchPattern: /наступний тиждень|next week/i
+        matchPattern: /наступний тиждень|наступний місяць|next week|next month|次の週|次の月/i
       },
       {
         titleUk: '4. Додай нове завдання',
         titleEn: '4. Add a new task',
         hintUk: 'Натисни на підсвічену кнопку «+ Додати завдання» знизу.',
         hintEn: 'Tap the highlighted "+ Add task" button below.',
-        matchPattern: /додати завдання|add task/i
+        matchPattern: /додати завдання|add task|タスクを追加/i
       }
     ]
   },
@@ -145,42 +145,42 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
         titleEn: '1. Open the Challenges List',
         hintUk: 'Натисни на підсвічену вкладку «Список» зверху.',
         hintEn: 'Tap the highlighted "List" tab at the top.',
-        matchPattern: /список|list/i
+        matchPattern: /список|list|リスト/i
       },
       {
         titleUk: '2. Відфільтруй за складністю',
         titleEn: '2. Filter by difficulty',
         hintUk: 'Натисни на підсвічений фільтр складності («Базовий» або «Середній»).',
         hintEn: 'Tap the highlighted difficulty filter.',
-        matchPattern: /базов|середн|складн|beginner|intermediate|hardcore/i
+        matchPattern: /базов|середн|складн|beginner|intermediate|hardcore|初級|中級|上級/i
       },
       {
         titleUk: '3. Перевір статус «В процесі»',
         titleEn: '3. Check "In Progress" status',
         hintUk: 'Натисни на підсвічену кнопку «В процесі», щоб бачити активні місії.',
         hintEn: 'Tap the highlighted "In Progress" filter.',
-        matchPattern: /в процесі|in progress/i
+        matchPattern: /в процесі|in progress|進行中/i
       },
       {
         titleUk: '4. Скинь фільтр на «Всі»',
         titleEn: '4. Reset filter to "All"',
         hintUk: 'Натисни на підсвічену кнопку «Всі», щоб показати всі виклики.',
         hintEn: 'Tap the highlighted "All" button.',
-        matchPattern: /(^|\s)всі(\s|$)|(^|\s)all(\s|$)/i
+        matchPattern: /(^|\s)всі(\s|$)|(^|\s)all(\s|$)|すべて|それらすべて/i
       },
       {
         titleUk: '5. Переглянь усі 1200 викликів',
         titleEn: '5. View all 1,200 quests',
         hintUk: 'Натисни на підсвічену вкладку «Усі (1200)» або «Доступні».',
         hintEn: 'Tap the highlighted "All (1200)" or "Available" tab.',
-        matchPattern: /усі \(1200\)|доступні|all \(1200\)|available/i
+        matchPattern: /усі \(1200\)|доступні|all \(1200\)|available|すべて \(1200\)|挑戦可能/i
       },
       {
         titleUk: '6. Запусти рулетку викликів',
         titleEn: '6. Launch the challenge drum',
         hintUk: 'Натисни на підсвічену кнопку «Випадковий» для 6-секундного барабана!',
         hintEn: 'Tap the highlighted "Random" button for the 6-second drum!',
-        matchPattern: /випадков|random/i
+        matchPattern: /випадков|random|ランダム/i
       }
     ]
   },
@@ -494,35 +494,35 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
         titleEn: '1. Open Create Capsule',
         hintUk: 'Натисни на підсвічену вкладку «+ Створити нову» зверху.',
         hintEn: 'Tap the highlighted "+ Create new" tab at the top.',
-        matchPattern: /створити нову|запечатати першу|create new/i
+        matchPattern: /створити нову|запечатати першу|create new|新規作成/i
       },
       {
         titleUk: '2. Обери горизонт відкриття',
         titleEn: '2. Pick unlock horizon',
         hintUk: 'Натисни на підсвічений сценарій («1 рік» або «6 місяців»).',
         hintEn: 'Tap the highlighted horizon ("1 year" or "6 months").',
-        matchPattern: /1 рік|6 місяців|3 місяці|1 year|6 months/i
+        matchPattern: /1 рік|6 місяців|3 місяці|1 year|6 months|1年|6ヶ月|3ヶ月|スプリント|エクエーター/i
       },
       {
         titleUk: '3. Зафіксуй свій настрій',
         titleEn: '3. Record your mood',
         hintUk: 'Натисни на підсвічене поле «+ Своє слово або настрій...».',
         hintEn: 'Tap the highlighted mood/keyword input.',
-        matchPattern: /своє слово або настрій|mood/i
+        matchPattern: /своє слово або настрій|mood|気分/i
       },
       {
         titleUk: '4. Введи заголовок послання',
         titleEn: '4. Enter message title',
         hintUk: 'Натисни на підсвічене поле «Заголовок послання...».',
         hintEn: 'Tap the highlighted message title input.',
-        matchPattern: /заголовок послання|message title/i
+        matchPattern: /заголовок послання|message title|メッセージのタイトル/i
       },
       {
         titleUk: '5. Напиши лист майбутньому собі',
         titleEn: '5. Write to future you',
         hintUk: 'Натисни на підсвічене поле «Привіт, майбутній я!...».',
         hintEn: 'Tap the highlighted letter text area.',
-        matchPattern: /привіт, майбутній я|dear future/i
+        matchPattern: /привіт, майбутній я|dear future|未来の自分へ/i
       }
     ]
   },
@@ -608,7 +608,7 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
         titleEn: '2. Enter task title',
         hintUk: 'Натисни на підсвічене поле «Робота над завданням» і вкажи свою першу справу.',
         hintEn: 'Tap the highlighted task title field.',
-        matchPattern: /робота над завданням|タスク名|work on/i
+        matchPattern: /робота над завданням|タスクに取り組む|タスク名|work on/i
       },
       {
         titleUk: '3. Додай короткий опис',
@@ -654,11 +654,11 @@ function isBackOrCloseButton(el: HTMLElement): boolean {
   return /^(назад|закрити|back|close|✕|×|<|пошук|search)$/i.test(label);
 }
 
-function isElementTrulyVisible(el: HTMLElement): boolean {
+function isElementTrulyVisible(el: HTMLElement, allowOffscreenY = false): boolean {
   const rect = el.getBoundingClientRect();
   if (rect.width < 16 || rect.height < 16) return false;
   if (rect.right <= 0 || rect.left >= window.innerWidth) return false;
-  if (rect.bottom <= 0 || rect.top >= window.innerHeight) return false;
+  if (!allowOffscreenY && (rect.bottom <= 0 || rect.top >= window.innerHeight)) return false;
 
   let node: HTMLElement | null = el;
   while (node && node !== document.body) {
@@ -704,7 +704,7 @@ function findStepTarget(moduleId: GuideModuleId, pattern: RegExp | 'any'): HTMLE
     if (el.closest('[data-tc-guide-overlay="true"]')) return false;
     if ((el as HTMLButtonElement).disabled) return false;
     if (isBackOrCloseButton(el)) return false;
-    return isElementTrulyVisible(el);
+    return isElementTrulyVisible(el, pattern !== 'any');
   });
 
   if (pattern !== 'any') {
@@ -790,7 +790,7 @@ export function ModuleGuideOverlay({
       }
       const r = el.getBoundingClientRect();
       if (shouldScroll && (r.top < 70 || r.bottom > window.innerHeight - 170)) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.scrollIntoView({ behavior: 'auto', block: 'center' });
       }
       const updated = el.getBoundingClientRect();
       const pad = 6;
@@ -1037,20 +1037,35 @@ export function ModuleGuideOverlay({
                     : `🎁 Claim +${guide.rewardTime} $TIME`}
                 </button>
               ) : (
-                <div className="mt-3.5 flex items-center gap-1.5">
-                  {guide.steps.map((_, i) => (
-                    <div
-                      key={i}
-                      className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
-                        i < stepIdx
-                          ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
-                          : i === stepIdx
-                            ? 'bg-purple-400 shadow-[0_0_8px_rgba(192,132,252,0.8)]'
-                            : 'bg-white/12'
-                      }`}
-                    />
-                  ))}
-                </div>
+                <>
+                  <div className="mt-3.5 flex items-center gap-1.5">
+                    {guide.steps.map((_, i) => (
+                      <div
+                        key={i}
+                        className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
+                          i < stepIdx
+                            ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
+                            : i === stepIdx
+                              ? 'bg-purple-400 shadow-[0_0_8px_rgba(192,132,252,0.8)]'
+                              : 'bg-white/12'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  {!targetRect && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playAppSound('tap');
+                        triggerHaptic('light');
+                        setStepIdx((prev) => prev + 1);
+                      }}
+                      className="mt-3 w-full cursor-pointer rounded-full border border-purple-400/40 bg-purple-600/30 py-2 text-[0.78rem] font-extrabold text-purple-100 transition-colors hover:bg-purple-600/45"
+                    >
+                      {isUk ? 'Далі →' : 'Next →'}
+                    </button>
+                  )}
+                </>
               )}
             </motion.div>
           </div>

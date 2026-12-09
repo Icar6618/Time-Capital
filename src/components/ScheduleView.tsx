@@ -300,6 +300,7 @@ export function ScheduleView({
                 </span>
                 <button
                   type="button"
+                  aria-label="Наступний місяць"
                   onClick={() => setViewMonthDate(new Date(y, m + 1, 1))}
                   className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-xs text-white/75 hover:border-purple-400/50"
                 >

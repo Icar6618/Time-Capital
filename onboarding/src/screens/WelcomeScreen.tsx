@@ -11,40 +11,13 @@ interface WelcomeScreenProps {
  * Screen #1 of the first launch:
  * big project wordmark in the center and a single "Continue" button at the bottom.
  */
-export function WelcomeScreen({ lang, onChangeLang, onContinue }: WelcomeScreenProps) {
+export function WelcomeScreen({ lang, onContinue }: WelcomeScreenProps) {
   const t = TRANSLATIONS[lang].welcome;
 
   return (
     <main className="tc-screen">
       {/* soft ambient glow behind the wordmark */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-600/20 blur-3xl" />
-
-      {onChangeLang && (
-        <div className="relative z-20 flex justify-center pt-[max(env(safe-area-inset-top,0px),20px)]">
-          <div className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-black/50 p-1 backdrop-blur-md">
-            {(
-              [
-                { code: 'uk', label: '🇺🇦 УКР' },
-                { code: 'en', label: '🇺🇸 EN' },
-                { code: 'ja', label: '🇯🇵 日本語' }
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.code}
-                type="button"
-                onClick={() => onChangeLang(opt.code)}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-[0.72rem] font-extrabold transition-all ${
-                  lang === opt.code
-                    ? 'bg-purple-600 text-white shadow-[0_0_14px_rgba(147,51,234,0.5)]'
-                    : 'text-white/60 hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       <section className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 px-6">
         <motion.img
