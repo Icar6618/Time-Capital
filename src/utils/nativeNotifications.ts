@@ -1,3 +1,5 @@
+import { getAppLanguage, type SupportedLangCode } from './appLanguage';
+
 export interface NativeNotificationPrefs {
   focusReminder?: { push?: boolean };
   autoReminders?: boolean;
@@ -28,11 +30,11 @@ function getBridge(): TimeCapitalNotifBridge | null {
   return b || null;
 }
 
-function isEnglish(): boolean {
+function getNotifLang(): SupportedLangCode {
   try {
-    return localStorage.getItem('tc3_language') === 'en';
+    return getAppLanguage();
   } catch {
-    return false;
+    return 'uk';
   }
 }
 
@@ -79,7 +81,7 @@ export function syncNotificationSchedule(prefs: NativeNotificationPrefs): void {
   const bridge = getBridge();
   if (!bridge?.scheduleLocalReminder || !bridge?.cancelLocalReminder) return;
 
-  const en = isEnglish();
+  const lang = getNotifLang();
 
   // 1. Daily focus reminder
   if (prefs.focusReminder?.push) {
@@ -96,10 +98,16 @@ export function syncNotificationSchedule(prefs: NativeNotificationPrefs): void {
     bridge.scheduleLocalReminder(
       FOCUS_REMINDER_ID,
       triggerAt,
-      en ? '⏳ TIME CAPITAL — Focus Time' : '⏳ TIME CAPITAL — Час фокусу',
-      en
-        ? 'Check your schedule and earn $TIME for your day.'
-        : 'Зазирни у розклад і зароби $TIME за сьогоднішній день.',
+      lang === 'ja'
+        ? '⏳ TIME CAPITAL — フォーカスタイム'
+        : lang === 'en'
+          ? '⏳ TIME CAPITAL — Focus Time'
+          : '⏳ TIME CAPITAL — Час фокусу',
+      lang === 'ja'
+        ? 'スケジュールを確認して、今日の $TIME を獲得しましょう。'
+        : lang === 'en'
+          ? 'Check your schedule and earn $TIME for your day.'
+          : 'Зазирни у розклад і зароби $TIME за сьогоднішній день.',
       'schedule'
     );
   } else {
@@ -126,14 +134,22 @@ export function syncNotificationSchedule(prefs: NativeNotificationPrefs): void {
     bridge.scheduleLocalReminder(
       STREAK_SAVER_ID,
       triggerAt,
-      en ? '🔥 Don’t lose your streak!' : '🔥 Не втрать свій вогник!',
+      lang === 'ja'
+        ? '🔥 連続記録を守ろう！'
+        : lang === 'en'
+          ? '🔥 Don’t lose your streak!'
+          : '🔥 Не втрать свій вогник!',
       remainingHabits > 0
-        ? en
-          ? `You still have ${remainingHabits} habits left today — check them off before midnight!`
-          : `У тебе залишилось ${remainingHabits} невиконаних звичок на сьогодні — відміть їх до опівночі!`
-        : en
-          ? 'Complete at least 1 task before midnight to keep your streak alive.'
-          : 'Виконай хоча б 1 дію до опівночі, щоб зберегти серію.',
+        ? lang === 'ja'
+          ? `今日の習慣があと${remainingHabits}件残っています — 日付が変わる前にチェックしましょう！`
+          : lang === 'en'
+            ? `You still have ${remainingHabits} habits left today — check them off before midnight!`
+            : `У тебе залишилось ${remainingHabits} невиконаних звичок на сьогодні — відміть їх до опівночі!`
+        : lang === 'ja'
+          ? '日付が変わる前に少なくとも1つのアクションを完了して、連続記録をキープしましょう。'
+          : lang === 'en'
+            ? 'Complete at least 1 task before midnight to keep your streak alive.'
+            : 'Виконай хоча б 1 дію до опівночі, щоб зберегти серію.',
       'home'
     );
   } else {
@@ -182,26 +198,40 @@ export function scheduleTaskNotification(params: {
   const triggerAt = eventMs - leadMs > now + 5_000 ? eventMs - leadMs : eventMs;
   if (triggerAt <= now + 5_000) return;
 
-  const en = isEnglish();
+  const lang = getNotifLang();
   const notifId = hashToNotifId(params.id);
   bridge.scheduleLocalReminder(
     notifId,
     triggerAt,
-    en ? `⏰ Upcoming: ${params.title}` : `⏰ Скоро: ${params.title}`,
-    en
-      ? `Scheduled at ${params.startTime} in your TIME CAPITAL plan.`
-      : `Заплановано на ${params.startTime} у твоєму розкладі TIME CAPITAL.`,
+    lang === 'ja'
+      ? `⏰ まもなく開始: ${params.title}`
+      : lang === 'en'
+        ? `⏰ Upcoming: ${params.title}`
+        : `⏰ Скоро: ${params.title}`,
+    lang === 'ja'
+      ? `TIME CAPITAL のスケジュールで ${params.startTime} に予定されています。`
+      : lang === 'en'
+        ? `Scheduled at ${params.startTime} in your TIME CAPITAL plan.`
+        : `Заплановано на ${params.startTime} у твоєму розкладі TIME CAPITAL.`,
     'schedule'
   );
 }
 
 export function sendTestNotification(): 'native' | 'web' | 'unsupported' {
   requestNativeNotificationPermission();
-  const en = isEnglish();
-  const title = en ? '⏳ TIME CAPITAL — Notifications Active!' : '⏳ TIME CAPITAL — Сповіщення працюють!';
-  const body = en
-    ? 'Your streak and schedule reminders will arrive right here.'
-    : 'Нагадування про вогник та розклад приходитимуть саме сюди.';
+  const lang = getNotifLang();
+  const title =
+    lang === 'ja'
+      ? '⏳ TIME CAPITAL — 通知が有効です！'
+      : lang === 'en'
+        ? '⏳ TIME CAPITAL — Notifications Active!'
+        : '⏳ TIME CAPITAL — Сповіщення працюють!';
+  const body =
+    lang === 'ja'
+      ? '連続記録やスケジュールのリマインダーがここに届きます。'
+      : lang === 'en'
+        ? 'Your streak and schedule reminders will arrive right here.'
+        : 'Нагадування про вогник та розклад приходитимуть саме сюди.';
 
   const bridge = getBridge();
   if (bridge?.scheduleLocalReminder) {

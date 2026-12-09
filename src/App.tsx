@@ -40,6 +40,7 @@ import { LanguagePickerScreen } from './components/LanguagePickerScreen';
 import { isAppLanguageChosen } from './utils/appLanguage';
 import { useAppTranslation } from './i18n/translations';
 import { useAutoEnglishTranslator } from './i18n/enAutoTranslate';
+import { useAutoJapaneseTranslator } from './i18n/jaAutoTranslate';
 import { ChestRewardModal } from './components/ChestRewardModal';
 import {
   getStreakWidgetVisual,
@@ -82,6 +83,7 @@ const TAB_TITLES: Record<MainTabId, string> = {
 export default function App() {
   const { t } = useAppTranslation();
   useAutoEnglishTranslator();
+  useAutoJapaneseTranslator();
   useEffect(() => {
     syncNotificationScheduleFromStorage();
   }, []);
@@ -2237,6 +2239,9 @@ export default function App() {
               try {
                 localStorage.clear();
                 sessionStorage.clear();
+                if (typeof indexedDB !== 'undefined') {
+                  indexedDB.deleteDatabase('time_capital_media_db_v1');
+                }
               } catch {
                 // ignore
               }

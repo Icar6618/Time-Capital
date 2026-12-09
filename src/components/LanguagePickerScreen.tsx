@@ -15,6 +15,8 @@ interface LanguagePickerScreenProps {
   onBack?: () => void;
 }
 
+const AVAILABLE_LANGS = new Set<SupportedLangCode>(['en', 'uk', 'ja']);
+
 export function LanguagePickerScreen({
   mode,
   onComplete,
@@ -28,6 +30,7 @@ export function LanguagePickerScreen({
   const q = search.trim().toLowerCase();
 
   const handleSelect = (code: SupportedLangCode) => {
+    if (!AVAILABLE_LANGS.has(code)) return;
     setSelected(code);
     playAppSound('tap');
     triggerHaptic('light');
@@ -91,8 +94,8 @@ export function LanguagePickerScreen({
       <div className="relative z-10 space-y-2.5 px-4 pt-3">
         {mode === 'startup' && (
           <p className="text-center text-[0.78rem] text-white/65">
-            Select the language you want to use in <strong className="text-white">TIME CAPITAL</strong>.
-            You can change it anytime in Settings.
+            <strong className="text-white">3 languages available</strong> (English, Ukrainian, Japanese).
+            Other languages are locked and coming soon.
           </p>
         )}
 
@@ -129,14 +132,20 @@ export function LanguagePickerScreen({
               </p>
               <div className="tc-card divide-y divide-white/8 overflow-hidden">
                 {langs.map((lang) => {
-                  const active = selected === lang.code;
+                  const isAvailable = AVAILABLE_LANGS.has(lang.code);
+                  const active = isAvailable && selected === lang.code;
                   return (
                     <button
                       key={lang.code}
                       type="button"
+                      disabled={!isAvailable}
                       onClick={() => handleSelect(lang.code)}
-                      className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors ${
-                        active ? 'bg-purple-600/25' : 'hover:bg-white/[0.04]'
+                      className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors ${
+                        !isAvailable
+                          ? 'cursor-not-allowed opacity-45'
+                          : active
+                            ? 'cursor-pointer bg-purple-600/25'
+                            : 'cursor-pointer hover:bg-white/[0.04]'
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-3">
@@ -150,15 +159,21 @@ export function LanguagePickerScreen({
                           </p>
                         </div>
                       </div>
-                      <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-black ${
-                          active
-                            ? 'border-purple-300 bg-purple-500 text-white'
-                            : 'border-white/20 bg-transparent text-transparent'
-                        }`}
-                      >
-                        ✓
-                      </span>
+                      {isAvailable ? (
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-black ${
+                            active
+                              ? 'border-purple-300 bg-purple-500 text-white'
+                              : 'border-white/20 bg-transparent text-transparent'
+                          }`}
+                        >
+                          ✓
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[0.66rem] font-bold text-white/60">
+                          🔒 Locked
+                        </span>
+                      )}
                     </button>
                   );
                 })}

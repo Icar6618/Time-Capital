@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { addMemoriesToArchive } from '../utils/memoryArchive';
+import { offloadMediaToDb } from '../utils/mediaStorage';
 
 export interface NoteTagItem {
   name: string;
@@ -324,7 +325,7 @@ export function QuickNoteModal({
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const serialized = blocks
       .map((b) => {
         if (b.type === 'h2') return `## ${b.text}`;
@@ -337,15 +338,23 @@ export function QuickNoteModal({
 
     if (!noteTitle.trim() && !serialized && attachments.length === 0) return;
 
-    const mems: Parameters<typeof addMemoriesToArchive>[0] = attachments.map((att) => ({
-      source: 'note',
-      sourceTitle: noteTitle.trim() || 'Нотатка',
-      category: selectedTags[0],
-      reflection: serialized.slice(0, 140) || undefined,
-      mediaType: att.kind === 'image' ? 'photo' : att.kind === 'video' ? 'video' : 'audio',
-      mediaUrl: att.url
-    }));
-    addMemoriesToArchive(mems);
+    const offloadedMems = await Promise.all(
+      attachments.map(async (att) => {
+        const storedUrl = (await offloadMediaToDb(att.url, `note_${att.kind}`)) || att.url;
+        return {
+          source: 'note' as const,
+          sourceTitle: noteTitle.trim() || 'Нотатка',
+          category: selectedTags[0],
+          reflection: serialized.slice(0, 140) || undefined,
+          mediaType: (att.kind === 'image' ? 'photo' : att.kind === 'video' ? 'video' : 'audio') as
+            | 'photo'
+            | 'video'
+            | 'audio',
+          mediaUrl: storedUrl
+        };
+      })
+    );
+    addMemoriesToArchive(offloadedMems);
 
     onSaveNote({
       id: initialNote?.id ?? `n-${Date.now()}`,

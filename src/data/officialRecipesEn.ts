@@ -1,5 +1,6 @@
 import type { RecipeIngredient, VaultRecipe } from './officialRecipes';
 import type { SupportedLangCode } from '../utils/appLanguage';
+import { OFFICIAL_RECIPES_JA } from './officialRecipesJa';
 
 export interface RecipeTranslation {
   title: string;
@@ -3519,7 +3520,7 @@ export const OFFICIAL_RECIPES_EN: Record<string, RecipeTranslation> = {
 
 export function localizeRecipe(recipe: VaultRecipe, lang: SupportedLangCode): VaultRecipe {
   if (lang === 'uk' || recipe.source !== 'official') return recipe;
-  const tr = OFFICIAL_RECIPES_EN[recipe.id];
+  const tr = lang === 'ja' ? (OFFICIAL_RECIPES_JA[recipe.id] ?? OFFICIAL_RECIPES_EN[recipe.id]) : OFFICIAL_RECIPES_EN[recipe.id];
   if (!tr) return recipe;
   return { ...recipe, ...tr };
 }

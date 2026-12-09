@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { addMemoriesToArchive } from '../utils/memoryArchive';
 import { FREE_LIMITS } from '../utils/freeLimits';
+import { incrementTieredBadge } from '../data/tieredAchievements';
+import { offloadMediaToDb } from '../utils/mediaStorage';
 
 type CapsuleScenarioId = 'sprint' | 'equator' | 'year' | 'horizon';
 
@@ -173,6 +175,14 @@ function formatDateUk(iso: string): string {
 export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
   const [activeTab, setActiveTab] = useState<'list' | 'create'>('list');
   const [capsules, setCapsules] = useState<SealedCapsule[]>(loadStoredCapsules);
+  const [openedCapsuleIds, setOpenedCapsuleIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('tc3_opened_capsules_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     try {
@@ -286,7 +296,7 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
     }
   };
 
-  const handleSealCapsule = () => {
+  const handleSealCapsule = async () => {
     if (capsules.length >= 2) {
       showToast('Досягнуто ліміт 2 капсули на місяць');
       return;
@@ -302,6 +312,13 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
     const unlock = new Date(now.getTime() + scenario.days * 24 * 60 * 60 * 1000);
     const finalMood = customMood.trim() || moodWord || 'Фокус';
 
+    // Offload heavy media to IndexedDB so localStorage never overflows
+    const [storedPhoto, storedVideo, storedVoice] = await Promise.all([
+      offloadMediaToDb(photoUrl, 'cap_photo'),
+      offloadMediaToDb(videoUrl, 'cap_video'),
+      offloadMediaToDb(voiceUrl, 'cap_voice')
+    ]);
+
     const next: SealedCapsule = {
       id: `cap-${Date.now()}`,
       scenarioId: scenario.id,
@@ -309,39 +326,39 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
       dotColor: scenario.dotColor,
       moodWord: finalMood,
       message: cleanMessage,
-      photoUrl,
-      hasVoice: Boolean(voiceUrl),
+      photoUrl: storedPhoto,
+      hasVoice: Boolean(storedVoice),
       createdAt: now.toISOString(),
       unlockAt: unlock.toISOString(),
       daysLeft: scenario.days
     };
 
     const mems: Parameters<typeof addMemoriesToArchive>[0] = [];
-    if (photoUrl) {
+    if (storedPhoto) {
       mems.push({
         source: 'capsule',
         sourceTitle: `Капсула часу · ${finalMood}`,
         reflection: cleanMessage || undefined,
         mediaType: 'photo',
-        mediaUrl: photoUrl
+        mediaUrl: storedPhoto
       });
     }
-    if (videoUrl) {
+    if (storedVideo) {
       mems.push({
         source: 'capsule',
         sourceTitle: `Капсула часу · ${finalMood}`,
         reflection: cleanMessage || undefined,
         mediaType: 'video',
-        mediaUrl: videoUrl
+        mediaUrl: storedVideo
       });
     }
-    if (voiceUrl) {
+    if (storedVoice) {
       mems.push({
         source: 'capsule',
         sourceTitle: `Капсула часу · ${finalMood}`,
         reflection: cleanMessage || undefined,
         mediaType: 'audio',
-        mediaUrl: voiceUrl
+        mediaUrl: storedVoice
       });
     }
     addMemoriesToArchive(mems);
@@ -518,10 +535,39 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
                     )}
                   </div>
 
-                  <div className="rounded-2xl border border-dashed border-purple-400/25 bg-black/35 px-3.5 py-2.5 text-[0.72rem] text-white/50">
-                    Запечатано {formatDateUk(cap.createdAt)} • залишилось {cap.daysLeft} днів до
-                    відкриття
-                  </div>
+                  {cap.daysLeft === 0 ? (
+                    openedCapsuleIds.includes(cap.id) ? (
+                      <div className="space-y-2 rounded-2xl border border-emerald-400/35 bg-emerald-500/10 px-3.5 py-3 text-[0.78rem] text-white/90">
+                        <p className="text-[0.68rem] font-extrabold uppercase tracking-wider text-emerald-300">
+                          💌 Лист із минулого відкрито
+                        </p>
+                        <p className="whitespace-pre-wrap leading-relaxed">{cap.message}</p>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = [...openedCapsuleIds, cap.id];
+                          setOpenedCapsuleIds(next);
+                          try {
+                            localStorage.setItem('tc3_opened_capsules_v1', JSON.stringify(next));
+                          } catch {
+                            // ignore
+                          }
+                          incrementTieredBadge('letter_from_past', 1);
+                          showToast('💌 Капсулу часу відкрито!');
+                        }}
+                        className="w-full cursor-pointer rounded-2xl border border-emerald-400/50 bg-gradient-to-r from-emerald-500/25 to-purple-600/30 py-2.5 text-[0.78rem] font-black text-emerald-200 transition active:scale-95"
+                      >
+                        💌 Час настав! Відкрити капсулу
+                      </button>
+                    )
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-purple-400/25 bg-black/35 px-3.5 py-2.5 text-[0.72rem] text-white/50">
+                      Запечатано {formatDateUk(cap.createdAt)} • залишилось {cap.daysLeft} днів до
+                      відкриття
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

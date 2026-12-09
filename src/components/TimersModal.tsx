@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
+import { incrementTieredBadge } from '../data/tieredAchievements';
 
 type TimerCategory = 'focus' | 'home' | 'custom';
 type ClockMode = 'timer' | 'stopwatch';
@@ -130,6 +131,19 @@ export function TimersModal({ onClose, initialSeconds, initialLabel }: TimersMod
         if (prev <= 1) {
           setIsTimerRunning(false);
           showToast('Таймер завершено 🔔');
+          incrementTieredBadge('focus_sniper', 1);
+          try {
+            const prevSec = Number(localStorage.getItem('tc3_total_focus_seconds_v1') || '0');
+            const nextSec = prevSec + Math.max(60, totalSeconds);
+            localStorage.setItem('tc3_total_focus_seconds_v1', String(nextSec));
+            const prevHours = Math.floor(prevSec / 3600);
+            const nextHours = Math.floor(nextSec / 3600);
+            if (nextHours > prevHours) {
+              incrementTieredBadge('time_lord', nextHours - prevHours);
+            }
+          } catch {
+            // ignore
+          }
           return 0;
         }
         return prev - 1;

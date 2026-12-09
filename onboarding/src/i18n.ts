@@ -1,4 +1,4 @@
-export type AppLanguage = 'uk' | 'en';
+export type AppLanguage = 'uk' | 'en' | 'ja';
 
 export const TRANSLATIONS = {
   uk: {
@@ -379,6 +379,193 @@ export const TRANSLATIONS = {
     profileCreatedStep: {
       title: 'Congratulations! Your profile has been created.',
       continueBtn: 'Continue'
+    }
+  },
+  ja: {
+    back: '戻る',
+    welcome: {
+      continueBtn: '続ける'
+    },
+    authChoice: {
+      hasAccountTitle: 'すでにアカウントをお持ちですか？',
+      loginBtn: 'ログイン',
+      firstTimeTitle: 'TIME CAPITAL は初めてですか？',
+      startBtn: 'はじめる'
+    },
+    login: {
+      tagline: 'すべての1秒に価値がある',
+      cardTitle: 'アカウントにログイン',
+      emailLabel: 'メールアドレス',
+      emailPlaceholder: 'you@example.com',
+      emailError: '有効なメールアドレスを入力してください',
+      passwordLabel: 'パスワード',
+      passwordPlaceholder: 'パスワードを入力',
+      passwordError: 'パスワードを入力してください',
+      showPassword: 'パスワードを表示',
+      hidePassword: 'パスワードを隠す',
+      submitBtn: 'ログイン',
+      noAccount: 'アカウントをお持ちでないですか？',
+      startLink: 'はじめる'
+    },
+    registration: {
+      title: 'アカウント作成',
+      subtitle: 'ここから登録が始まります。最初のステップに進みましょう。'
+    },
+    honestQuestion: {
+      eyebrow: 'カウントダウン開始',
+      lead: '始める前に、自分に1つだけ正直に答えてみてください。',
+      question: '今、本当に生きていますか？それとも、ただ1日・1年・人生が過ぎるのを待っているだけですか？',
+      body: 'あなたの最大の資本は燃え続けています。誰も助けには来ないし、失った歳月は二度と戻りません。',
+      kicker: 'タイマーは動き出しました。',
+      cta: '主導権を握る'
+    },
+    birthDate: {
+      title: 'あなたは何歳ですか？',
+      subtitle: '時間の資本を正確に計算するため、生年月日を入力してください。',
+      fieldLabel: '生年月日',
+      placeholder: '生年月日を選択',
+      ageLabel: 'あなたの年齢：',
+      yearsUk: (age: number) => `${age}歳`,
+      continueBtn: '続ける',
+      dayCol: '日',
+      monthCol: '月',
+      yearCol: '年',
+      cancelBtn: 'キャンセル',
+      confirmBtn: '決定'
+    },
+    nameStep: {
+      title: 'お名前を入力してください',
+      subtitle: 'システム内でどのようにお呼びしましょうか？',
+      firstNamePlaceholder: '名',
+      lastNamePlaceholder: '姓',
+      nicknamePlaceholder: 'ニックネーム',
+      errorEmpty: '続けるには姓名を入力してください',
+      continueBtn: '続ける',
+      legalPrefix: 'TIME CAPITAL を続けることで、当社の',
+      terms: '利用規約',
+      and: 'および',
+      privacy: 'プライバシーポリシーに同意したことになります'
+    },
+    emailStep: {
+      title: 'メールアドレスを入力してください',
+      subtitle: 'プロフィールと時間資本をすべてのデバイスで同期します。',
+      emailPlaceholder: 'you@example.com',
+      emailError: '有効なメールアドレスを入力してください',
+      continueBtn: '続ける',
+      orDivider: 'または',
+      googleBtn: 'Google でログイン'
+    },
+    passwordStep: {
+      title: 'パスワードを作成',
+      subtitle: 'アカウント保護のため、8文字以上で設定してください。',
+      placeholder: 'パスワード',
+      tooShortError: 'パスワードは8文字以上で入力してください',
+      showPassword: 'パスワードを表示',
+      hidePassword: 'パスワードを隠す',
+      continueBtn: '続ける'
+    },
+    lifeWeeksStep: {
+      title: '残された週数を見てみましょう',
+      statLine:
+        '平均寿命は73.3歳（そのうち健康に過ごせる期間は約62.8年）と言われています。',
+      question: 'あなたは何歳まで生きると思いますか？',
+      sliderLabel: '目標寿命',
+      yearsSuffix: '歳',
+      fromAgeLabel: '起点',
+      ageUnit: '歳',
+      remainingUntil: '残り（〜',
+      weeksUnit: '週',
+      warningPrefix: 'これがあなたに残された週数です',
+      warningSuffix: '！時間を無駄にしないでください。',
+      cta: 'ゲームのルールを受け入れる →'
+    },
+    firstNoteIntro: {
+      title: '最初のメモを追加しましょう',
+      continueBtn: '続ける'
+    },
+    firstNoteStep: {
+      title: 'メモ',
+      subtitle: 'テキスト・スクショ・写真・音声',
+      tagsHeader: 'フォルダを選択：',
+      customTagsHint: 'カスタムフォルダ',
+      tags: ['ビジネスアイデア', '抜き書き', '緊急', '学習', '健康'],
+      addTagBtn: '+ 追加',
+      newTagPlaceholder: 'フォルダ名...',
+      photoChip: '+ 写真',
+      placeholder: '気づき、大切な考え、計画やToDoリストを書き留めよう...',
+      charsUnit: '文字',
+      galleryBtn: 'ギャラリー',
+      cameraBtn: '写真 / 動画',
+      voiceBtn: '音声',
+      submitBtn: 'アイデアを保存',
+      pinnedBadge: 'ピン留め',
+      emptyError: '保存するには何か少し入力してください',
+      tourSkip: 'スキップ',
+      tourNext: '次へ →',
+      tourStepOf: 'ガイド',
+      tourSteps: {
+        tagsTitle: '1. メモのフォルダ',
+        tagsDesc:
+          'フォルダはメモを整理するために使います。いずれかのフォルダをタップして進みましょう。',
+        toolbarTitle: '2. クイックアクションバー',
+        toolbarDesc:
+          'チェックボックス (☑)、リスト (≡)、見出し (H2)、時刻 (🕒)、ピン留め (📌) を追加できます。いずれかのアイコンをタップ！',
+        editorTitle: '3. メモ入力エリア',
+        editorDesc:
+          '忘れたくない最初のアイデアや目標をここに書いてみましょう。',
+        mediaTitle: '4. 写真・動画・音声',
+        mediaDesc:
+          'ギャラリーから添付したり、写真・動画や音声を録音できます。いずれかのボタンか「次へ」をタップ。',
+        submitTitle: '5. メモを保存',
+        submitDesc:
+          '準備完了！「アイデアを保存」をタップして最初のメモを作成しましょう。'
+      }
+    },
+    firstNoteReward: {
+      title: '最初のアイデアを記録しました！',
+      subtitle: 'あなたの時間資本が動き出しました。',
+      levelLabel: 'レベル',
+      levelValue: 'Lvl 1',
+      xpLabel: '報酬',
+      xpValue: '+100 XP',
+      claimBtn: 'ポイントを受け取る'
+    },
+    streakStep: {
+      dayStreak: '連続記録',
+      title: 'おめでとうございます！炎が灯りました！',
+      subtitle: '毎日ログインして連続記録を伸ばしましょう。お休みに備えてフリーズを購入することもできます。',
+      weekHeader: '直近7日間の記録',
+      weekdays: ['日', '月', '火', '水', '木', '金', '土'],
+      continueBtn: '連続記録を続ける！'
+    },
+    timeRewardStep: {
+      titlePrefix: 'スタートボーナス —',
+      amount: '50 $TIME!',
+      titleSuffix: '',
+      desc: '$TIME を使うと、ストアでフリーズやテーマ、ボーナスなどのアイテムを購入できます。',
+      continueBtn: '続ける'
+    },
+    widgetStep: {
+      title: 'ホーム画面からそのまま連続記録をチェック！',
+      widgetLabel: '連続記録',
+      continueBtn: '続ける',
+      laterBtn: 'あとで'
+    },
+    referralStep: {
+      question: 'TIME CAPITAL をどこで知りましたか？',
+      options: [
+        { id: 'friends', label: '友達', icon: '👥' },
+        { id: 'ads', label: '広告', icon: '📣' },
+        { id: 'threads', label: 'Threads', icon: '🧵' },
+        { id: 'instagram', label: 'Instagram', icon: '📸' },
+        { id: 'custom', label: 'その他', icon: '✍️' }
+      ],
+      customPlaceholder: '回答を入力...',
+      continueBtn: '続ける'
+    },
+    profileCreatedStep: {
+      title: 'おめでとうございます！プロフィールが作成されました。',
+      continueBtn: '続ける'
     }
   }
 } as const;

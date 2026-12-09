@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AppLanguage, TRANSLATIONS } from './i18n';
+import { getAppLanguage, setAppLanguage } from '../../src/utils/appLanguage';
 import { OnboardingHeader } from './components/OnboardingHeader';
 import { WelcomeScreen } from './screens/WelcomeScreen';
 import { AuthChoiceScreen } from './screens/AuthChoiceScreen';
@@ -45,7 +46,11 @@ const LANG_STORAGE_KEY = 'tc3_lang';
 
 function readInitialLang(): AppLanguage {
   try {
-    return localStorage.getItem(LANG_STORAGE_KEY) === 'en' ? 'en' : 'uk';
+    const appLang = getAppLanguage();
+    if (appLang === 'ja' || appLang === 'en' || appLang === 'uk') return appLang;
+    const saved = localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'ja' || saved === 'en' || saved === 'uk') return saved;
+    return 'uk';
   } catch {
     return 'uk';
   }
@@ -113,6 +118,7 @@ export default function App({
 
   const handleChangeLang = (next: AppLanguage) => {
     setLang(next);
+    setAppLanguage(next);
     try {
       localStorage.setItem(LANG_STORAGE_KEY, next);
     } catch {

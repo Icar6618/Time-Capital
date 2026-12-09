@@ -222,6 +222,27 @@ function readLiveBadgeMetrics(liveStreakDays?: number, liveTimeBalance?: number)
   } catch {
     // ignore
   }
+  try {
+    const focusSec = Number(localStorage.getItem('tc3_total_focus_seconds_v1') || '0');
+    if (focusSec >= 3600) metrics.time_lord = Math.floor(focusSec / 3600);
+    const earlyRaw = localStorage.getItem('tc3_early_start_dates_v1');
+    if (earlyRaw) {
+      const arr = JSON.parse(earlyRaw);
+      if (Array.isArray(arr) && arr.length > 0) metrics.early_start = arr.length;
+    }
+    const perfRaw = localStorage.getItem('tc3_perfect_day_dates_v1');
+    if (perfRaw) {
+      const arr = JSON.parse(perfRaw);
+      if (Array.isArray(arr) && arr.length > 0) metrics.perfect_day = arr.length;
+    }
+    const openedCapsRaw = localStorage.getItem('tc3_opened_capsules_v1');
+    if (openedCapsRaw) {
+      const arr = JSON.parse(openedCapsRaw);
+      if (Array.isArray(arr) && arr.length > 0) metrics.letter_from_past = arr.length;
+    }
+  } catch {
+    // ignore
+  }
   return metrics;
 }
 

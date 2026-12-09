@@ -195,56 +195,56 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
         titleEn: '1. Filter by folder',
         hintUk: 'Натисни на підсвічену папку «💼 Бізнес ідеї», щоб переглядати нотатки конкретної теми.',
         hintEn: 'Tap the highlighted "💼 Business Ideas" folder to filter notes by topic.',
-        matchPattern: /бізнес ідеї|business ideas/i
+        matchPattern: /бізнес ідеї|business ideas|ビジネスアイデア/i
       },
       {
         titleUk: '2. Показати всі нотатки',
         titleEn: '2. Show all notes',
         hintUk: 'Натисни на підсвічену кнопку «Усі», щоб знову бачити всі нотатки разом.',
         hintEn: 'Tap the highlighted "All" pill to view all notes together.',
-        matchPattern: /^усі$|^all$/i
+        matchPattern: /^усі$|^all$|^すべて$|^それらすべて$/i
       },
       {
         titleUk: '3. Перейди у Швидкі задачі',
         titleEn: '3. Switch to Quick Tasks',
         hintUk: 'Натисни на підсвічену вкладку «✅ Швидкі задачі» зверху.',
         hintEn: 'Tap the highlighted "✅ Quick Tasks" tab at the top.',
-        matchPattern: /швидкі задачі|quick tasks/i
+        matchPattern: /швидкі задачі|quick tasks|クイックタスク/i
       },
       {
         titleUk: '4. Закріплення на Головній',
         titleEn: '4. Pin to Home screen',
         hintUk: 'Натисни на підсвічену кнопку «📌 На головну», щоб вивести швидкі задачі на Головний екран.',
         hintEn: 'Tap the highlighted "📌 Pin to Home" button to show quick tasks on Home.',
-        matchPattern: /на головну|на головній|на головний екран|home screen/i
+        matchPattern: /на головну|на головній|на головний екран|home screen|ホームに固定|ホーム画面/i
       },
       {
         titleUk: '5. Кнопка швидкого додавання',
         titleEn: '5. Quick create button',
         hintUk: 'Натисни на підсвічену фіолетову кнопку «+» знизу праворуч, щоб створити задачу.',
         hintEn: 'Tap the highlighted purple "+" button at the bottom right.',
-        matchPattern: /створити|create/i
+        matchPattern: /створити|create|作成/i
       },
       {
         titleUk: '6. Повернись у Нотатки',
         titleEn: '6. Switch back to Notes',
         hintUk: 'Натисни на підсвічену вкладку «📝 Нотатки» зверху.',
         hintEn: 'Tap the highlighted "📝 Notes" tab at the top.',
-        matchPattern: /нотатки|notes/i
+        matchPattern: /нотатки|notes|メモ/i
       },
       {
         titleUk: '7. Відкрий Папки нотаток',
         titleEn: '7. Open Note Folders',
         hintUk: 'Натисни на підсвічену іконку папок у правому верхньому куті.',
         hintEn: 'Tap the highlighted folders icon in the top-right corner.',
-        matchPattern: /папки нотаток|folders/i
+        matchPattern: /папки нотаток|folders|フォルダ/i
       },
       {
         titleUk: '8. Організація по папках',
         titleEn: '8. Organize into folders',
         hintUk: 'Натисни на підсвічене поле «Назва нової папки...» або папку, щоб завершити інструктаж!',
         hintEn: 'Tap the highlighted "New folder name..." input or folder to finish!',
-        matchPattern: /назва нової папки|приховані нотатки|new folder/i
+        matchPattern: /назва нової папки|приховані нотатки|new folder|新しいフォルダ/i
       }
     ]
   },
@@ -608,21 +608,21 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
         titleEn: '2. Enter task title',
         hintUk: 'Натисни на підсвічене поле «Робота над завданням» і вкажи свою першу справу.',
         hintEn: 'Tap the highlighted task title field.',
-        matchPattern: /робота над завданням/i
+        matchPattern: /робота над завданням|タスク名|work on/i
       },
       {
         titleUk: '3. Додай короткий опис',
         titleEn: '3. Add short details',
         hintUk: 'Натисни на підсвічене поле опису — сюди можна додавати деталі або чекліст.',
         hintEn: 'Tap the highlighted description field.',
-        matchPattern: /деталі, підзадачі|чекліст/i
+        matchPattern: /деталі, підзадачі|чекліст|詳細|チェックリスト/i
       },
       {
         titleUk: '4. Створи завдання!',
         titleEn: '4. Create the task!',
         hintUk: 'Натисни на підсвічену кнопку «СТВОРИТИ ЗАВДАННЯ» знизу, щоб зберегти його у розклад.',
         hintEn: 'Tap the highlighted "CREATE TASK" button below.',
-        matchPattern: /створити завдання/i
+        matchPattern: /створити завдання|create task|タスクを作成/i
       }
     ]
   }

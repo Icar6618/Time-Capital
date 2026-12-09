@@ -1,6 +1,42 @@
 import type { LifeChallenge } from './lifeChallenges';
 import type { SkillNode } from './skillTreeData';
 import type { SupportedLangCode } from '../utils/appLanguage';
+import { MAIN_QUESTS_JA } from './challengesJa';
+
+const SHORT_NAME_JA: Record<string, string> = {
+  'Виживання': 'サバイバル',
+  'Кулінарія': '料理',
+  'Еко': 'エコ',
+  'Садівництво': '園芸',
+  'Тварини': '動物',
+  'Гори': '山・自然',
+  'Подорожі': '旅行',
+  'Водіння': '運転',
+  'Вода': '水辺',
+  'Спорт': 'スポーツ',
+  'Єдиноборства': '武道',
+  'Танці': 'ダンス',
+  'Музика': '音楽',
+  'Театр': '演劇',
+  'Кіно': '映画',
+  'Фото': '写真',
+  'Мистецтво': 'アート',
+  'Дизайн': 'デザイン',
+  'Архітектура': '建築',
+  'Рукоділля': 'クラフト',
+  'Наука': '科学',
+  'ІТ': 'IT',
+  'Ігри': 'ゲーム',
+  'Логіка': 'ロジック',
+  'Мови': '語学',
+  'Книги': '読書',
+  'Письмо': '執筆',
+  'Психологія': '心理学',
+  'Бізнес': 'ビジネス',
+  'Фінанси': '金融'
+};
+
+const SHORT_ORDER_JA = Object.values(SHORT_NAME_JA);
 
 export interface QuestTranslation {
   category: string;
@@ -3684,9 +3720,9 @@ export function localizeChallenge(c: LifeChallenge, lang: SupportedLangCode): Li
     if (!tr) return c;
     return {
       ...c,
-      category: tr.category,
-      title: tr.title,
-      description: tr.description,
+      category: lang === 'ja' ? (SHORT_NAME_JA[c.category] ?? tr.category) : tr.category,
+      title: lang === 'ja' ? (MAIN_QUESTS_JA[c.id]?.title ?? tr.title) : tr.title,
+      description: lang === 'ja' ? (MAIN_QUESTS_JA[c.id]?.description ?? tr.description) : tr.description,
       estimatedTime: tr.estimatedTime,
       tags: translateTags(c.tags)
     };
@@ -3695,6 +3731,18 @@ export function localizeChallenge(c: LifeChallenge, lang: SupportedLangCode): Li
     const idx = c.id - 601;
     const bIdx = Math.floor(idx / 20);
     const i = idx % 20;
+    if (lang === 'ja') {
+      const aJa = SHORT_ORDER_JA[bIdx] ?? 'スキルA';
+      const bJa = SHORT_ORDER_JA[(bIdx + 1) % SHORT_ORDER_JA.length] ?? 'スキルB';
+      return {
+        ...c,
+        category: `ブリッジ: ${aJa} ↔ ${bJa}`,
+        title: `クロスオーバー: ${aJa} × ${bJa} #${i + 1}`,
+        description: `「${aJa}」と「${bJa}」の要素を実践で組み合わせ、新しい体験とスキルを統合しよう。`,
+        tags: translateTags(c.tags),
+        estimatedTime: i < 8 ? '1時間' : i < 15 ? '2時間' : '1日'
+      };
+    }
     const a = SHORT_ORDER_EN[bIdx] ?? 'Skill A';
     const b = SHORT_ORDER_EN[(bIdx + 1) % SHORT_ORDER_EN.length] ?? 'Skill B';
     const [bTitle, bDesc] = BRIDGE_TEMPLATES_EN[i % BRIDGE_TEMPLATES_EN.length](a, b);
@@ -3713,6 +3761,15 @@ export function localizeChallenge(c: LifeChallenge, lang: SupportedLangCode): Li
 export function localizeSkillNode(node: SkillNode, lang: SupportedLangCode): SkillNode {
   if (lang === 'uk') return node;
   if (node.id === 'hub') {
+    if (lang === 'ja') {
+      return {
+        ...node,
+        category: 'スタート',
+        title: '旅の始まり',
+        description: '30の人生分野から好きなものを選び、リアルRPGの旅を始めよう。',
+        tags: translateTags(node.tags)
+      };
+    }
     return {
       ...node,
       category: 'Start',
@@ -3728,6 +3785,21 @@ export function localizeSkillNode(node: SkillNode, lang: SupportedLangCode): Ski
     const questId = bIdx * 20 + i + 1;
     const tr = MAIN_QUESTS_EN[questId];
     if (tr) {
+      if (lang === 'ja') {
+        const ja = MAIN_QUESTS_JA[questId];
+        return {
+          ...node,
+          category: SHORT_NAME_JA[node.category] ?? SHORT_NAME_EN[node.category] ?? node.category,
+          title: ja?.title ?? tr.title,
+          description: ja?.description ?? tr.description,
+          tags: translateTags(node.tags),
+          verificationSteps: [
+            '必要なものを準備し、チャレンジの条件を実践する',
+            '近道せず誠実にやり遂げ、結果を記録する',
+            '短い感想または写真メモを保存する'
+          ]
+        };
+      }
       return {
         ...node,
         category: SHORT_NAME_EN[node.category] ?? node.category,
@@ -3746,6 +3818,22 @@ export function localizeSkillNode(node: SkillNode, lang: SupportedLangCode): Ski
   if (bridgeMatch) {
     const bIdx = Number(bridgeMatch[1]);
     const i = Number(bridgeMatch[2]);
+    if (lang === 'ja') {
+      const aJa = SHORT_ORDER_JA[bIdx] ?? 'スキルA';
+      const bJa = SHORT_ORDER_JA[(bIdx + 1) % SHORT_ORDER_JA.length] ?? 'スキルB';
+      return {
+        ...node,
+        category: aJa,
+        title: `クロスオーバー: ${aJa} × ${bJa} #${i + 1}`,
+        description: `「${aJa}」と「${bJa}」の要素を実践で組み合わせ、次のブランチへ進もう。`,
+        tags: translateTags(node.tags),
+        verificationSteps: [
+          `「${aJa}」と「${bJa}」の要素を組み合わせる`,
+          'トランジションチャレンジを実践で完了する',
+          '結果を記録して次のブランチを選ぶ'
+        ]
+      };
+    }
     const a = SHORT_ORDER_EN[bIdx] ?? 'Skill A';
     const b = SHORT_ORDER_EN[(bIdx + 1) % SHORT_ORDER_EN.length] ?? 'Skill B';
     const [bTitle, bDesc] = BRIDGE_TEMPLATES_EN[i % BRIDGE_TEMPLATES_EN.length](a, b);

@@ -256,6 +256,15 @@ export function ProfileModal({
   const [claimedSecrets, setClaimedSecrets] = useState<string[]>(loadClaimedSecretMilestones);
   const [activeSecretModal, setActiveSecretModal] = useState<SecretMilestoneSurprise | null>(null);
   const [isSecretCardZoomed, setIsSecretCardZoomed] = useState(false);
+  const [activeLevelCard, setActiveLevelCard] = useState<{
+    imgSrc: string;
+    rankLabel: string;
+    title: string;
+    subtitle: string;
+    rewardTime: number;
+    unlocked: boolean;
+  } | null>(null);
+  const [isLevelCardZoomed, setIsLevelCardZoomed] = useState(false);
 
   const openSecretMilestone = (secretKey: string, milestoneNum: number) => {
     const artifact = SECRET_ARTIFACTS[(milestoneNum - 1) % SECRET_ARTIFACTS.length];
@@ -1079,29 +1088,53 @@ export function ProfileModal({
                           const secretUnlocked = activeAwardVector.unlockedCount >= idx + 1;
                           const secretClaimed = claimedSecrets.includes(secretKey);
 
+                          const levelImgSrc = `./level-cards/vec_${activeAwardVector.id}_lvl_${idx + 1}.png`;
+
                           return (
                             <div key={tier.id} className="space-y-2.5">
                               <div
+                                onClick={() => {
+                                  if (!isUnlocked) {
+                                    playAppSound('tap');
+                                    triggerHaptic('light');
+                                    return;
+                                  }
+                                  playAppSound('tap');
+                                  triggerHaptic('light');
+                                  setIsLevelCardZoomed(false);
+                                  setActiveLevelCard({
+                                    imgSrc: levelImgSrc,
+                                    rankLabel: tier.rankLabel,
+                                    title,
+                                    subtitle: badge,
+                                    rewardTime: tier.rewardTime,
+                                    unlocked: isUnlocked
+                                  });
+                                }}
                                 className={`tc-card flex items-center gap-3 p-3.5 transition ${
                                   isUnlocked
-                                    ? 'border-purple-400/50 bg-purple-600/15'
+                                    ? 'cursor-pointer border-purple-400/50 bg-purple-600/15 hover:bg-purple-600/25 active:scale-[0.98]'
                                     : 'opacity-80'
                                 }`}
                               >
-                                <div
-                                  className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-2xl border font-mono ${
-                                    isUnlocked
-                                      ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
-                                      : 'border-white/15 bg-white/[0.04] text-white/50'
-                                  }`}
-                                >
-                                  <span className="text-[0.72rem] font-black leading-none">
-                                    {tier.rankLabel}
-                                  </span>
-                                  <span className="mt-0.5 text-[0.52rem] font-bold uppercase opacity-75">
-                                    рів.
-                                  </span>
-                                </div>
+                                {isUnlocked ? (
+                                  <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded-xl border border-emerald-400/50 bg-[#0d0718] shadow-[0_0_12px_rgba(52,211,153,0.25)]">
+                                    <img
+                                      src={levelImgSrc}
+                                      alt={title}
+                                      className="h-full w-full scale-[1.06] object-cover"
+                                    />
+                                  </div>
+                                ) : (
+                                  <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-2xl border border-white/15 bg-white/[0.04] font-mono text-white/50">
+                                    <span className="text-[0.72rem] font-black leading-none">
+                                      {tier.rankLabel}
+                                    </span>
+                                    <span className="mt-0.5 text-[0.52rem] font-bold uppercase opacity-75">
+                                      рів.
+                                    </span>
+                                  </div>
+                                )}
 
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-2">
@@ -1126,7 +1159,9 @@ export function ProfileModal({
                                       +{tier.rewardTime} $TIME
                                     </span>
                                     <span className="text-white/25">•</span>
-                                    <span className="text-white/45">🖼️ Слот картки рівня {tier.rankLabel}</span>
+                                    <span className={isUnlocked ? 'font-bold text-purple-200' : 'text-white/45'}>
+                                      {isUnlocked ? '🃏 Переглянути картку' : `🔒 Картка рівня ${tier.rankLabel}`}
+                                    </span>
                                   </div>
                                 </div>
                               </div>
@@ -1264,29 +1299,53 @@ export function ProfileModal({
                           const secretUnlocked = activeTieredBadge.unlockedTier >= idx + 1;
                           const secretClaimed = claimedSecrets.includes(secretKey);
 
+                          const levelImgSrc = `./level-cards/badge_${activeTieredBadge.id}_lvl_${idx + 1}.png`;
+
                           return (
                             <div key={`${activeTieredBadge.id}-tier-${idx}`} className="space-y-2.5">
                               <div
+                                onClick={() => {
+                                  if (!isUnlocked) {
+                                    playAppSound('tap');
+                                    triggerHaptic('light');
+                                    return;
+                                  }
+                                  playAppSound('tap');
+                                  triggerHaptic('light');
+                                  setIsLevelCardZoomed(false);
+                                  setActiveLevelCard({
+                                    imgSrc: levelImgSrc,
+                                    rankLabel,
+                                    title: `${activeTieredBadge.title} · Рівень ${rankLabel}`,
+                                    subtitle: `Ціль: ${targetVal}`,
+                                    rewardTime: reward,
+                                    unlocked: isUnlocked
+                                  });
+                                }}
                                 className={`tc-card flex items-center gap-3 p-3.5 transition ${
                                   isUnlocked
-                                    ? 'border-purple-400/50 bg-purple-600/15'
+                                    ? 'cursor-pointer border-purple-400/50 bg-purple-600/15 hover:bg-purple-600/25 active:scale-[0.98]'
                                     : 'opacity-80'
                                 }`}
                               >
-                                <div
-                                  className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-2xl border font-mono ${
-                                    isUnlocked
-                                      ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
-                                      : 'border-white/15 bg-white/[0.04] text-white/50'
-                                  }`}
-                                >
-                                  <span className="text-[0.72rem] font-black leading-none">
-                                    {rankLabel}
-                                  </span>
-                                  <span className="mt-0.5 text-[0.52rem] font-bold uppercase opacity-75">
-                                    рів.
-                                  </span>
-                                </div>
+                                {isUnlocked ? (
+                                  <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded-xl border border-emerald-400/50 bg-[#0d0718] shadow-[0_0_12px_rgba(52,211,153,0.25)]">
+                                    <img
+                                      src={levelImgSrc}
+                                      alt={`Рівень ${rankLabel}`}
+                                      className="h-full w-full scale-[1.06] object-cover"
+                                    />
+                                  </div>
+                                ) : (
+                                  <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-2xl border border-white/15 bg-white/[0.04] font-mono text-white/50">
+                                    <span className="text-[0.72rem] font-black leading-none">
+                                      {rankLabel}
+                                    </span>
+                                    <span className="mt-0.5 text-[0.52rem] font-bold uppercase opacity-75">
+                                      рів.
+                                    </span>
+                                  </div>
+                                )}
 
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-2">
@@ -1314,7 +1373,9 @@ export function ProfileModal({
                                       +{reward} $TIME
                                     </span>
                                     <span className="text-white/25">•</span>
-                                    <span className="text-white/45">🖼️ Слот картки рівня {rankLabel}</span>
+                                    <span className={isUnlocked ? 'font-bold text-purple-200' : 'text-white/45'}>
+                                      {isUnlocked ? '🃏 Переглянути картку' : `🔒 Картка рівня ${rankLabel}`}
+                                    </span>
                                   </div>
                                 </div>
                               </div>
@@ -1406,6 +1467,64 @@ export function ProfileModal({
                 })()}
               </div>
             ) : null}
+
+            {/* Level Card Full Preview Modal */}
+            {typeof document !== 'undefined' &&
+              createPortal(
+                <AnimatePresence>
+                  {activeLevelCard && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      onClick={() => setActiveLevelCard(null)}
+                      className="fixed inset-0 z-[170] flex items-center justify-center bg-black/80 p-5 backdrop-blur-md"
+                    >
+                      <motion.div
+                        initial={{ scale: 0.88, opacity: 0, y: 16 }}
+                        animate={{ scale: 1, opacity: 1, y: 0 }}
+                        exit={{ scale: 0.9, opacity: 0, y: 12 }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="tc-card relative w-full max-w-[330px] overflow-hidden border-purple-400/50 bg-[#120826]/95 p-6 text-center shadow-[0_0_40px_rgba(168,85,247,0.45)]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setIsLevelCardZoomed((z) => !z)}
+                          className={`relative mx-auto flex aspect-[5/7] w-full cursor-pointer items-center justify-center overflow-hidden rounded-[24px] border border-purple-300/45 bg-[#0d0718] shadow-[0_0_32px_rgba(168,85,247,0.35)] transition-all duration-200 ${
+                            isLevelCardZoomed ? 'max-w-[310px]' : 'max-w-[252px]'
+                          }`}
+                        >
+                          <img
+                            src={activeLevelCard.imgSrc}
+                            alt={activeLevelCard.title}
+                            className="absolute inset-0 h-full w-full scale-[1.03] object-cover"
+                          />
+                        </button>
+                        <p className="mt-3 text-[0.68rem] font-extrabold uppercase tracking-widest text-purple-300">
+                          Рівень {activeLevelCard.rankLabel} · Відкрито
+                        </p>
+                        <h3 className="mt-1 text-[1.1rem] font-black text-white">
+                          {activeLevelCard.title}
+                        </h3>
+                        <p className="mt-1 text-[0.76rem] text-white/65">
+                          {activeLevelCard.subtitle}
+                        </p>
+                        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-4 py-1.5 font-mono text-[0.8rem] font-black text-amber-200">
+                          ✓ +{activeLevelCard.rewardTime} $TIME
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveLevelCard(null)}
+                          className="mt-4 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-[#7c3aed] to-[#a855f7] py-3 text-[0.85rem] font-extrabold text-white transition active:scale-95"
+                        >
+                          Закрити
+                        </button>
+                      </motion.div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>,
+                document.body
+              )}
 
             {/* Secret Milestone Surprise Modal */}
             {typeof document !== 'undefined' &&

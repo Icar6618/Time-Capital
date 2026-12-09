@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { getMascotSrc } from '../utils/mascot';
+import { TestRewardedAdModal } from './TestRewardedAdModal';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
 
 export interface YearSnapshot {
@@ -164,6 +165,7 @@ export function Strategy5x5Modal({
   const [confirmDeleteTag, setConfirmDeleteTag] = useState<CustomGoalTag | null>(null);
   const [showCapsuleLimitModal, setShowCapsuleLimitModal] = useState(false);
   const [isWatchingAd, setIsWatchingAd] = useState(false);
+  const [showWebTestAd, setShowWebTestAd] = useState(false);
   // Schedule goal date & time picker
   const [schedulingGoalTitle, setSchedulingGoalTitle] = useState<string | null>(null);
   const [scheduleDateKey, setScheduleDateKey] = useState<string>(() =>
@@ -531,12 +533,8 @@ export function Strategy5x5Modal({
       window.addEventListener('tc-ad-result', onAdResult);
       bridge.showRewardedAd();
     } else {
-      // Web preview fallback (1.5s simulated ad)
-      window.setTimeout(() => {
-        setIsWatchingAd(false);
-        setShowCapsuleLimitModal(false);
-        createRealTimeCapsule();
-      }, 1200);
+      // Web preview: show realistic 5s Test Ad player
+      setShowWebTestAd(true);
     }
   };
 
@@ -1680,6 +1678,23 @@ export function Strategy5x5Modal({
             {toast}
           </div>
         </div>
+      )}
+      {/* Web Test AdMob Player */}
+      {showWebTestAd && (
+        <TestRewardedAdModal
+          rewardLabel="Додаткова Капсула часу (+1 рік)"
+          onRewarded={() => {
+            setShowWebTestAd(false);
+            setIsWatchingAd(false);
+            setShowCapsuleLimitModal(false);
+            createRealTimeCapsule();
+          }}
+          onDismiss={() => {
+            setShowWebTestAd(false);
+            setIsWatchingAd(false);
+            showToast('Перегляньте рекламу до кінця, щоб запечатати капсулу');
+          }}
+        />
       )}
     </motion.div>
   );

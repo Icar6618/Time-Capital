@@ -258,50 +258,57 @@ export function HabitTrackerModal({ onClose, onHabitCompleted }: HabitTrackerMod
       className="fixed inset-0 z-50 mx-auto flex w-full max-w-[412px] flex-col overflow-hidden bg-transparent"
     >
       {/* Header */}
-      <header className="flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
-        <button
-          type="button"
-          onClick={() => {
-            playAppSound('tap');
-            onClose();
-          }}
-          aria-label="Назад"
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white/85 active:scale-95"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
+      <header className="flex shrink-0 items-center justify-between px-4 pb-2.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              playAppSound('tap');
+              onClose();
+            }}
+            aria-label="Назад"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white/85 active:scale-95"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
 
-        <div className="text-center">
-          <h1 className="text-[1rem] font-black tracking-tight text-white">
-            🔥 Трекер звичок
+          <h1 className="text-[1.28rem] font-black tracking-tight text-white">
+            Трекер звичок
           </h1>
-          <p className="text-[0.68rem] font-semibold text-purple-200/70">
-            Серії, Heatmap та відмова від шкідливих
-          </p>
         </div>
 
         <button
           type="button"
           onClick={() => setIsCreating((v) => !v)}
           aria-label="Додати звичку"
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-purple-400/45 bg-purple-600/35 text-lg font-black text-white active:scale-95"
+          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-purple-400/50 bg-purple-600/30 text-white shadow-[0_0_16px_rgba(168,85,247,0.35)] transition active:scale-95"
         >
-          {isCreating ? '×' : '+'}
+          {isCreating ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          ) : (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          )}
         </button>
       </header>
 
       {/* Body */}
-      <div className="flex-1 space-y-3.5 overflow-y-auto px-4 pb-10 pt-4">
+      <div className="flex-1 space-y-3.5 overflow-y-auto px-4 pb-10 pt-2">
         {/* Mode Switcher: Good Habits | Quit Bad Habits */}
-        <div className="tc-card grid grid-cols-2 gap-1.5 !rounded-full p-1">
+        <div className="grid grid-cols-2 gap-1.5 rounded-full border border-white/10 bg-white/[0.04] p-1">
           <button
             type="button"
             onClick={() => setTab('build')}
-            className={`cursor-pointer rounded-full py-2 text-[0.74rem] font-extrabold transition ${
+            className={`cursor-pointer rounded-full py-2 text-[0.76rem] font-extrabold transition ${
               tab === 'build'
-                ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white'
+                ? 'border border-purple-300/45 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_14px_rgba(124,58,237,0.45)]'
                 : 'text-white/60 hover:text-white'
             }`}
           >

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { AddTaskModal } from './AddTaskModal';
 import { ScheduleTemplatesModal } from './ScheduleTemplatesModal';
+import { incrementTieredBadge } from '../data/tieredAchievements';
 
 export interface ScheduleTask {
   id: string;
@@ -152,9 +153,33 @@ export function ScheduleView({
 
   const handleToggleDone = (id: string) => {
     const target = tasks.find((t) => t.id === id);
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+    const nextTasks = tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
+    setTasks(nextTasks);
     if (target && !target.done) {
       onTaskCompleted?.();
+      try {
+        const now = new Date();
+        const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        if (now.getHours() < 9) {
+          const rawEarly = localStorage.getItem('tc3_early_start_dates_v1');
+          const earlyDates: string[] = rawEarly ? JSON.parse(rawEarly) : [];
+          if (!earlyDates.includes(todayKey)) {
+            localStorage.setItem('tc3_early_start_dates_v1', JSON.stringify([...earlyDates, todayKey]));
+            incrementTieredBadge('early_start', 1);
+          }
+        }
+        const sameDayTasks = nextTasks.filter((t) => t.dateKey === target.dateKey);
+        if (sameDayTasks.length > 0 && sameDayTasks.every((t) => t.done)) {
+          const rawPerf = localStorage.getItem('tc3_perfect_day_dates_v1');
+          const perfDates: string[] = rawPerf ? JSON.parse(rawPerf) : [];
+          if (!perfDates.includes(target.dateKey)) {
+            localStorage.setItem('tc3_perfect_day_dates_v1', JSON.stringify([...perfDates, target.dateKey]));
+            incrementTieredBadge('perfect_day', 1);
+          }
+        }
+      } catch {
+        // ignore
+      }
     }
   };
 
