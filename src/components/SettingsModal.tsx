@@ -25,6 +25,12 @@ import {
   type ClickSoundStyle,
   type UserPrefs
 } from '../utils/userPrefs';
+import {
+  readAppLockConfig,
+  saveAppLockConfig,
+  verifyBiometricPrompt,
+  type AppLockConfig
+} from '../utils/appSecurity';
 
 interface SettingsModalProps {
   avatarUrl?: string | null;
@@ -315,6 +321,16 @@ export function SettingsModal({
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isLinkedOpen, setIsLinkedOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [appLockConfig, setAppLockConfig] = useState<AppLockConfig>(() => readAppLockConfig());
+  const [pinModalMode, setPinModalMode] = useState<null | 'setup' | 'change'>(null);
+  const [pinDraft1, setPinDraft1] = useState('');
+  const [pinDraft2, setPinDraft2] = useState('');
+  const [pinDraftError, setPinDraftError] = useState('');
+
+  const updateAppLock = (next: AppLockConfig) => {
+    setAppLockConfig(next);
+    saveAppLockConfig(next);
+  };
   const [isPlansOpen, setIsPlansOpen] = useState(false);
   const [isBackupOpen, setIsBackupOpen] = useState(false);
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
@@ -767,7 +783,266 @@ export function SettingsModal({
               <span className="w-9 shrink-0" />
             </header>
 
-            <div className="relative z-10 flex-1 space-y-3 overflow-y-auto px-4 pb-8 pt-4">
+            <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-4">
+              {/* App Lock / Security Section */}
+              <div className="space-y-2">
+                <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-wider text-purple-300/80">
+                  🛡️ {currentLang === 'uk' ? 'Блокування програми (App Lock)' : 'App Lock & Security'}
+                </h2>
+                <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                  {/* Main App Lock toggle */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (appLockConfig.enabled) {
+                        updateAppLock({ ...appLockConfig, enabled: false });
+                      } else {
+                        setPinDraft1('');
+                        setPinDraft2('');
+                        setPinDraftError('');
+                        setPinModalMode('setup');
+                      }
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-white/[0.03]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[0.92rem] font-extrabold text-white">
+                        {currentLang === 'uk' ? 'Блокування програми' : 'App Lock (PIN)'}
+                      </p>
+                      <p className="mt-0.5 text-[0.76rem] leading-snug text-white/55">
+                        {currentLang === 'uk'
+                          ? 'Запит 4-значного PIN-коду при відкритті додатку.'
+                          : 'Require a 4-digit PIN when opening the app.'}
+                      </p>
+                    </div>
+                    <span
+                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-all ${
+                        appLockConfig.enabled
+                          ? 'border-purple-400/70 bg-gradient-to-r from-purple-600 to-fuchsia-600 shadow-[0_0_14px_rgba(168,85,247,0.45)]'
+                          : 'border-white/15 bg-white/10'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                          appLockConfig.enabled ? 'translate-x-[22px]' : 'translate-x-[3px]'
+                        }`}
+                      />
+                    </span>
+                  </button>
+
+                  {appLockConfig.enabled && (
+                    <>
+                      {/* Biometric / Passkey toggle */}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (appLockConfig.biometricEnabled) {
+                            updateAppLock({ ...appLockConfig, biometricEnabled: false });
+                          } else {
+                            const ok = await verifyBiometricPrompt({
+                              email,
+                              displayName: firstName || 'Time Capital User'
+                            });
+                            if (ok) {
+                              updateAppLock({ ...appLockConfig, biometricEnabled: true });
+                            }
+                          }
+                        }}
+                        className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-white/[0.03]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[0.92rem] font-extrabold text-white">
+                            {currentLang === 'uk'
+                              ? 'Відбиток / Face ID (біоключ)'
+                              : 'Fingerprint / Face ID (Passkey)'}
+                          </p>
+                          <p className="mt-0.5 text-[0.76rem] leading-snug text-white/55">
+                            {currentLang === 'uk'
+                              ? 'Швидкий вхід у програму без введення PIN.'
+                              : 'Unlock the app instantly with biometrics.'}
+                          </p>
+                        </div>
+                        <span
+                          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-all ${
+                            appLockConfig.biometricEnabled
+                              ? 'border-purple-400/70 bg-gradient-to-r from-purple-600 to-fuchsia-600 shadow-[0_0_14px_rgba(168,85,247,0.45)]'
+                              : 'border-white/15 bg-white/10'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                              appLockConfig.biometricEnabled
+                                ? 'translate-x-[22px]'
+                                : 'translate-x-[3px]'
+                            }`}
+                          />
+                        </span>
+                      </button>
+
+                      {/* Auto-lock timeout */}
+                      <div className="space-y-2.5 px-4 py-3.5">
+                        <p className="text-[0.82rem] font-extrabold text-white">
+                          {currentLang === 'uk' ? 'Коли блокувати' : 'Auto-Lock Delay'}
+                        </p>
+                        <div className="grid grid-cols-3 gap-2">
+                          {(
+                            [
+                              { sec: 0, labelUk: 'Одразу', labelEn: 'Immediately' },
+                              { sec: 60, labelUk: '1 хв', labelEn: '1 min' },
+                              { sec: 300, labelUk: '5 хв', labelEn: '5 min' }
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.sec}
+                              type="button"
+                              onClick={() =>
+                                updateAppLock({ ...appLockConfig, timeoutSec: opt.sec })
+                              }
+                              className={`cursor-pointer rounded-xl border py-2 text-[0.74rem] font-bold transition-colors ${
+                                appLockConfig.timeoutSec === opt.sec
+                                  ? 'border-purple-400/60 bg-purple-500/25 text-white'
+                                  : 'border-white/10 bg-white/[0.04] text-white/60 hover:text-white'
+                              }`}
+                            >
+                              {currentLang === 'uk' ? opt.labelUk : opt.labelEn}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Change PIN */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinDraft1('');
+                          setPinDraft2('');
+                          setPinDraftError('');
+                          setPinModalMode('change');
+                        }}
+                        className="flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-left text-[0.88rem] font-bold text-purple-200 transition-colors hover:bg-white/[0.03]"
+                      >
+                        <span>
+                          {currentLang === 'uk' ? 'Змінити PIN-код' : 'Change PIN'}
+                        </span>
+                        <ChevronRight />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* PIN Setup / Change Modal */}
+              <AnimatePresence>
+                {pinModalMode && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] items-center justify-center bg-black/80 px-5 backdrop-blur-md"
+                  >
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.94, y: 10 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.94, y: 10 }}
+                      className="tc-card w-full max-w-sm space-y-4 border border-white/12 bg-[#120824] p-5 text-center"
+                    >
+                      <h3 className="text-[1.05rem] font-extrabold text-white">
+                        {pinModalMode === 'setup'
+                          ? currentLang === 'uk'
+                            ? 'Встановити PIN-код'
+                            : 'Set 4-Digit PIN'
+                          : currentLang === 'uk'
+                            ? 'Новий PIN-код'
+                            : 'New 4-Digit PIN'}
+                      </h3>
+                      <p className="text-[0.75rem] text-white/55">
+                        {currentLang === 'uk'
+                          ? 'Введіть 4 цифри для швидкого блокування додатку.'
+                          : 'Enter 4 digits to protect your app.'}
+                      </p>
+                      <div className="space-y-2 text-left">
+                        <div className="tc-field">
+                          <input
+                            type="password"
+                            inputMode="numeric"
+                            maxLength={4}
+                            value={pinDraft1}
+                            onChange={(e) => {
+                              setPinDraft1(e.target.value.replace(/\D/g, '').slice(0, 4));
+                              if (pinDraftError) setPinDraftError('');
+                            }}
+                            placeholder={
+                              currentLang === 'uk' ? '4 цифри PIN' : '4-digit PIN'
+                            }
+                            className="w-full bg-transparent text-center font-mono text-[1.1rem] tracking-[0.4em] text-white placeholder:tracking-normal placeholder:text-white/35 focus:outline-none"
+                          />
+                        </div>
+                        <div className="tc-field">
+                          <input
+                            type="password"
+                            inputMode="numeric"
+                            maxLength={4}
+                            value={pinDraft2}
+                            onChange={(e) => {
+                              setPinDraft2(e.target.value.replace(/\D/g, '').slice(0, 4));
+                              if (pinDraftError) setPinDraftError('');
+                            }}
+                            placeholder={
+                              currentLang === 'uk' ? 'Повторіть PIN' : 'Confirm PIN'
+                            }
+                            className="w-full bg-transparent text-center font-mono text-[1.1rem] tracking-[0.4em] text-white placeholder:tracking-normal placeholder:text-white/35 focus:outline-none"
+                          />
+                        </div>
+                        {pinDraftError && (
+                          <p className="text-center text-[0.74rem] font-semibold text-rose-400">
+                            {pinDraftError}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setPinModalMode(null)}
+                          className="flex-1 cursor-pointer rounded-full border border-white/15 bg-white/[0.06] py-2.5 text-[0.78rem] font-bold text-white/85"
+                        >
+                          {currentLang === 'uk' ? 'Скасувати' : 'Cancel'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (pinDraft1.length !== 4) {
+                              setPinDraftError(
+                                currentLang === 'uk'
+                                  ? 'PIN має складатися з 4 цифр'
+                                  : 'PIN must be 4 digits'
+                              );
+                              return;
+                            }
+                            if (pinDraft1 !== pinDraft2) {
+                              setPinDraftError(
+                                currentLang === 'uk'
+                                  ? 'PIN-коди не співпадають'
+                                  : 'PINs do not match'
+                              );
+                              return;
+                            }
+                            updateAppLock({
+                              ...appLockConfig,
+                              enabled: true,
+                              pin: pinDraft1
+                            });
+                            setPinModalMode(null);
+                          }}
+                          className="flex-1 cursor-pointer rounded-full bg-purple-600 py-2.5 text-[0.78rem] font-extrabold text-white hover:bg-purple-500"
+                        >
+                          {currentLang === 'uk' ? 'Зберегти' : 'Save'}
+                        </button>
+                      </div>
+                    </motion.div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
               <div className="tc-card divide-y divide-white/8 overflow-hidden">
                 <button
                   type="button"

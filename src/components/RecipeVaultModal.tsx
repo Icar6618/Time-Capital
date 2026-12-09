@@ -23,12 +23,33 @@ interface RecipeVaultModalProps {
   timeBalance: number;
   onSpendTime: (amount: number) => void;
   onOpenCookVsBuy?: (payload: RecipeCookVsBuyPayload) => void;
+  onAddToSchedule?: (task: {
+    dateKey: string;
+    title: string;
+    startTime: string;
+    durationMin: number;
+  }) => void;
   onJumpToEarn?: () => void;
   onClose: () => void;
 }
 
 const USER_RECIPES_KEY = 'tc3_user_recipes_v1';
 const UNLOCKED_RECIPES_KEY = 'tc3_unlocked_recipes_v1';
+const RECIPE_SCHEDULES_KEY = 'tc3_recipe_schedules_v1';
+
+interface RecipeScheduleEntry {
+  dateKey: string;
+  time: string;
+}
+
+function getLocalDateKey(offsetDays = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 async function compressRecipeImage(file: File): Promise<string> {
   return new Promise((resolve) => {
@@ -63,11 +84,25 @@ export function RecipeVaultModal({
   timeBalance,
   onSpendTime,
   onOpenCookVsBuy,
+  onAddToSchedule,
   onJumpToEarn,
   onClose
 }: RecipeVaultModalProps) {
   const [activeTab, setActiveTab] = useState<'official' | 'unlocked' | 'user'>('official');
   const [appLang, setAppLang] = useState<SupportedLangCode>(() => getAppLanguage());
+  const isUk = appLang === 'uk';
+
+  const [recipeSchedules, setRecipeSchedules] = useState<Record<string, RecipeScheduleEntry>>(() => {
+    try {
+      const raw = localStorage.getItem(RECIPE_SCHEDULES_KEY);
+      return raw ? (JSON.parse(raw) as Record<string, RecipeScheduleEntry>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [cookDate, setCookDate] = useState<string>(() => getLocalDateKey(0));
+  const [cookTime, setCookTime] = useState<string>('18:00');
+  const [justScheduledId, setJustScheduledId] = useState<string | null>(null);
 
   useEffect(() => {
     const onLangChange = (e: Event) => {
@@ -715,6 +750,111 @@ export function RecipeVaultModal({
                     <p className="whitespace-pre-line text-[0.84rem] leading-relaxed text-white/85">
                       {viewingRecipe.instructions || 'Інструкцію ще не додано.'}
                     </p>
+                  </div>
+
+                  {/* Schedule Cooking Date & Time */}
+                  <div className="tc-card space-y-3 border border-purple-400/25 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-[0.74rem] font-extrabold uppercase tracking-wider text-purple-300">
+                        📅 {isUk ? 'Запланувати приготування' : 'Schedule Cooking'}
+                      </h3>
+                      {recipeSchedules[viewingRecipe.id] && (
+                        <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[0.65rem] font-extrabold text-emerald-300">
+                          ✓ {recipeSchedules[viewingRecipe.id].dateKey.slice(5).split('-').reverse().join('.')} ·{' '}
+                          {recipeSchedules[viewingRecipe.id].time}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Quick Day Pills */}
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCookDate(getLocalDateKey(0))}
+                        className={`flex-1 cursor-pointer rounded-xl border py-1.5 text-[0.72rem] font-bold transition-colors ${
+                          cookDate === getLocalDateKey(0)
+                            ? 'border-purple-400/60 bg-purple-500/25 text-white'
+                            : 'border-white/10 bg-white/[0.04] text-white/65 hover:text-white'
+                        }`}
+                      >
+                        {isUk ? 'Сьогодні' : 'Today'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCookDate(getLocalDateKey(1))}
+                        className={`flex-1 cursor-pointer rounded-xl border py-1.5 text-[0.72rem] font-bold transition-colors ${
+                          cookDate === getLocalDateKey(1)
+                            ? 'border-purple-400/60 bg-purple-500/25 text-white'
+                            : 'border-white/10 bg-white/[0.04] text-white/65 hover:text-white'
+                        }`}
+                      >
+                        {isUk ? 'Завтра' : 'Tomorrow'}
+                      </button>
+                    </div>
+
+                    {/* Date & Time Inputs */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <label className="space-y-1">
+                        <span className="block px-0.5 text-[0.66rem] font-bold uppercase tracking-wider text-white/50">
+                          {isUk ? 'День' : 'Date'}
+                        </span>
+                        <input
+                          type="date"
+                          value={cookDate}
+                          onChange={(e) => setCookDate(e.target.value)}
+                          style={{ colorScheme: 'dark' }}
+                          className="w-full rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2 text-[0.8rem] font-bold text-white focus:border-purple-400/60 focus:outline-none"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block px-0.5 text-[0.66rem] font-bold uppercase tracking-wider text-white/50">
+                          {isUk ? 'Час' : 'Time'}
+                        </span>
+                        <input
+                          type="time"
+                          value={cookTime}
+                          onChange={(e) => setCookTime(e.target.value)}
+                          style={{ colorScheme: 'dark' }}
+                          className="w-full rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2 text-[0.8rem] font-bold text-white focus:border-purple-400/60 focus:outline-none"
+                        />
+                      </label>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!cookDate || !cookTime) return;
+                        const next = {
+                          ...recipeSchedules,
+                          [viewingRecipe.id]: { dateKey: cookDate, time: cookTime }
+                        };
+                        setRecipeSchedules(next);
+                        try {
+                          localStorage.setItem(RECIPE_SCHEDULES_KEY, JSON.stringify(next));
+                        } catch {
+                          // ignore
+                        }
+                        onAddToSchedule?.({
+                          dateKey: cookDate,
+                          title: `${isUk ? '🍳 Приготувати:' : '🍳 Cook:'} ${viewingRecipe.title}`,
+                          startTime: cookTime,
+                          durationMin: Math.max(15, viewingRecipe.prepTimeMinutes || 30)
+                        });
+                        setJustScheduledId(viewingRecipe.id);
+                        window.setTimeout(() => {
+                          setJustScheduledId((cur) => (cur === viewingRecipe.id ? null : cur));
+                        }, 2400);
+                      }}
+                      className="w-full cursor-pointer rounded-2xl border border-purple-400/50 bg-purple-500/20 py-2.5 text-[0.8rem] font-extrabold text-purple-100 transition-colors hover:bg-purple-500/30"
+                    >
+                      {justScheduledId === viewingRecipe.id
+                        ? isUk
+                          ? '✓ Зафіксовано в розкладі!'
+                          : '✓ Added to Schedule!'
+                        : isUk
+                          ? '📌 Зафіксувати день і час у розкладі'
+                          : '📌 Save Day & Time to Schedule'}
+                    </button>
                   </div>
 
                   {/* Integration with Cook vs Buy */}

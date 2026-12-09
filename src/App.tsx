@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   applyMotionPreference,
@@ -48,6 +48,8 @@ import {
 import { incrementTieredBadge } from './data/tieredAchievements';
 import { TimersModal } from './components/TimersModal';
 import { AdminQuickRoute, SecretAdminModal } from './components/SecretAdminModal';
+import { AppLockScreen } from './components/AppLockScreen';
+import { readAppLockConfig, type AppLockConfig } from './utils/appSecurity';
 import OnboardingApp, { OnboardingResult } from '../onboarding/src/App';
 
 const TAB_TITLES: Record<MainTabId, string> = {
@@ -75,6 +77,42 @@ export default function App() {
   const [tabHistory, setTabHistory] = useState<MainTabId[]>(['home']);
 
   const [userPrefs, setUserPrefs] = useState<UserPrefs>(() => getUserPrefs());
+  const [appLockConfig, setAppLockConfig] = useState<AppLockConfig>(() => readAppLockConfig());
+  const [isAppLocked, setIsAppLocked] = useState<boolean>(() => {
+    const cfg = readAppLockConfig();
+    return cfg.enabled && localStorage.getItem('tc3_onboarding_done') === '1';
+  });
+  const hiddenAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onLockChanged = (e: Event) => {
+      const detail = (e as CustomEvent<AppLockConfig>).detail;
+      const next = detail ?? readAppLockConfig();
+      setAppLockConfig(next);
+      if (!next.enabled) setIsAppLocked(false);
+    };
+    window.addEventListener('tc3_app_lock_changed', onLockChanged);
+    return () => window.removeEventListener('tc3_app_lock_changed', onLockChanged);
+  }, []);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef.current = Date.now();
+      } else if (document.visibilityState === 'visible') {
+        const cfg = readAppLockConfig();
+        if (cfg.enabled && isOnboardingDone && hiddenAtRef.current !== null) {
+          const elapsedSec = (Date.now() - hiddenAtRef.current) / 1000;
+          if (elapsedSec >= cfg.timeoutSec) {
+            setIsAppLocked(true);
+          }
+        }
+        hiddenAtRef.current = null;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [isOnboardingDone]);
 
   useEffect(() => {
     applyMotionPreference(userPrefs.animations);
@@ -655,6 +693,13 @@ export default function App() {
           if (res.lastName.trim()) setLastName(res.lastName.trim());
           if (res.nickname.trim()) setNickname(res.nickname.trim().replace(/^@+/, ''));
           if (res.email.trim()) setEmail(res.email.trim());
+          if (res.password) {
+            try {
+              localStorage.setItem('tc3_user_password', res.password);
+            } catch {
+              // ignore
+            }
+          }
           if (res.xp > 0) setXp(res.xp);
           if (res.timeBalance > 0) setTimeBalance(res.timeBalance);
           if (res.wantStreakWidget) {
@@ -664,6 +709,17 @@ export default function App() {
           localStorage.setItem('tc3_onboarding_done', '1');
           setIsOnboardingDone(true);
         }}
+      />
+    );
+  }
+
+  if (isAppLocked && appLockConfig.enabled) {
+    return (
+      <AppLockScreen
+        config={appLockConfig}
+        email={email}
+        displayName={fullName}
+        onUnlock={() => setIsAppLocked(false)}
       />
     );
   }
@@ -1473,6 +1529,19 @@ export default function App() {
               setCookVsBuyInitialRecipe(payload);
               setIsRecipeVaultOpen(false);
               setIsCookVsBuyOpen(true);
+            }}
+            onAddToSchedule={({ dateKey, title, startTime, durationMin }) => {
+              setScheduledQuestTasks((prev) => [
+                ...prev,
+                {
+                  id: `recipe_${Date.now()}`,
+                  dateKey,
+                  title,
+                  startTime,
+                  durationMin,
+                  done: false
+                }
+              ]);
             }}
             onJumpToEarn={() => {
               setIsRecipeVaultOpen(false);

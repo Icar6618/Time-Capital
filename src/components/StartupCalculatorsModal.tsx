@@ -220,10 +220,21 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
               onClose();
             }
           }}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-[1rem] text-white/90 active:scale-95"
+          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/85 transition-colors hover:border-purple-400/50 hover:text-white active:scale-95"
           aria-label="Назад"
         >
-          ‹
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
         </button>
 
         {activeCalc ? (

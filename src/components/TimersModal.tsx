@@ -217,8 +217,8 @@ export function TimersModal({ onClose }: TimersModalProps) {
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/85 transition-colors hover:border-purple-400/50 hover:text-white"
           >
             <svg
-              width="18"
-              height="18"
+              width="17"
+              height="17"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -226,36 +226,38 @@ export function TimersModal({ onClose }: TimersModalProps) {
               strokeLinecap="round"
               strokeLinejoin="round"
             >
-              <line x1="19" y1="12" x2="5" y2="12" />
-              <polyline points="12 19 5 12 12 5" />
+              <polyline points="15 18 9 12 15 6" />
             </svg>
           </button>
           <h1 className="text-[1.15rem] font-extrabold tracking-tight text-white">Таймери</h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsCreatePresetOpen(true)}
-          aria-label="Створити власний пресет"
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-purple-400/50 bg-purple-600/25 text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] transition-transform hover:scale-105"
-        >
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {clockMode === 'timer' && (
+          <button
+            type="button"
+            onClick={() => setIsCreatePresetOpen(true)}
+            aria-label="Створити власний пресет"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-purple-400/50 bg-purple-600/25 text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] transition-transform hover:scale-105"
           >
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-        </button>
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          </button>
+        )}
       </header>
 
-      {/* Top 3 Category Tabs */}
+      {/* Top 3 Category Tabs (Timer mode only) */}
+      {clockMode === 'timer' && (
       <div className="relative z-20 shrink-0 px-4 pb-3 pt-0.5">
         <div className="grid grid-cols-3 rounded-full border border-white/10 bg-white/[0.04] p-1">
           {(
@@ -283,6 +285,7 @@ export function TimersModal({ onClose }: TimersModalProps) {
           })}
         </div>
       </div>
+      )}
 
       {/* Scrollable Body */}
       <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-32">
@@ -485,8 +488,8 @@ export function TimersModal({ onClose }: TimersModalProps) {
           )}
         </div>
 
-        {/* Bottom Presets Section */}
-        {category === 'focus' && (
+        {/* Bottom Presets Section (Timer mode only) */}
+        {clockMode === 'timer' && category === 'focus' && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 px-1">
               <h2 className="text-[0.92rem] font-extrabold text-white">Фокус і робота</h2>
@@ -529,7 +532,7 @@ export function TimersModal({ onClose }: TimersModalProps) {
           </div>
         )}
 
-        {category === 'home' && (
+        {clockMode === 'timer' && category === 'home' && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 px-1">
               <h2 className="text-[0.92rem] font-extrabold text-white">Побут і кухня</h2>
@@ -566,7 +569,7 @@ export function TimersModal({ onClose }: TimersModalProps) {
           </div>
         )}
 
-        {category === 'custom' && (
+        {clockMode === 'timer' && category === 'custom' && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 px-1">
               <h2 className="text-[0.92rem] font-extrabold text-white">Мої пресети</h2>

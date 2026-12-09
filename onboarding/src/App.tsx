@@ -73,6 +73,7 @@ export interface OnboardingResult {
   lastName: string;
   nickname: string;
   email: string;
+  password?: string;
   xp: number;
   timeBalance: number;
   wantStreakWidget?: boolean;
@@ -365,6 +366,7 @@ export default function App({
                     lastName,
                     nickname,
                     email,
+                    password,
                     xp,
                     timeBalance,
                     wantStreakWidget
