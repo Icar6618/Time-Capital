@@ -657,7 +657,13 @@ export function ProfileModal({
             </span>
           </button>
 
-          <div className="flex gap-2.5 overflow-x-auto pb-2 no-scrollbar">
+          <div
+            style={{
+              maskImage: 'linear-gradient(to right, black 0%, black 82%, transparent 100%)',
+              WebkitMaskImage: 'linear-gradient(to right, black 0%, black 82%, transparent 100%)'
+            }}
+            className="flex gap-2.5 overflow-x-auto pb-2 pr-6 no-scrollbar"
+          >
             {ACHIEVEMENTS_2_0.map((rawAch) => {
               const liveCounts = getCollectibleUnlockedCounts();
               const unlockedCount = liveCounts[rawAch.category] ?? 0;

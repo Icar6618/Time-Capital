@@ -53,7 +53,7 @@ export function TopBar({
   }, []);
 
   return (
-    <header className="absolute inset-x-0 top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-transparent px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)] backdrop-blur-sm">
+    <header className="tc-card absolute inset-x-0 top-0 z-20 flex shrink-0 items-center justify-between gap-2 !rounded-b-[26px] !rounded-t-none !border-t-0 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
       {/* 1. Profile (Avatar + Title) */}
       <button
         type="button"

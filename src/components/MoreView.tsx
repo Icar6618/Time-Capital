@@ -143,6 +143,14 @@ export function MoreView({ xp, itemBadges, onOpenItem }: MoreViewProps) {
     {
       title: isUk ? 'ЩОДЕННА ПРОДУКТИВНІСТЬ' : 'DAILY PRODUCTIVITY',
       items: [
+        {
+          id: 'habits',
+          title: isUk ? 'Трекер звичок' : 'Habit Tracker',
+          subtitle: isUk
+            ? 'Хороші звички, відмова від шкідливих, Heatmap та CSV'
+            : 'Build habits, quit bad habits, Heatmap & CSV export',
+          icon: '🔥'
+        },
         { id: 'notes', title: t.moreNotes, subtitle: t.moreNotesSub, icon: '📝' },
         { id: 'timers', title: t.moreTimers, subtitle: t.moreTimersSub, icon: '⏱️' }
       ]
@@ -173,6 +181,14 @@ export function MoreView({ xp, itemBadges, onOpenItem }: MoreViewProps) {
     {
       title: isUk ? 'ПАМ’ЯТЬ І МАЙБУТНЄ' : 'MEMORIES & FUTURE',
       items: [
+        {
+          id: 'strategy-5x5',
+          title: isUk ? 'Стратегія 5×5' : '5×5 Strategy',
+          subtitle: isUk
+            ? 'Ретроспектива 5 років, U-карта та зворотне планування'
+            : '5-year retrospective, U-map & backcasting wizard',
+          icon: '🧭'
+        },
         { id: 'history', title: t.moreHistory, subtitle: t.moreHistorySub, icon: '📖' },
         { id: 'time-capsule', title: t.moreCapsule, subtitle: t.moreCapsuleSub, icon: '⏳' }
       ]

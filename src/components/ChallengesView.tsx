@@ -780,11 +780,11 @@ export function ChallengesView({
       )}
 
       {/* Mode Switcher: RPG Skill Tree vs List */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-1">
+      <div className="tc-card grid grid-cols-2 gap-1.5 !rounded-full p-1">
         <button
           type="button"
           onClick={() => setViewMode('tree')}
-          className={`cursor-pointer rounded-xl py-2 text-[0.76rem] font-extrabold transition-all ${
+          className={`cursor-pointer rounded-full py-2 text-[0.76rem] font-extrabold transition-all ${
             viewMode === 'tree'
               ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
               : 'text-white/55 hover:text-white'

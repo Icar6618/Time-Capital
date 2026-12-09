@@ -591,12 +591,12 @@ export function LifeSkillTreeView({
 
   return (
     <div className="relative -mt-3.5 flex flex-col">
-      {/* Top Bar: Frosted Glass Header (seamless full viewport width with Життєві виклики) */}
-      <div className="relative z-20 ml-[calc(50%-50vw)] w-screen border-b border-white/[0.06] bg-transparent pb-2.5 pt-0.5 backdrop-blur-md">
+      {/* Top Bar: clean transparent container (no old backdrop blur strip) */}
+      <div className="relative z-20 ml-[calc(50%-50vw)] w-screen bg-transparent pb-2.5 pt-0.5">
         <div className="mx-auto max-w-[430px] space-y-2 px-5">
         <div className="flex items-center gap-1.5">
           <div className="relative flex-1">
-            <div className="flex items-center gap-2 rounded-2xl border border-white/12 bg-black/45 px-3 py-2 focus-within:border-purple-400/65">
+            <div className="tc-card flex items-center gap-2 !rounded-full px-3.5 py-2 focus-within:!border-purple-400/65">
               <span className="text-xs text-white/45">🔍</span>
               <input
                 type="text"
@@ -637,10 +637,10 @@ export function LifeSkillTreeView({
                 setBranchFilter(b);
                 setActiveDirection(b === 'Усі' ? null : b);
               }}
-              className={`shrink-0 whitespace-nowrap cursor-pointer rounded-full border px-2.5 py-1 text-[0.68rem] font-bold transition-all ${
+              className={`tc-card shrink-0 whitespace-nowrap cursor-pointer !rounded-full px-2.5 py-1 text-[0.68rem] font-bold transition-all ${
                 (branchFilter === b || (branchFilter === 'Усі' && activeDirection === b))
-                  ? 'border-purple-300/70 bg-purple-600/40 text-white'
-                  : 'border-white/10 bg-white/[0.04] text-white/55 hover:text-white'
+                  ? '!border-purple-300/70 !bg-purple-600/40 text-white'
+                  : 'text-white/70 hover:text-white'
               }`}
             >
               {b}
@@ -661,10 +661,10 @@ export function LifeSkillTreeView({
                 key={s.id}
                 type="button"
                 onClick={() => setStatusFilter(s.id)}
-                className={`cursor-pointer rounded-full border px-2.5 py-1 text-[0.66rem] font-bold transition-all ${
+                className={`tc-card cursor-pointer !rounded-full px-2.5 py-1 text-[0.66rem] font-bold transition-all ${
                   statusFilter === s.id
-                    ? 'border-amber-400/65 bg-amber-500/20 text-amber-200'
-                    : 'border-white/10 bg-white/[0.03] text-white/55 hover:text-white'
+                    ? '!border-amber-400/65 !bg-amber-500/20 text-amber-200'
+                    : 'text-white/70 hover:text-white'
                 }`}
               >
                 {s.label}
@@ -672,7 +672,7 @@ export function LifeSkillTreeView({
             ))}
           </div>
 
-          <div className="shrink-0 rounded-full border border-amber-400/30 bg-black/50 px-2.5 py-1 font-mono text-[0.66rem] font-bold text-amber-300">
+          <div className="tc-card shrink-0 !rounded-full !border-amber-400/35 px-2.5 py-1 font-mono text-[0.66rem] font-bold text-amber-300">
             ⭐ Пройдено: {completedCount}/{totalCount}
           </div>
         </div>
@@ -687,10 +687,10 @@ export function LifeSkillTreeView({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
-        className="fixed inset-0 z-0 mx-auto max-w-[412px] touch-none select-none overflow-hidden bg-transparent"
+        className="fixed inset-x-0 bottom-[78px] top-[186px] z-0 mx-auto max-w-[412px] touch-none select-none overflow-hidden bg-transparent"
       >
-        {/* Zoom Controls (Top Right, below frosted header) */}
-        <div className="absolute right-3 top-[290px] z-20 flex items-center gap-1 rounded-full border border-white/12 bg-black/65 p-1 backdrop-blur-md">
+        {/* Zoom Controls (Bottom Right) */}
+        <div className="tc-card absolute bottom-3 right-3 z-20 flex items-center gap-1 !rounded-full p-1">
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.05, Number((z * 0.72).toFixed(3))))}
@@ -718,7 +718,7 @@ export function LifeSkillTreeView({
         </div>
 
         {/* Active Direction Pill (Bottom Left) */}
-        <div className="absolute bottom-24 left-4 z-20 flex items-center gap-1.5 rounded-full border border-purple-400/35 bg-black/70 px-3 py-1.5 text-[0.68rem] font-bold text-purple-100 backdrop-blur-md">
+        <div className="tc-card absolute bottom-3 left-3 z-20 flex items-center gap-1.5 !rounded-full px-3 py-2 text-[0.68rem] font-bold text-purple-100">
           <span>🧭</span>
           {effectiveDirection ? (
             <>
@@ -826,6 +826,21 @@ export function LifeSkillTreeView({
             const isHardcore = node.difficulty === 'Hardcore' || node.type === 'boss';
 
             const isHub = node.id === 'hub';
+            if (isHub) {
+              return (
+                <div
+                  key={node.id}
+                  style={{ left: node.x, top: node.y, transform: 'translate(-50%, -50%)' }}
+                  className="pointer-events-none absolute z-10 flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-purple-400/70 bg-[#0c071a] shadow-[0_0_32px_rgba(139,92,246,0.75)]"
+                >
+                  <img
+                    src="./logo.png"
+                    alt="TIME CAPITAL"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              );
+            }
             const sizeCls = isHub
               ? 'h-[360px] w-[360px]'
               : node.type === 'boss'

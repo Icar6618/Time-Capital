@@ -174,7 +174,7 @@ export function BottomNav({ activeTab, activeToolId, onChangeTab, onOpenTool, ta
       }`}
     >
       {/* Main customizable Liquid Glass pill */}
-      <div className="pointer-events-auto flex flex-1 items-center rounded-full border border-white/15 bg-[#120b24]/85 p-1 shadow-[0_12px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl">
+      <div className="tc-card pointer-events-auto flex flex-1 items-center !rounded-full p-1">
         {slots.map((slotId) => {
           const opt = ALL_NAV_SLOT_OPTIONS.find((o) => o.id === slotId);
           if (!opt) return null;
@@ -265,7 +265,7 @@ export function BottomNav({ activeTab, activeToolId, onChangeTab, onOpenTool, ta
             : { duration: 0 }
         }
         onClick={() => onChangeTab('more')}
-        className={`pointer-events-auto relative flex h-[60px] w-[60px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-full border border-white/15 bg-[#120b24]/85 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl transition-colors ${
+        className={`tc-card pointer-events-auto relative flex h-[60px] w-[60px] shrink-0 cursor-pointer flex-col items-center justify-center !rounded-full p-1.5 transition-colors ${
           isMoreActive ? 'text-white' : 'text-white/60 hover:text-white/90'
         }`}
       >

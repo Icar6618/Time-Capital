@@ -77,6 +77,28 @@ function readCompletedSkillsCount(): number {
   }
 }
 
+function readHabitsCompletionsByDate(): Record<string, number> {
+  const map: Record<string, number> = {};
+  try {
+    const raw = localStorage.getItem('tc3_habits_v1');
+    if (!raw) return map;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return map;
+    for (const h of parsed) {
+      if (h && h.kind === 'build' && Array.isArray(h.completedDates)) {
+        for (const dk of h.completedDates) {
+          if (typeof dk === 'string') {
+            map[dk] = (map[dk] || 0) + 1;
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return map;
+}
+
 export function WeeklyAnalyticsModal({
   streakDays,
   timeBalance,
@@ -85,6 +107,7 @@ export function WeeklyAnalyticsModal({
   onClose
 }: WeeklyAnalyticsModalProps) {
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(6); // today
+  const [showMascotCard, setShowMascotCard] = useState<boolean>(true);
 
   const analytics = useMemo(() => {
     const today = new Date();
@@ -98,13 +121,17 @@ export function WeeklyAnalyticsModal({
       allTasks.push(t);
     }
 
+    const habitsByDate = readHabitsCompletionsByDate();
+
     const days = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(today);
       d.setDate(today.getDate() - (6 - i));
       const key = toDateKey(d);
       const dayTasks = allTasks.filter((t) => t.dateKey === key);
       const doneTasks = dayTasks.filter((t) => t.done);
-      const focusMin = doneTasks.reduce((acc, t) => acc + (t.durationMin || 30), 0);
+      const habitsDone = habitsByDate[key] || 0;
+      const focusMin =
+        doneTasks.reduce((acc, t) => acc + (t.durationMin || 30), 0) + habitsDone * 10;
       const isLit = i >= Math.max(0, 7 - Math.min(7, streakDays));
       return {
         key,
@@ -112,7 +139,8 @@ export function WeeklyAnalyticsModal({
         dayNum: d.getDate(),
         isToday: i === 6,
         total: dayTasks.length,
-        done: doneTasks.length,
+        done: doneTasks.length + habitsDone,
+        habitsDone,
         focusMin,
         isLit
       };
@@ -120,6 +148,7 @@ export function WeeklyAnalyticsModal({
 
     const quickDone = readCompletedQuickTasksCount();
     const skillsDone = readCompletedSkillsCount();
+    const totalHabitsDoneWeek = days.reduce((s, d) => s + d.habitsDone, 0);
 
     const totalScheduledDone = days.reduce((s, d) => s + d.done, 0);
     const totalScheduledAll = days.reduce((s, d) => s + d.total, 0);
@@ -143,6 +172,7 @@ export function WeeklyAnalyticsModal({
       totalFocusMin,
       quickDone,
       skillsDone,
+      totalHabitsDoneWeek,
       bestDay,
       completionRate
     };
@@ -210,6 +240,37 @@ export function WeeklyAnalyticsModal({
 
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto px-4 pb-10 pt-4">
+        {/* Mascot Motivation Card (Top, dismissible with ✕) */}
+        {showMascotCard && (
+          <div className="tc-card relative mb-4 flex items-center gap-3.5 p-4 pr-9">
+            <button
+              type="button"
+              onClick={() => {
+                playAppSound('tap');
+                triggerHaptic('light');
+                setShowMascotCard(false);
+              }}
+              aria-label="Закрити"
+              className="absolute right-2.5 top-2.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[0.72rem] text-white/45 transition hover:bg-white/10 hover:text-white"
+            >
+              ✕
+            </button>
+            <img
+              src={getMascotSrc(analytics.totalTasksDone > 0 ? 'top' : 'time_to_act')}
+              alt="Mascot"
+              className="h-16 w-16 shrink-0 rounded-2xl object-contain"
+            />
+            <div className="min-w-0">
+              <p className="text-[0.7rem] font-extrabold uppercase tracking-wider text-purple-300">
+                Підсумок від Хранителя Часу
+              </p>
+              <p className="mt-1 text-[0.78rem] font-medium leading-snug text-white/85">
+                {mascotInsight}
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* 2x2 KPI Grid */}
         <div className="grid grid-cols-2 gap-3">
           <div className="tc-card p-3.5">
@@ -386,6 +447,12 @@ export function WeeklyAnalyticsModal({
               color: 'from-[#3b82f6] to-[#60a5fa]'
             },
             {
+              label: 'Виконані звички (7 дн.)',
+              value: analytics.totalHabitsDoneWeek,
+              max: Math.max(7, analytics.totalHabitsDoneWeek),
+              color: 'from-[#f97316] to-[#fbbf24]'
+            },
+            {
               label: 'Пройдені виклики',
               value: analytics.skillsDone,
               max: Math.max(5, analytics.skillsDone),
@@ -408,23 +475,6 @@ export function WeeklyAnalyticsModal({
               </div>
             );
           })}
-        </div>
-
-        {/* Mascot Summary Card */}
-        <div className="tc-card mt-4 flex items-center gap-3.5 p-4">
-          <img
-            src={getMascotSrc(analytics.totalTasksDone > 0 ? 'top' : 'time_to_act')}
-            alt="Mascot"
-            className="h-16 w-16 shrink-0 rounded-2xl object-contain"
-          />
-          <div className="min-w-0">
-            <p className="text-[0.7rem] font-extrabold uppercase tracking-wider text-purple-300">
-              Підсумок від Хранителя Часу
-            </p>
-            <p className="mt-1 text-[0.78rem] font-medium leading-snug text-white/85">
-              {mascotInsight}
-            </p>
-          </div>
         </div>
       </div>
     </motion.div>

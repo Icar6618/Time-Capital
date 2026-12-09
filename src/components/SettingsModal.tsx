@@ -78,7 +78,7 @@ const ACCOUNT_ITEMS = [
 
 const SUPPORT_ITEMS = ['Довідковий центр', "Зворотний зв'язок"];
 
-const PREF_ROWS: { key: Exclude<keyof UserPrefs, 'clickSound'>; label: string }[] = [
+const PREF_ROWS: { key: Exclude<keyof UserPrefs, 'clickSound' | 'buttonVolume' | 'alertVolume'>; label: string }[] = [
   { key: 'soundEffects', label: 'Звукові ефекти' },
   { key: 'vibration', label: 'Вібрація' },
   { key: 'animations', label: 'Анімації' },
@@ -364,7 +364,7 @@ export function SettingsModal({
   const [notifSubScreen, setNotifSubScreen] = useState<NotifSubScreen>(null);
   const [prefs, setPrefs] = useState<UserPrefs>(() => getUserPrefs());
   const [pendingEnablePref, setPendingEnablePref] = useState<
-    Exclude<keyof UserPrefs, 'clickSound' | 'soundEffects'> | null
+    Exclude<keyof UserPrefs, 'clickSound' | 'soundEffects' | 'buttonVolume' | 'alertVolume'> | null
   >(null);
   const [contactsLinked, setContactsLinked] = useState<boolean>(() => {
     try {
@@ -468,7 +468,9 @@ export function SettingsModal({
     });
   };
 
-  const applyTogglePref = (key: Exclude<keyof UserPrefs, 'clickSound'>) => {
+  const applyTogglePref = (
+    key: Exclude<keyof UserPrefs, 'clickSound' | 'buttonVolume' | 'alertVolume'>
+  ) => {
     setPrefs((prev) => {
       const next = { ...prev, [key]: !prev[key] };
       saveUserPrefs(next);
@@ -478,7 +480,9 @@ export function SettingsModal({
     });
   };
 
-  const togglePref = (key: Exclude<keyof UserPrefs, 'clickSound'>) => {
+  const togglePref = (
+    key: Exclude<keyof UserPrefs, 'clickSound' | 'buttonVolume' | 'alertVolume'>
+  ) => {
     if (key !== 'soundEffects' && !prefs[key]) {
       setPendingEnablePref(key);
       return;
@@ -1980,6 +1984,61 @@ export function SettingsModal({
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Independent Volume Sliders: Buttons & Alerts */}
+              <div className="tc-card mt-4 space-y-4 p-4">
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between text-[0.82rem]">
+                    <span className="font-extrabold text-white">🔊 Гучність кнопок</span>
+                    <span className="font-mono text-[0.76rem] font-black text-purple-300">
+                      {prefs.buttonVolume ?? 85}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={prefs.buttonVolume ?? 85}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setPrefs((prev) => {
+                        const next = { ...prev, buttonVolume: val, soundEffects: true };
+                        saveUserPrefs(next);
+                        return next;
+                      });
+                    }}
+                    onPointerUp={() => playClickSound()}
+                    className="w-full accent-purple-500"
+                  />
+                </div>
+
+                <div className="border-t border-white/8 pt-3.5">
+                  <div className="mb-1.5 flex items-center justify-between text-[0.82rem]">
+                    <span className="font-extrabold text-white">🔔 Гучність повідомлень і нагород</span>
+                    <span className="font-mono text-[0.76rem] font-black text-purple-300">
+                      {prefs.alertVolume ?? 85}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={prefs.alertVolume ?? 85}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setPrefs((prev) => {
+                        const next = { ...prev, alertVolume: val, soundEffects: true };
+                        saveUserPrefs(next);
+                        return next;
+                      });
+                    }}
+                    onPointerUp={() => playAppSound('success')}
+                    className="w-full accent-purple-500"
+                  />
+                </div>
               </div>
             </div>
           </motion.div>

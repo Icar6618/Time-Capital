@@ -10,7 +10,9 @@ export type NavSlotId =
   | 'cook-vs-buy'
   | 'travel-gear'
   | 'time-capsule'
-  | 'shop';
+  | 'shop'
+  | 'habits'
+  | 'strategy-5x5';
 
 export interface NavSlotOption {
   id: NavSlotId;
@@ -32,7 +34,9 @@ export const ALL_NAV_SLOT_OPTIONS: NavSlotOption[] = [
   { id: 'cook-vs-buy', icon: '🍳', labelUk: 'Готувати', labelEn: 'Cook' },
   { id: 'travel-gear', icon: '🧳', labelUk: 'Багаж', labelEn: 'Gear' },
   { id: 'time-capsule', icon: '⏳', labelUk: 'Капсула', labelEn: 'Capsule' },
-  { id: 'shop', icon: '🪙', labelUk: 'Магазин', labelEn: 'Store' }
+  { id: 'shop', icon: '🪙', labelUk: 'Магазин', labelEn: 'Store' },
+  { id: 'habits', icon: '🔥', labelUk: 'Звички', labelEn: 'Habits' },
+  { id: 'strategy-5x5', icon: '🧭', labelUk: '5×5', labelEn: '5×5' }
 ];
 
 export const DEFAULT_NAV_SLOTS: NavSlotId[] = ['home', 'schedule', 'ai', 'missions'];

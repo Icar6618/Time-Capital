@@ -108,6 +108,7 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
 
   // Saved presets
   const [presets, setPresets] = useState<SavedPreset[]>(() => loadPresets());
+  const [confirmDeletePreset, setConfirmDeletePreset] = useState<SavedPreset | null>(null);
 
   const openCalculator = (calc: StartupCalculatorDef, preset?: SavedPreset) => {
     setActiveCalc(calc);
@@ -389,7 +390,7 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
                       >
                         <button
                           type="button"
-                          onClick={() => handleDeletePreset(preset.id)}
+                          onClick={() => setConfirmDeletePreset(preset)}
                           className="absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full text-[0.7rem] text-white/40 hover:bg-white/10 hover:text-rose-300"
                           title="Видалити пресет"
                         >
@@ -725,6 +726,50 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Delete Preset Modal */}
+      {confirmDeletePreset && (
+        <div
+          onClick={() => setConfirmDeletePreset(null)}
+          className="fixed inset-0 z-[120] mx-auto flex max-w-[412px] items-center justify-center bg-black/75 px-5 backdrop-blur-md"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="tc-modal-glass w-full max-w-sm space-y-4 rounded-[26px] border border-rose-400/35 p-5 text-center shadow-2xl"
+          >
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-rose-400/40 bg-rose-500/15 text-2xl">
+              🗑️
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-[0.98rem] font-extrabold text-white">
+                Видалити розрахунок?
+              </h3>
+              <p className="text-[0.78rem] leading-relaxed text-white/65">
+                Ти точно хочеш видалити пресет «{confirmDeletePreset.name}»?
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmDeletePreset(null)}
+                className="cursor-pointer rounded-full border border-white/15 bg-white/[0.06] py-2.5 text-[0.8rem] font-bold text-white/85 transition active:scale-95"
+              >
+                Скасувати
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleDeletePreset(confirmDeletePreset.id);
+                  setConfirmDeletePreset(null);
+                }}
+                className="cursor-pointer rounded-full border border-rose-400/50 bg-rose-600/80 py-2.5 text-[0.8rem] font-extrabold text-white transition active:scale-95"
+              >
+                Видалити
+              </button>
+            </div>
           </div>
         </div>
       )}

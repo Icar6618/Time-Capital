@@ -106,16 +106,34 @@ export function syncNotificationSchedule(prefs: NativeNotificationPrefs): void {
     bridge.cancelLocalReminder(FOCUS_REMINDER_ID);
   }
 
-  // 2. Evening streak saver (21:00)
+  // 2. Evening streak saver (21:00) — includes remaining habits count if any
   if (prefs.streakSaver?.push) {
+    let remainingHabits = 0;
+    try {
+      const rawH = localStorage.getItem('tc3_habits_v1');
+      if (rawH) {
+        const list = JSON.parse(rawH) as Array<{ kind?: string; completedDates?: string[] }>;
+        const now = new Date();
+        const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        remainingHabits = list.filter(
+          (h) => h.kind === 'build' && !(h.completedDates || []).includes(todayKey)
+        ).length;
+      }
+    } catch {
+      // ignore
+    }
     const triggerAt = computeNextTriggerMs(21, 0);
     bridge.scheduleLocalReminder(
       STREAK_SAVER_ID,
       triggerAt,
       en ? '🔥 Don’t lose your streak!' : '🔥 Не втрать свій вогник!',
-      en
-        ? 'Complete at least 1 task before midnight to keep your streak alive.'
-        : 'Виконай хоча б 1 дію до опівночі, щоб зберегти серію.',
+      remainingHabits > 0
+        ? en
+          ? `You still have ${remainingHabits} habits left today — check them off before midnight!`
+          : `У тебе залишилось ${remainingHabits} невиконаних звичок на сьогодні — відміть їх до опівночі!`
+        : en
+          ? 'Complete at least 1 task before midnight to keep your streak alive.'
+          : 'Виконай хоча б 1 дію до опівночі, щоб зберегти серію.',
       'home'
     );
   } else {

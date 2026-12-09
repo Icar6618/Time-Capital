@@ -19,6 +19,8 @@ export const CLICK_SOUND_OPTIONS: ClickSoundOption[] = [
 export interface UserPrefs {
   soundEffects: boolean;
   clickSound: ClickSoundStyle;
+  buttonVolume: number; // 0..100
+  alertVolume: number; // 0..100
   vibration: boolean;
   animations: boolean;
   motivationalMessages: boolean;
@@ -28,6 +30,8 @@ export interface UserPrefs {
 export const DEFAULT_PREFS: UserPrefs = {
   soundEffects: true,
   clickSound: 'taptic',
+  buttonVolume: 85,
+  alertVolume: 85,
   vibration: false,
   animations: false,
   motivationalMessages: false,
@@ -89,6 +93,9 @@ export function playClickSound(overrideStyle?: ClickSoundStyle): void {
   if (!ctx) return;
 
   const style = overrideStyle ?? prefs.clickSound ?? 'taptic';
+  const volRatio = Math.max(0, Math.min(1, (prefs.buttonVolume ?? 85) / 100));
+  if (volRatio <= 0.005 && !overrideStyle) return;
+  const boost = Math.max(0.05, volRatio) * 3.8;
   const now = ctx.currentTime;
 
   try {
@@ -101,7 +108,7 @@ export function playClickSound(overrideStyle?: ClickSoundStyle): void {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(620, now);
       osc.frequency.exponentialRampToValueAtTime(160, now + 0.022);
-      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.setValueAtTime(Math.min(0.45, 0.095 * boost), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
       osc.start(now);
       osc.stop(now + 0.03);
@@ -109,7 +116,7 @@ export function playClickSound(overrideStyle?: ClickSoundStyle): void {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(340, now);
       osc.frequency.exponentialRampToValueAtTime(860, now + 0.045);
-      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.setValueAtTime(Math.min(0.4, 0.075 * boost), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
       osc.start(now);
       osc.stop(now + 0.06);
@@ -117,7 +124,7 @@ export function playClickSound(overrideStyle?: ClickSoundStyle): void {
       osc.type = 'square';
       osc.frequency.setValueAtTime(1250, now);
       osc.frequency.exponentialRampToValueAtTime(240, now + 0.018);
-      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.setValueAtTime(Math.min(0.32, 0.055 * boost), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
       osc.start(now);
       osc.stop(now + 0.025);
@@ -125,7 +132,7 @@ export function playClickSound(overrideStyle?: ClickSoundStyle): void {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(1760, now);
       osc.frequency.exponentialRampToValueAtTime(2093, now + 0.06);
-      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.setValueAtTime(Math.min(0.32, 0.055 * boost), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
       osc.start(now);
       osc.stop(now + 0.09);
@@ -134,7 +141,7 @@ export function playClickSound(overrideStyle?: ClickSoundStyle): void {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(2200, now);
       osc.frequency.exponentialRampToValueAtTime(680, now + 0.014);
-      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.setValueAtTime(Math.min(0.4, 0.085 * boost), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
       osc.start(now);
       osc.stop(now + 0.022);
@@ -151,6 +158,9 @@ export function playAppSound(kind: 'tap' | 'success' | 'celebrate' = 'tap'): voi
   }
   const prefs = getUserPrefs();
   if (!prefs.soundEffects) return;
+  const alertRatio = Math.max(0, Math.min(1, (prefs.alertVolume ?? 85) / 100));
+  if (alertRatio <= 0.005) return;
+  const peakGain = Math.min(0.4, 0.32 * alertRatio);
   const ctx = getAudioContext();
   if (!ctx) return;
 
@@ -169,7 +179,7 @@ export function playAppSound(kind: 'tap' | 'success' | 'celebrate' = 'tap'): voi
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, now + idx * 0.065);
       gain.gain.setValueAtTime(0.001, now + idx * 0.065);
-      gain.gain.exponentialRampToValueAtTime(0.06, now + idx * 0.065 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(peakGain, now + idx * 0.065 + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.18);
       osc.connect(gain);
       gain.connect(ctx.destination);

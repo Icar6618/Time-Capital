@@ -111,11 +111,11 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
         matchPattern: /місяць|month/i
       },
       {
-        titleUk: '2. Повернись у режим «День»',
-        titleEn: '2. Return to "Day" view',
-        hintUk: 'Натисни на підсвічену вкладку «День», щоб побачити погодинний план.',
-        hintEn: 'Tap the highlighted "Day" tab to see your daily plan.',
-        matchPattern: /(^|\s)день(\s|$)|(^|\s)day(\s|$)/i
+        titleUk: '2. Перейди у режим «Тиждень»',
+        titleEn: '2. Switch to "Week" view',
+        hintUk: 'Натисни на підсвічену вкладку «Тиждень», щоб побачити план на 7 днів.',
+        hintEn: 'Tap the highlighted "Week" tab to see your 7-day plan.',
+        matchPattern: /тиждень|week/i
       },
       {
         titleUk: '3. Перегорни тиждень вперед',
@@ -168,18 +168,18 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
         matchPattern: /(^|\s)всі(\s|$)|(^|\s)all(\s|$)/i
       },
       {
-        titleUk: '5. Запусти рулетку викликів',
-        titleEn: '5. Launch the challenge drum',
-        hintUk: 'Натисни на підсвічену кнопку «Випадковий» для 6-секундного барабана.',
-        hintEn: 'Tap the highlighted "Random" button for the 6-second drum.',
-        matchPattern: /випадков|random/i
+        titleUk: '5. Переглянь усі 1200 викликів',
+        titleEn: '5. View all 1,200 quests',
+        hintUk: 'Натисни на підсвічену вкладку «Усі (1200)» або «Доступні».',
+        hintEn: 'Tap the highlighted "All (1200)" or "Available" tab.',
+        matchPattern: /усі \(1200\)|доступні|all \(1200\)|available/i
       },
       {
-        titleUk: '6. Взаємодій із викликом',
-        titleEn: '6. Interact with the quest',
-        hintUk: 'Натисни на підсвічену кнопку, щоб прийняти виклик або повернутись.',
-        hintEn: 'Tap the highlighted button to accept or continue.',
-        matchPattern: 'any'
+        titleUk: '6. Запусти рулетку викликів',
+        titleEn: '6. Launch the challenge drum',
+        hintUk: 'Натисни на підсвічену кнопку «Випадковий» для 6-секундного барабана!',
+        hintEn: 'Tap the highlighted "Random" button for the 6-second drum!',
+        matchPattern: /випадков|random/i
       }
     ]
   },
@@ -244,21 +244,21 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
         titleEn: '1. Switch currency to UAH',
         hintUk: 'Натисни на підсвічену кнопку «UAH» зверху — усі суми перерахуються миттєво.',
         hintEn: 'Tap the highlighted "UAH" pill at the top for instant conversion.',
-        matchPattern: /\buah\b/i
+        matchPattern: /^uah$/i
       },
       {
         titleUk: '2. Спробуй валюту EUR',
         titleEn: '2. Try EUR currency',
         hintUk: 'Натисни на підсвічену кнопку «EUR».',
         hintEn: 'Tap the highlighted "EUR" pill.',
-        matchPattern: /\beur\b/i
+        matchPattern: /^eur$/i
       },
       {
         titleUk: '3. Поверни базову валюту USD',
         titleEn: '3. Return to USD',
         hintUk: 'Натисни на підсвічену кнопку «USD».',
         hintEn: 'Tap the highlighted "USD" pill.',
-        matchPattern: /\busd\b/i
+        matchPattern: /^usd$/i
       },
       {
         titleUk: '4. Відфільтруй Активні потоки',
@@ -662,7 +662,8 @@ function findStepTarget(moduleId: GuideModuleId, pattern: RegExp | 'any'): HTMLE
       const cleanText = rawText.replace(/\s+/g, ' ').trim();
       return pattern.test(cleanText);
     });
-    if (matched) return matched;
+    // NEVER fall back to a random wrong button when a specific pattern is required!
+    return matched ?? null;
   }
 
   // Fallback: prefer a substantial visible button/input in the main viewport
@@ -784,12 +785,20 @@ export function ModuleGuideOverlay({
       );
 
       if (inHighlightEl || inHighlightRect) {
+        // If user tapped the 6px spotlight padding just outside the button, trigger the real element!
+        if (!inHighlightEl && highlighted) {
+          if (highlighted.tagName === 'INPUT' || highlighted.tagName === 'TEXTAREA') {
+            highlighted.focus();
+          } else {
+            highlighted.click();
+          }
+        }
         // Valid click inside the highlighted spotlight! Let it run and advance step
         playAppSound('success');
         triggerHaptic('light');
         window.setTimeout(() => {
           setStepIdx((prev) => Math.min(totalSteps, prev + 1));
-        }, 80);
+        }, 120);
         return;
       }
 
@@ -817,6 +826,24 @@ export function ModuleGuideOverlay({
   };
 
   const currentStep = guide && !isCompleted ? guide.steps[stepIdx] : null;
+
+  // Smart positioning: keep the big Mascot card in the largest free area so it NEVER covers targetRect!
+  const cardPlacement: 'center' | 'top' | 'bottom' = (() => {
+    if (isCompleted || !targetRect) return 'center';
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const spaceAbove = targetRect.top;
+    const spaceBelow = vh - (targetRect.top + targetRect.height);
+    if (spaceBelow >= 230) return 'bottom';
+    if (spaceAbove >= 230) return 'top';
+    return spaceAbove > spaceBelow ? 'top' : 'bottom';
+  })();
+
+  const wrapperPositionClass =
+    cardPlacement === 'center'
+      ? 'inset-0 items-center justify-center px-4'
+      : cardPlacement === 'top'
+        ? 'inset-x-0 top-0 items-start justify-center px-3 pt-[max(env(safe-area-inset-top,0px),52px)]'
+        : 'inset-x-0 bottom-0 items-end justify-center px-3 pb-[max(env(safe-area-inset-bottom,0px),26px)]';
 
   return (
     <AnimatePresence>
@@ -878,26 +905,32 @@ export function ModuleGuideOverlay({
             <div data-tc-guide-overlay="true" className="fixed inset-0 z-[205] bg-black/68 backdrop-blur-[2px]" />
           )}
 
-          {/* Floating Liquid Glass Coach Card */}
-          <div data-tc-guide-overlay="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[210] mx-auto flex max-w-[412px] justify-center px-3 pb-[max(env(safe-area-inset-bottom,0px),18px)]">
+          {/* Smart-Positioned Large Mascot Liquid Glass Coach Card */}
+          <div
+            data-tc-guide-overlay="true"
+            className={`pointer-events-none fixed z-[210] mx-auto flex max-w-[412px] ${wrapperPositionClass}`}
+          >
             <motion.div
+              layout
               data-tc-guide-card="true"
-              initial={{ opacity: 0, y: 28, scale: 0.96 }}
+              initial={{ opacity: 0, y: 20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 24, scale: 0.96 }}
+              exit={{ opacity: 0, y: 18, scale: 0.95 }}
               transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-              className="tc-modal-glass pointer-events-auto w-full rounded-[26px] border border-purple-400/45 p-3.5 shadow-[0_14px_40px_rgba(0,0,0,0.7)]"
+              className="tc-modal-glass pointer-events-auto w-full rounded-[28px] border border-purple-400/50 p-4 shadow-[0_18px_48px_rgba(0,0,0,0.75)]"
             >
-              <div className="flex items-start gap-3">
+              <div className="flex items-center gap-3.5">
                 <img
                   src={getMascotSrc(isCompleted ? 'top' : guide.mascot)}
                   alt="Mascot Guide"
-                  className="h-12 w-12 shrink-0 rounded-2xl border border-purple-400/40 object-cover shadow-[0_0_18px_rgba(139,92,246,0.45)]"
+                  className={`${
+                    isCompleted ? 'h-24 w-24' : 'h-20 w-20'
+                  } shrink-0 rounded-2xl border border-purple-400/45 object-cover shadow-[0_0_24px_rgba(139,92,246,0.5)]`}
                 />
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full border border-purple-400/35 bg-purple-500/20 px-2 py-0.5 text-[0.62rem] font-black uppercase tracking-wider text-purple-200">
+                    <span className="rounded-full border border-purple-400/35 bg-purple-500/20 px-2.5 py-0.5 text-[0.64rem] font-black uppercase tracking-wider text-purple-200">
                       {isCompleted
                         ? isUk
                           ? '✅ Гід пройдено!'
@@ -910,14 +943,14 @@ export function ModuleGuideOverlay({
                     <button
                       type="button"
                       onClick={() => handleClose(false)}
-                      className="cursor-pointer rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-0.5 text-[0.68rem] font-bold text-white/60 transition-colors hover:text-white"
+                      className="cursor-pointer rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-0.5 text-[0.68rem] font-bold text-white/65 transition-colors hover:text-white"
                     >
                       {isUk ? 'Пропустити' : 'Skip'}
                     </button>
                   </div>
 
                   {isCompleted ? (
-                    <p className="mt-1 text-[0.82rem] font-bold leading-snug text-white">
+                    <p className="mt-1.5 text-[0.88rem] font-bold leading-snug text-white">
                       {isUk
                         ? `Ти пройшов «${guide.titleUk}» на практиці! Забирай нагороду:`
                         : `You completed "${guide.titleEn}" hands-on! Claim your reward:`}
@@ -925,10 +958,10 @@ export function ModuleGuideOverlay({
                   ) : (
                     currentStep && (
                       <>
-                        <p className="mt-1 text-[0.86rem] font-black leading-tight text-white">
+                        <p className="mt-1.5 text-[0.94rem] font-black leading-tight text-white">
                           {isUk ? currentStep.titleUk : currentStep.titleEn}
                         </p>
-                        <p className="mt-0.5 text-[0.74rem] leading-snug text-white/75">
+                        <p className="mt-1 text-[0.78rem] leading-snug text-white/80">
                           {isUk ? currentStep.hintUk : currentStep.hintEn}
                         </p>
                       </>
@@ -941,14 +974,14 @@ export function ModuleGuideOverlay({
                 <button
                   type="button"
                   onClick={() => handleClose(true)}
-                  className="mt-3 w-full cursor-pointer rounded-full border border-purple-300/50 bg-gradient-to-b from-[#9d6bff] to-[#6d28d9] py-2.5 text-[0.82rem] font-black text-white shadow-[0_6px_22px_rgba(124,58,237,0.5)] transition-transform active:scale-95"
+                  className="mt-3.5 w-full cursor-pointer rounded-full border border-purple-300/50 bg-gradient-to-b from-[#9d6bff] to-[#6d28d9] py-3 text-[0.86rem] font-black text-white shadow-[0_6px_22px_rgba(124,58,237,0.5)] transition-transform active:scale-95"
                 >
                   {isUk
                     ? `🎁 Забрати +${guide.rewardTime} $TIME`
                     : `🎁 Claim +${guide.rewardTime} $TIME`}
                 </button>
               ) : (
-                <div className="mt-3 flex items-center gap-1.5">
+                <div className="mt-3.5 flex items-center gap-1.5">
                   {guide.steps.map((_, i) => (
                     <div
                       key={i}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 
 type TimerCategory = 'focus' | 'home' | 'custom';
@@ -17,6 +18,8 @@ interface TimerPreset {
 
 interface TimersModalProps {
   onClose: () => void;
+  initialSeconds?: number;
+  initialLabel?: string;
 }
 
 const FOCUS_PRESETS: TimerPreset[] = [
@@ -86,15 +89,16 @@ function formatShortDuration(totalSec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} хв`;
 }
 
-export function TimersModal({ onClose }: TimersModalProps) {
+export function TimersModal({ onClose, initialSeconds, initialLabel }: TimersModalProps) {
   const [category, setCategory] = useState<TimerCategory>('focus');
   const [clockMode, setClockMode] = useState<ClockMode>('timer');
   const [adjustUnit, setAdjustUnit] = useState<AdjustUnit>('min');
 
   // Timer state
-  const [totalSeconds, setTotalSeconds] = useState(25 * 60);
-  const [remainingSeconds, setRemainingSeconds] = useState(25 * 60);
-  const [activeLabel, setActiveLabel] = useState('Фокус-спринт 25 хв');
+  const startSec = initialSeconds && initialSeconds > 0 ? initialSeconds : 25 * 60;
+  const [totalSeconds, setTotalSeconds] = useState(startSec);
+  const [remainingSeconds, setRemainingSeconds] = useState(startSec);
+  const [activeLabel, setActiveLabel] = useState(initialLabel || 'Фокус-спринт 25 хв');
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
   // Stopwatch state
@@ -673,12 +677,14 @@ export function TimersModal({ onClose }: TimersModalProps) {
       </AnimatePresence>
 
       {/* Create Custom Preset Modal */}
-      <AnimatePresence>
-        {isCreatePresetOpen && (
-          <div
-            className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 px-5 backdrop-blur-md"
-            onClick={() => setIsCreatePresetOpen(false)}
-          >
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {isCreatePresetOpen && (
+              <div
+                className="fixed inset-0 z-[160] mx-auto flex max-w-[412px] items-center justify-center bg-black/75 px-5 backdrop-blur-md"
+                onClick={() => setIsCreatePresetOpen(false)}
+              >
             <motion.div
               initial={{ scale: 0.94, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -793,7 +799,9 @@ export function TimersModal({ onClose }: TimersModalProps) {
             </motion.div>
           </div>
         )}
-      </AnimatePresence>
+          </AnimatePresence>,
+          document.body
+        )}
     </motion.div>
   );
 }

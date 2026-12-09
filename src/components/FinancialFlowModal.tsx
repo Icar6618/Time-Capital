@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 
 export type CurrencyCode = 'USD' | 'UAH' | 'EUR' | 'GBP' | 'PLN' | 'CHF' | 'USDT';
@@ -1213,12 +1214,14 @@ export function FinancialFlowModal({
       </AnimatePresence>
 
       {/* Currencies & Exchange Rates Modal */}
-      <AnimatePresence>
-        {isRatesModalOpen && (
-          <div
-            className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 px-3 pb-24 pt-4 backdrop-blur-md"
-            onClick={() => setIsRatesModalOpen(false)}
-          >
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {isRatesModalOpen && (
+              <div
+                className="fixed inset-0 z-[160] mx-auto flex max-w-[412px] items-center justify-center bg-black/75 px-3 py-6 backdrop-blur-md"
+                onClick={() => setIsRatesModalOpen(false)}
+              >
             <motion.div
               initial={{ scale: 0.94, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -1325,7 +1328,9 @@ export function FinancialFlowModal({
             </motion.div>
           </div>
         )}
-      </AnimatePresence>
+          </AnimatePresence>,
+          document.body
+        )}
       {/* Unlock Extra Finance Stream Slot Modal */}
       <AnimatePresence>
         {isUnlockSlotOpen && (

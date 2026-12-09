@@ -52,6 +52,8 @@ import {
 import { AchievementToast } from './components/AchievementToast';
 import { ModuleGuideOverlay, type GuideModuleId } from './components/ModuleGuideOverlay';
 import { WeeklyAnalyticsModal } from './components/WeeklyAnalyticsModal';
+import { Strategy5x5Modal } from './components/Strategy5x5Modal';
+import { HabitTrackerModal, type HabitItem } from './components/HabitTrackerModal';
 import {
   scheduleTaskNotification,
   syncNotificationScheduleFromStorage,
@@ -193,6 +195,171 @@ export default function App() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isStreakOpen, setIsStreakOpen] = useState(false);
   const [isWeeklyAnalyticsOpen, setIsWeeklyAnalyticsOpen] = useState(false);
+  const [isStrategy5x5Open, setIsStrategy5x5Open] = useState(false);
+  const [isHabitsOpen, setIsHabitsOpen] = useState(false);
+  const [isHabitsPinnedHome, setIsHabitsPinnedHome] = useState<boolean>(
+    () => localStorage.getItem('tc3_habits_home_pin') === '1'
+  );
+  const [habitsTick, setHabitsTick] = useState(0);
+  useEffect(() => {
+    const syncHabits = () => {
+      setIsHabitsPinnedHome(localStorage.getItem('tc3_habits_home_pin') === '1');
+      setHabitsTick((v) => v + 1);
+    };
+    window.addEventListener('tc3-habits-changed', syncHabits);
+    window.addEventListener('storage', syncHabits);
+    return () => {
+      window.removeEventListener('tc3-habits-changed', syncHabits);
+      window.removeEventListener('storage', syncHabits);
+    };
+  }, []);
+  const DEFAULT_HOME_WIDGETS = [
+    'countdown',
+    'timeValue',
+    'strategy5x5',
+    'habits',
+    'streak',
+    'quests',
+    'motivation',
+    'quickTasks',
+    'pinnedNotes'
+  ] as const;
+  const [homeWidgetOrder, setHomeWidgetOrder] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('tc3_home_widget_order_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [...DEFAULT_HOME_WIDGETS];
+  });
+  const [hiddenHomeWidgets, setHiddenHomeWidgets] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('tc3_home_widget_hidden_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+  const [isHomeEditMode, setIsHomeEditMode] = useState(false);
+  const homeLongPressTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('tc3_home_widget_order_v1', JSON.stringify(homeWidgetOrder));
+      localStorage.setItem('tc3_home_widget_hidden_v1', JSON.stringify(hiddenHomeWidgets));
+    } catch {
+      // ignore
+    }
+  }, [homeWidgetOrder, hiddenHomeWidgets]);
+
+  const startHomeLongPress = () => {
+    if (isHomeEditMode) return;
+    if (homeLongPressTimerRef.current) window.clearTimeout(homeLongPressTimerRef.current);
+    homeLongPressTimerRef.current = window.setTimeout(() => {
+      setIsHomeEditMode(true);
+      triggerHaptic('medium');
+    }, 450);
+  };
+
+  const cancelHomeLongPress = () => {
+    if (homeLongPressTimerRef.current) {
+      window.clearTimeout(homeLongPressTimerRef.current);
+      homeLongPressTimerRef.current = null;
+    }
+  };
+
+  const moveHomeWidget = (id: string, dir: -1 | 1) => {
+    setHomeWidgetOrder((prev) => {
+      const list = prev.includes(id) ? [...prev] : [...prev, id];
+      const idx = list.indexOf(id);
+      const nextIdx = idx + dir;
+      if (idx < 0 || nextIdx < 0 || nextIdx >= list.length) return list;
+      [list[idx], list[nextIdx]] = [list[nextIdx], list[idx]];
+      return list;
+    });
+    triggerHaptic('light');
+  };
+
+  const hideHomeWidget = (id: string) => {
+    setHiddenHomeWidgets((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    triggerHaptic('light');
+  };
+
+  const wrapHomeWidget = (id: string, content: React.ReactNode) => {
+    if (!content || hiddenHomeWidgets.includes(id)) return null;
+    const orderIdx = homeWidgetOrder.indexOf(id);
+    return (
+      <div
+        key={id}
+        style={{ order: orderIdx >= 0 ? orderIdx : 99 }}
+        onPointerDown={startHomeLongPress}
+        onPointerUp={cancelHomeLongPress}
+        onPointerLeave={cancelHomeLongPress}
+        onPointerCancel={cancelHomeLongPress}
+        className={`relative ${isHomeEditMode ? 'tc-jiggle pt-4' : ''}`}
+      >
+        {isHomeEditMode && (
+          <div className="absolute -top-1 right-2 z-30 flex items-center gap-1 rounded-full border border-purple-400/50 bg-[#120826]/95 px-2 py-1 shadow-lg">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                moveHomeWidget(id, -1);
+              }}
+              aria-label="Вгору"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-white/10 text-xs font-black text-white hover:bg-purple-500/50"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                moveHomeWidget(id, 1);
+              }}
+              aria-label="Вниз"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-white/10 text-xs font-black text-white hover:bg-purple-500/50"
+            >
+              ↓
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                hideHomeWidget(id);
+              }}
+              aria-label="Прибрати"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-rose-500/30 text-xs font-black text-rose-200 hover:bg-rose-500/60"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+        <div className={isHomeEditMode ? 'pointer-events-none' : ''}>{content}</div>
+      </div>
+    );
+  };
+  const [isStrategyPinnedHome, setIsStrategyPinnedHome] = useState<boolean>(
+    () => localStorage.getItem('tc3_strategy_5x5_home_pin') === '1'
+  );
+  useEffect(() => {
+    const syncPin = () =>
+      setIsStrategyPinnedHome(localStorage.getItem('tc3_strategy_5x5_home_pin') === '1');
+    window.addEventListener('tc3-strategy-pin-changed', syncPin);
+    window.addEventListener('storage', syncPin);
+    return () => {
+      window.removeEventListener('tc3-strategy-pin-changed', syncPin);
+      window.removeEventListener('storage', syncPin);
+    };
+  }, []);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isCompleteProfileOpen, setIsCompleteProfileOpen] = useState(false);
   const [isProfileCompleted, setIsProfileCompleted] = useState(false);
@@ -238,6 +405,10 @@ export default function App() {
   const [isTimersOpen, setIsTimersOpen] = useState(
     () => new URLSearchParams(window.location.search).get('open') === 'timers'
   );
+  const [timerInitialPreset, setTimerInitialPreset] = useState<{
+    seconds: number;
+    label: string;
+  } | null>(null);
   const [isSecretAdminOpen, setIsSecretAdminOpen] = useState(false);
   const [streakDays, setStreakDays] = useState(1);
   const [isStreakWidgetOnHome, setIsStreakWidgetOnHome] = useState<boolean>(
@@ -616,6 +787,8 @@ export default function App() {
     isStreakOpen ||
     streakCelebrationDay !== null ||
     isWeeklyAnalyticsOpen ||
+    isStrategy5x5Open ||
+    isHabitsOpen ||
     isNotesListOpen ||
     isLifeCalendarOpen ||
     isFinanceOpen ||
@@ -647,6 +820,8 @@ export default function App() {
       if (isProfileOpen) return setIsProfileOpen(false);
       if (isStreakOpen) return setIsStreakOpen(false);
       if (isWeeklyAnalyticsOpen) return setIsWeeklyAnalyticsOpen(false);
+      if (isStrategy5x5Open) return setIsStrategy5x5Open(false);
+      if (isHabitsOpen) return setIsHabitsOpen(false);
       if (isNotesListOpen) return setIsNotesListOpen(false);
       if (isLifeCalendarOpen) return setIsLifeCalendarOpen(false);
       if (isFinanceOpen) return setIsFinanceOpen(false);
@@ -686,6 +861,8 @@ export default function App() {
     isProfileOpen,
     isStreakOpen,
     isWeeklyAnalyticsOpen,
+    isStrategy5x5Open,
+    isHabitsOpen,
     isNotesListOpen,
     isLifeCalendarOpen,
     isFinanceOpen,
@@ -797,10 +974,42 @@ export default function App() {
         }`}
       >
         {activeTab === 'home' ? (
-          <div className="space-y-3.5">
-            <DayBalanceCard />
+          <div className="flex flex-col gap-3.5">
+            {isHomeEditMode && (
+              <div
+                style={{ order: -1 }}
+                className="tc-card flex items-center justify-between gap-2 !rounded-full !border-purple-400/55 px-3.5 py-2"
+              >
+                <span className="text-[0.72rem] font-extrabold text-purple-200">
+                  ✨ Редагування Головної
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {hiddenHomeWidgets.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHiddenHomeWidgets([]);
+                        setHomeWidgetOrder([...DEFAULT_HOME_WIDGETS]);
+                      }}
+                      className="cursor-pointer rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[0.68rem] font-bold text-white/80"
+                    >
+                      ↺ Скинути
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsHomeEditMode(false)}
+                    className="cursor-pointer rounded-full bg-purple-600 px-3 py-1 text-[0.7rem] font-black text-white"
+                  >
+                    Готово ✓
+                  </button>
+                </div>
+              </div>
+            )}
 
-            {homeTimeWidget.enabled && (
+            {wrapHomeWidget('countdown', <DayBalanceCard />)}
+
+            {homeTimeWidget.enabled && wrapHomeWidget('timeValue', (
               <div className="tc-card space-y-3 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <button
@@ -865,10 +1074,158 @@ export default function App() {
                   ))}
                 </div>
               </div>
-            )}
+            ))}
+
+            {/* Pinned Strategy 5x5 U-Map Widget on Home */}
+            {isStrategyPinnedHome && wrapHomeWidget('strategy5x5', (() => {
+              let parsed: {
+                baseYear?: number;
+                past?: Record<string, { where?: string; what?: string }>;
+                today?: { where?: string; what?: string };
+                future?: Record<string, { where?: string; what?: string }>;
+                backcasting?: { oneYearGoals?: Array<{ completed?: boolean }> };
+              } | null = null;
+              try {
+                const raw = localStorage.getItem('tc3_strategy_5x5_v1');
+                if (raw) parsed = JSON.parse(raw);
+              } catch {
+                // ignore
+              }
+              const baseYear = parsed?.baseYear ?? new Date().getFullYear();
+              const goals = Array.isArray(parsed?.backcasting?.oneYearGoals)
+                ? parsed!.backcasting!.oneYearGoals!
+                : [];
+              const doneGoals = goals.filter((g) => g.completed).length;
+              const rows = [
+                { p: '-5', f: '5' },
+                { p: '-4', f: '4' },
+                { p: '-3', f: '3' },
+                { p: '-2', f: '2' },
+                { p: '-1', f: '1' }
+              ];
+              return (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setIsStrategy5x5Open(true)}
+                  onKeyDown={(e) => e.key === 'Enter' && setIsStrategy5x5Open(true)}
+                  className="tc-card w-full cursor-pointer space-y-2 p-3.5 text-left transition active:scale-[0.99]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[0.76rem] font-black uppercase tracking-wider text-purple-200">
+                      🗺️ U-Карта 10 років
+                    </span>
+                    <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 font-mono text-[0.64rem] font-extrabold text-emerald-300">
+                      {doneGoals}/{goals.length} цілей
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    {rows.map((row) => {
+                      const pSnap = parsed?.past?.[row.p];
+                      const fSnap = parsed?.future?.[row.f];
+                      return (
+                        <div key={row.p} className="grid grid-cols-2 gap-1.5">
+                          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5">
+                            <p className="font-mono text-[0.62rem] font-extrabold text-purple-300">
+                              {baseYear + Number(row.p)} ({row.p}р)
+                            </p>
+                            <p className="truncate text-[0.7rem] font-semibold text-white/80">
+                              {pSnap?.what || pSnap?.where || '—'}
+                            </p>
+                          </div>
+                          <div
+                            className={`rounded-xl border px-2.5 py-1.5 ${
+                              row.f === '5'
+                                ? 'border-amber-400/50 bg-amber-500/10'
+                                : 'border-emerald-400/25 bg-emerald-500/[0.06]'
+                            }`}
+                          >
+                            <p
+                              className={`font-mono text-[0.62rem] font-extrabold ${
+                                row.f === '5' ? 'text-amber-300' : 'text-emerald-300'
+                              }`}
+                            >
+                              {baseYear + Number(row.f)} (+{row.f}р) {row.f === '5' ? '✨' : ''}
+                            </p>
+                            <p className="truncate text-[0.7rem] font-semibold text-white">
+                              {fSnap?.what || fSnap?.where || '—'}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    <div className="rounded-xl border border-purple-400/50 bg-gradient-to-b from-[#9d6bff]/25 to-[#6d28d9]/30 px-3 py-2 text-center shadow-[0_0_18px_rgba(139,92,246,0.22),inset_0_1px_0_rgba(255,255,255,0.22)]">
+                      <p className="font-mono text-[0.68rem] font-black uppercase tracking-wider text-purple-200">
+                        СЬОГОДНІ · {baseYear}
+                      </p>
+                      <p className="truncate text-[0.74rem] font-bold text-white">
+                        {parsed?.today?.what || parsed?.today?.where || 'Точка відліку'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })())}
+
+            {/* Pinned Habits Widget on Home */}
+            {isHabitsPinnedHome && wrapHomeWidget('habits', (() => {
+              void habitsTick;
+              let list: HabitItem[] = [];
+              try {
+                const raw = localStorage.getItem('tc3_habits_v1');
+                if (raw) list = JSON.parse(raw);
+              } catch {
+                // ignore
+              }
+              const buildList = list.filter((h) => h.kind === 'build');
+              const now = new Date();
+              const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+              const doneToday = buildList.filter((h) => h.completedDates?.includes(todayKey)).length;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setIsHabitsOpen(true)}
+                  className="tc-card w-full cursor-pointer space-y-2 p-4 text-left transition active:scale-[0.99]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[0.74rem] font-black uppercase tracking-wider text-purple-200">
+                      🔥 Звички на сьогодні
+                    </span>
+                    <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 font-mono text-[0.66rem] font-extrabold text-emerald-300">
+                      {doneToday}/{buildList.length}
+                    </span>
+                  </div>
+                  {buildList.length === 0 ? (
+                    <p className="text-[0.76rem] text-white/60">
+                      Натисни, щоб додати перші щоденні звички →
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {buildList.slice(0, 4).map((h) => {
+                        const done = h.completedDates?.includes(todayKey);
+                        return (
+                          <span
+                            key={h.id}
+                            className={`rounded-full border px-2.5 py-1 text-[0.7rem] font-bold ${
+                              done
+                                ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                                : 'border-white/12 bg-white/[0.04] text-white/75'
+                            }`}
+                          >
+                            {h.icon} {h.title} {done ? '✓' : ''}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </button>
+              );
+            })())}
 
             {/* Live 5-State Streak Widget Card (adapts to time of day & flame status) */}
-            {(() => {
+            {wrapHomeWidget('streak', (() => {
               const todayNum = new Date().getDate();
               const visual = getStreakWidgetVisual(
                 streakDays,
@@ -901,9 +1258,10 @@ export default function App() {
                   </span>
                 </button>
               );
-            })()}
+            })())}
 
             {/* Daily Quests & Cases + Early Bird / Night Owl */}
+            {wrapHomeWidget('quests', (
             <div className="tc-card space-y-3 p-4">
               <div className="flex items-center justify-between">
                 <p className="text-[0.68rem] font-extrabold uppercase tracking-widest text-purple-300">
@@ -1022,9 +1380,10 @@ export default function App() {
                 </button>
               </div>
             </div>
+            ))}
 
             {/* Daily Motivation Card (controlled by Параметри -> Мотиваційні повідомлення) */}
-            {userPrefs.motivationalMessages && (
+            {userPrefs.motivationalMessages && wrapHomeWidget('motivation', (
               <div className="tc-card flex items-start gap-3 border-purple-400/25 bg-gradient-to-r from-purple-950/45 via-white/[0.03] to-fuchsia-950/35 p-3.5">
                 <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-purple-500/20 text-[1rem]">
                   ✨
@@ -1038,10 +1397,10 @@ export default function App() {
                   </p>
                 </div>
               </div>
-            )}
+            ))}
 
             {/* Interactive Quick Tasks Widget on Home Screen (add tasks right inside widget!) */}
-            {isQuickTasksOnHome && (
+            {isQuickTasksOnHome && wrapHomeWidget('quickTasks', (
               <div className="tc-card space-y-3 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -1153,10 +1512,10 @@ export default function App() {
                   ))}
                 </div>
               </div>
-            )}
+            ))}
 
             {/* Notes duplicated from the "На головний екран" folder */}
-            {(() => {
+            {wrapHomeWidget('pinnedNotes', (() => {
               const homeNotes = notes.filter(
                 (n) =>
                   !n.isHidden &&
@@ -1210,7 +1569,7 @@ export default function App() {
                   </div>
                 </div>
               );
-            })()}
+            })())}
           </div>
         ) : activeTab === 'schedule' ? (
           <ScheduleView
@@ -1273,6 +1632,8 @@ export default function App() {
               }
               if (id === 'recipe-vault') setIsRecipeVaultOpen(true);
               if (id === 'travel-gear') setIsTravelGearOpen(true);
+              if (id === 'strategy-5x5') setIsStrategy5x5Open(true);
+              if (id === 'habits') setIsHabitsOpen(true);
               if (id === 'timers') setIsTimersOpen(true);
             }}
           />
@@ -1298,8 +1659,13 @@ export default function App() {
         !isStreakOpen &&
         streakCelebrationDay === null &&
         !isWeeklyAnalyticsOpen &&
+        !isStrategy5x5Open &&
+        !isHabitsOpen &&
         !isHistoryOpen &&
         !isStartupCalcOpen &&
+        !isTimeStoreOpen &&
+        !isTravelGearOpen &&
+        !isTimeCapsuleOpen &&
         !isLifeCalendarOpen &&
         !isQuickNoteOpen &&
         !isCompleteProfileOpen &&
@@ -1348,6 +1714,8 @@ export default function App() {
           setIsCookVsBuyOpen(toolId === 'cook-vs-buy');
           setIsTimeCapsuleOpen(toolId === 'time-capsule');
           setIsTimeStoreOpen(toolId === 'shop');
+          setIsHabitsOpen(toolId === 'habits');
+          setIsStrategy5x5Open(toolId === 'strategy-5x5');
         }}
         tabBadges={{
           more: totalMoreBadges,
@@ -1390,7 +1758,16 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {isTimersOpen && <TimersModal onClose={() => setIsTimersOpen(false)} />}
+        {isTimersOpen && (
+          <TimersModal
+            initialSeconds={timerInitialPreset?.seconds}
+            initialLabel={timerInitialPreset?.label}
+            onClose={() => {
+              setIsTimersOpen(false);
+              setTimerInitialPreset(null);
+            }}
+          />
+        )}
       </AnimatePresence>
 
       <AnimatePresence>
@@ -1562,7 +1939,13 @@ export default function App() {
                 }
               ]);
             }}
-            onOpenTimers={() => setIsTimersOpen(true)}
+            onOpenTimers={() => {
+              setTimerInitialPreset({
+                seconds: 30 * 60,
+                label: 'Збір у поїздку · 30 хв'
+              });
+              setIsTimersOpen(true);
+            }}
             onOpenCookVsBuy={() => {
               setCookVsBuyInitialRecipe(null);
               setIsCookVsBuyOpen(true);
@@ -1671,6 +2054,48 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
+        {isHabitsOpen && (
+          <HabitTrackerModal
+            onClose={() => setIsHabitsOpen(false)}
+            onHabitCompleted={() => {
+              setXp((prev) => prev + 10);
+              setTimeBalance((prev) => prev + 5);
+              igniteTodayStreak();
+            }}
+          />
+        )}
+        {isStrategy5x5Open && (
+          <Strategy5x5Modal
+            timeBalance={timeBalance}
+            onSpendTime={(amount) => setTimeBalance((prev) => Math.max(0, prev - amount))}
+            onGrantReward={(time, bonusXp) => {
+              setTimeBalance((prev) => prev + time);
+              setXp((prev) => prev + bonusXp);
+              igniteTodayStreak();
+            }}
+            onClose={() => setIsStrategy5x5Open(false)}
+            onAddGoalToSchedule={({ title, dateKey, startTime }) => {
+              const taskId = `s5x5_${Date.now()}`;
+              setScheduledQuestTasks((prev) => [
+                ...prev,
+                {
+                  id: taskId,
+                  dateKey,
+                  title: `🧭 ${title}`,
+                  startTime,
+                  durationMin: 60,
+                  done: false
+                }
+              ]);
+              scheduleTaskNotification({
+                id: taskId,
+                title: `🧭 ${title}`,
+                dateKey,
+                startTime
+              });
+            }}
+          />
+        )}
         {isWeeklyAnalyticsOpen && (
           <WeeklyAnalyticsModal
             streakDays={streakDays}
@@ -1942,10 +2367,8 @@ export default function App() {
         activeModule={
           (isFinanceOpen
             ? 'finance'
-            : isNotesListOpen
-              ? 'notes'
-              : isTimersOpen
-                ? 'timers'
+            : isTimersOpen
+              ? 'timers'
                 : isRecipeVaultOpen
                   ? 'recipes'
                   : isCookVsBuyOpen

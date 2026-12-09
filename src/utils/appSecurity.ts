@@ -71,7 +71,48 @@ export function verifyAccountPassword(entered: string): boolean {
 export async function verifyBiometricPrompt(opts?: {
   email?: string;
   displayName?: string;
+  title?: string;
+  subtitle?: string;
 }): Promise<boolean> {
+  // 1. Native Android BiometricPrompt via TimeCapitalBridge (Fingerprint / Face ID)
+  if (typeof window !== 'undefined') {
+    const bridge = (
+      window as unknown as {
+        TimeCapitalBridge?: {
+          authenticateBiometric?: (title: string, subtitle: string, negativeText: string) => void;
+        };
+      }
+    ).TimeCapitalBridge;
+
+    if (bridge?.authenticateBiometric) {
+      return new Promise<boolean>((resolve) => {
+        let settled = false;
+        const finish = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
+          window.removeEventListener('tc-biometric-result', onResult as EventListener);
+          window.clearTimeout(timer);
+          resolve(ok);
+        };
+        const onResult = (e: CustomEvent<string>) => {
+          finish(e?.detail === 'success');
+        };
+        const timer = window.setTimeout(() => finish(false), 60_000);
+        window.addEventListener('tc-biometric-result', onResult as EventListener);
+        try {
+          bridge.authenticateBiometric!(
+            opts?.title || 'TIME CAPITAL',
+            opts?.subtitle || 'Підтвердіть особу за допомогою біометрії',
+            'PIN'
+          );
+        } catch {
+          finish(false);
+        }
+      });
+    }
+  }
+
+  // 2. Fallback: WebAuthn in desktop/mobile browsers
   try {
     const canUseWebAuthn =
       typeof window !== 'undefined' &&
