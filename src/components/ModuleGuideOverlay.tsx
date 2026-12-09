@@ -29,7 +29,7 @@ interface GuideDef {
   titleUk: string;
   titleEn: string;
   rewardTime: number;
-  steps: [GuideStep, GuideStep, GuideStep];
+  steps: GuideStep[];
 }
 
 const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
@@ -40,25 +40,60 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
     rewardTime: 25,
     steps: [
       {
-        titleUk: '1. Обери категорію пресетів',
-        titleEn: '1. Pick a preset category',
-        hintUk: 'Натисни на підсвічену вкладку зверху.',
-        hintEn: 'Tap the highlighted tab at the top.',
-        matchPattern: /побут|кухн|пресет|фокус|kitchen|preset|focus/i
+        titleUk: '1. Відкрий «Побут і кухня»',
+        titleEn: '1. Open "Home & Kitchen"',
+        hintUk: 'Натисни на підсвічену вкладку «Побут і кухня» зверху.',
+        hintEn: 'Tap the highlighted "Home & Kitchen" tab at the top.',
+        matchPattern: /побут і кухня|home & kitchen/i
       },
       {
-        titleUk: '2. Перемкни на Секундомір',
-        titleEn: '2. Switch to Stopwatch',
+        titleUk: '2. Перейди у «Мої пресети»',
+        titleEn: '2. Open "My Presets"',
+        hintUk: 'Натисни на підсвічену вкладку «Мої пресети» зверху.',
+        hintEn: 'Tap the highlighted "My Presets" tab at the top.',
+        matchPattern: /мої пресети|my presets/i
+      },
+      {
+        titleUk: '3. Повернись у «Фокус і робота»',
+        titleEn: '3. Return to "Focus & Work"',
+        hintUk: 'Натисни на підсвічену вкладку «Фокус і робота».',
+        hintEn: 'Tap the highlighted "Focus & Work" tab.',
+        matchPattern: /фокус і робота|focus & work/i
+      },
+      {
+        titleUk: '4. Запусти таймер',
+        titleEn: '4. Start the timer',
+        hintUk: 'Натисни на підсвічену кнопку «Старт».',
+        hintEn: 'Tap the highlighted "Start" button.',
+        matchPattern: /старт|start/i
+      },
+      {
+        titleUk: '5. Постав на паузу',
+        titleEn: '5. Pause the timer',
+        hintUk: 'Натисни на підсвічену кнопку «Пауза».',
+        hintEn: 'Tap the highlighted "Pause" button.',
+        matchPattern: /пауза|pause/i
+      },
+      {
+        titleUk: '6. Скинь відлік',
+        titleEn: '6. Reset the timer',
+        hintUk: 'Натисни на підсвічену кнопку «Скинути».',
+        hintEn: 'Tap the highlighted "Reset" button.',
+        matchPattern: /скинути|reset/i
+      },
+      {
+        titleUk: '7. Перемкни на Секундомір',
+        titleEn: '7. Switch to Stopwatch',
         hintUk: 'Натисни на підсвічену кнопку «Секундомір».',
         hintEn: 'Tap the highlighted "Stopwatch" button.',
-        matchPattern: /секундом|stopwatch/i
+        matchPattern: /секундомір|stopwatch/i
       },
       {
-        titleUk: '3. Запусти відлік',
-        titleEn: '3. Start the timer',
-        hintUk: 'Натисни на підсвічену кнопку запуску.',
-        hintEn: 'Tap the highlighted Start button.',
-        matchPattern: /старт|запусти|start|play/i
+        titleUk: '8. Створи власний пресет',
+        titleEn: '8. Create a custom preset',
+        hintUk: 'Натисни на підсвічену кнопку «+» у правому верхньому куті.',
+        hintEn: 'Tap the highlighted "+" button in the top-right corner.',
+        matchPattern: /створити власний пресет|create.*preset/i
       }
     ]
   },
@@ -69,25 +104,32 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
     rewardTime: 25,
     steps: [
       {
-        titleUk: '1. Зміни масштаб часу',
-        titleEn: '1. Switch time scale',
-        hintUk: 'Натисни на підсвічену кнопку «Тиждень» або «Місяць».',
-        hintEn: 'Tap the highlighted "Week" or "Month" button.',
-        matchPattern: /тижд|місяц|рік|week|month|year/i
+        titleUk: '1. Відкрий огляд Місяця',
+        titleEn: '1. Open Month overview',
+        hintUk: 'Натисни на підсвічену вкладку «Місяць» зверху.',
+        hintEn: 'Tap the highlighted "Month" tab at the top.',
+        matchPattern: /місяць|month/i
       },
       {
         titleUk: '2. Повернись у режим «День»',
         titleEn: '2. Return to "Day" view',
-        hintUk: 'Натисни на підсвічену кнопку «День».',
-        hintEn: 'Tap the highlighted "Day" button.',
-        matchPattern: /^день$|^day$/i
+        hintUk: 'Натисни на підсвічену вкладку «День», щоб побачити погодинний план.',
+        hintEn: 'Tap the highlighted "Day" tab to see your daily plan.',
+        matchPattern: /(^|\s)день(\s|$)|(^|\s)day(\s|$)/i
       },
       {
-        titleUk: '3. Відкрий Шаблони або Додавання',
-        titleEn: '3. Open Templates or Add',
-        hintUk: 'Натисни на підсвічену кнопку, щоб спланувати день.',
-        hintEn: 'Tap the highlighted button to plan your day.',
-        matchPattern: /шаблон|додат|\+|template|add/i
+        titleUk: '3. Перегорни тиждень вперед',
+        titleEn: '3. Jump to next week',
+        hintUk: 'Натисни на підсвічену стрілку «Наступний тиждень».',
+        hintEn: 'Tap the highlighted "Next week" arrow.',
+        matchPattern: /наступний тиждень|next week/i
+      },
+      {
+        titleUk: '4. Додай нове завдання',
+        titleEn: '4. Add a new task',
+        hintUk: 'Натисни на підсвічену кнопку «+ Додати завдання» знизу.',
+        hintEn: 'Tap the highlighted "+ Add task" button below.',
+        matchPattern: /додати завдання|add task/i
       }
     ]
   },
@@ -98,24 +140,45 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
     rewardTime: 25,
     steps: [
       {
-        titleUk: '1. Переглянь режим викликів',
-        titleEn: '1. Explore challenge mode',
-        hintUk: 'Натисни на підсвічену кнопку режиму.',
-        hintEn: 'Tap the highlighted mode button.',
-        matchPattern: /барабан|список|сфера|дерев|drum|list|tree/i
+        titleUk: '1. Перейди у Список викликів',
+        titleEn: '1. Open the Challenges List',
+        hintUk: 'Натисни на підсвічену вкладку «Список» зверху.',
+        hintEn: 'Tap the highlighted "List" tab at the top.',
+        matchPattern: /список|list/i
       },
       {
-        titleUk: '2. Запусти рулетку або виклик',
-        titleEn: '2. Spin or pick a quest',
-        hintUk: 'Натисни на підсвічений елемент.',
-        hintEn: 'Tap the highlighted element.',
-        matchPattern: /крут|випадк|spin|random/i
+        titleUk: '2. Відфільтруй за складністю',
+        titleEn: '2. Filter by difficulty',
+        hintUk: 'Натисни на підсвічений фільтр складності («Базовий» або «Середній»).',
+        hintEn: 'Tap the highlighted difficulty filter.',
+        matchPattern: /базов|середн|складн|beginner|intermediate|hardcore/i
       },
       {
-        titleUk: '3. Відкрий деталі квесту',
-        titleEn: '3. Inspect a quest',
-        hintUk: 'Натисни на підсвічену картку квесту.',
-        hintEn: 'Tap the highlighted quest card.',
+        titleUk: '3. Перевір статус «В процесі»',
+        titleEn: '3. Check "In Progress" status',
+        hintUk: 'Натисни на підсвічену кнопку «В процесі», щоб бачити активні місії.',
+        hintEn: 'Tap the highlighted "In Progress" filter.',
+        matchPattern: /в процесі|in progress/i
+      },
+      {
+        titleUk: '4. Скинь фільтр на «Всі»',
+        titleEn: '4. Reset filter to "All"',
+        hintUk: 'Натисни на підсвічену кнопку «Всі», щоб показати всі виклики.',
+        hintEn: 'Tap the highlighted "All" button.',
+        matchPattern: /(^|\s)всі(\s|$)|(^|\s)all(\s|$)/i
+      },
+      {
+        titleUk: '5. Запусти рулетку викликів',
+        titleEn: '5. Launch the challenge drum',
+        hintUk: 'Натисни на підсвічену кнопку «Випадковий» для 6-секундного барабана.',
+        hintEn: 'Tap the highlighted "Random" button for the 6-second drum.',
+        matchPattern: /випадков|random/i
+      },
+      {
+        titleUk: '6. Взаємодій із викликом',
+        titleEn: '6. Interact with the quest',
+        hintUk: 'Натисни на підсвічену кнопку, щоб прийняти виклик або повернутись.',
+        hintEn: 'Tap the highlighted button to accept or continue.',
         matchPattern: 'any'
       }
     ]
@@ -129,23 +192,44 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
       {
         titleUk: '1. Перейди у Швидкі задачі',
         titleEn: '1. Switch to Quick Tasks',
-        hintUk: 'Натисни на підсвічену вкладку «Швидкі задачі».',
-        hintEn: 'Tap the highlighted "Quick Tasks" tab.',
-        matchPattern: /швидк|задач|quick|task/i
+        hintUk: 'Натисни на підсвічену вкладку «✅ Швидкі задачі» зверху.',
+        hintEn: 'Tap the highlighted "✅ Quick Tasks" tab at the top.',
+        matchPattern: /швидкі задачі|quick tasks/i
       },
       {
-        titleUk: '2. Повернись у Нотатки',
-        titleEn: '2. Switch back to Notes',
-        hintUk: 'Натисни на підсвічену вкладку «Нотатки».',
-        hintEn: 'Tap the highlighted "Notes" tab.',
-        matchPattern: /нотатк|note/i
+        titleUk: '2. Поле швидкого додавання',
+        titleEn: '2. Quick task input',
+        hintUk: 'Натисни на підсвічене поле «Нова швидка задача...».',
+        hintEn: 'Tap the highlighted "New quick task..." input field.',
+        matchPattern: /нова швидка задача|new quick task/i
       },
       {
-        titleUk: '3. Створи перший запис',
-        titleEn: '3. Create your first entry',
-        hintUk: 'Натисни на підсвічену кнопку «+».',
-        hintEn: 'Tap the highlighted "+" button.',
-        matchPattern: /\+|створ|нов|add|new/i
+        titleUk: '3. Закріплення на Головній',
+        titleEn: '3. Pin to Home screen',
+        hintUk: 'Натисни на підсвічену кнопку, щоб додати або прибрати задачі з Головної.',
+        hintEn: 'Tap the highlighted button to toggle pinning on Home.',
+        matchPattern: /на головний екран|на головній|home screen/i
+      },
+      {
+        titleUk: '4. Повернись у Нотатки',
+        titleEn: '4. Switch back to Notes',
+        hintUk: 'Натисни на підсвічену вкладку «📝 Нотатки» зверху.',
+        hintEn: 'Tap the highlighted "📝 Notes" tab at the top.',
+        matchPattern: /нотатки|notes/i
+      },
+      {
+        titleUk: '5. Відкрий Папки нотаток',
+        titleEn: '5. Open Note Folders',
+        hintUk: 'Натисни на підсвічену іконку папок у правому верхньому куті.',
+        hintEn: 'Tap the highlighted folders icon in the top-right corner.',
+        matchPattern: /папки нотаток|folders/i
+      },
+      {
+        titleUk: '6. Організація по папках',
+        titleEn: '6. Organize into folders',
+        hintUk: 'Натисни на підсвічене поле «Назва нової папки...» або папку.',
+        hintEn: 'Tap the highlighted "New folder name..." input or folder.',
+        matchPattern: /назва нової папки|приховані нотатки|new folder/i
       }
     ]
   },
@@ -156,25 +240,60 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
     rewardTime: 25,
     steps: [
       {
-        titleUk: '1. Перевір курс валют',
-        titleEn: '1. Check currency rates',
-        hintUk: 'Натисни на підсвічену плашку курсу валют.',
-        hintEn: 'Tap the highlighted currency rate bar.',
-        matchPattern: /usd|eur|uah|курс|валют/i
+        titleUk: '1. Перемкни валюту на UAH',
+        titleEn: '1. Switch currency to UAH',
+        hintUk: 'Натисни на підсвічену кнопку «UAH» зверху — усі суми перерахуються миттєво.',
+        hintEn: 'Tap the highlighted "UAH" pill at the top for instant conversion.',
+        matchPattern: /\buah\b/i
       },
       {
-        titleUk: '2. Додай або переглянь потік',
-        titleEn: '2. Add or view a stream',
-        hintUk: 'Натисни на підсвічену кнопку потоку.',
-        hintEn: 'Tap the highlighted stream button.',
-        matchPattern: /додат|потік|\+|add|stream/i
+        titleUk: '2. Спробуй валюту EUR',
+        titleEn: '2. Try EUR currency',
+        hintUk: 'Натисни на підсвічену кнопку «EUR».',
+        hintEn: 'Tap the highlighted "EUR" pill.',
+        matchPattern: /\beur\b/i
       },
       {
-        titleUk: '3. Оціни вартість своєї години',
-        titleEn: '3. Check your hourly value',
-        hintUk: 'Натисни на підсвічений елемент розрахунку.',
-        hintEn: 'Tap the highlighted calculation element.',
-        matchPattern: 'any'
+        titleUk: '3. Поверни базову валюту USD',
+        titleEn: '3. Return to USD',
+        hintUk: 'Натисни на підсвічену кнопку «USD».',
+        hintEn: 'Tap the highlighted "USD" pill.',
+        matchPattern: /\busd\b/i
+      },
+      {
+        titleUk: '4. Відфільтруй Активні потоки',
+        titleEn: '4. Filter Active streams',
+        hintUk: 'Натисни на підсвічену вкладку «Активні» у блоці потоків.',
+        hintEn: 'Tap the highlighted "Active" filter tab.',
+        matchPattern: /активні|active/i
+      },
+      {
+        titleUk: '5. Покажи всі потоки',
+        titleEn: '5. Show all streams',
+        hintUk: 'Натисни на підсвічену вкладку «Всі».',
+        hintEn: 'Tap the highlighted "All" filter tab.',
+        matchPattern: /(^|\s)всі(\s|$)|(^|\s)all(\s|$)/i
+      },
+      {
+        titleUk: '6. Відкрий створення потоку',
+        titleEn: '6. Open Create Stream',
+        hintUk: 'Натисни на підсвічену кнопку «+ Додати» або «Новий потік».',
+        hintEn: 'Tap the highlighted "+ Add" button.',
+        matchPattern: /додати|новий потік|\+|add/i
+      },
+      {
+        titleUk: '7. Спробуй тип «Витрата / Дохід»',
+        titleEn: '7. Toggle Expense / Income',
+        hintUk: 'Натисни на підсвічену кнопку типу потоку всередині форми.',
+        hintEn: 'Tap the highlighted stream type button.',
+        matchPattern: /витрат|burn|дохід|income/i
+      },
+      {
+        titleUk: '8. Обери статус потоку',
+        titleEn: '8. Pick stream status',
+        hintUk: 'Натисни на підсвічену кнопку статусу («Активний» або «У розробці»).',
+        hintEn: 'Tap the highlighted status button.',
+        matchPattern: /активний|у розробці|в процесі|active|dev/i
       }
     ]
   },
@@ -185,25 +304,46 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
     rewardTime: 25,
     steps: [
       {
-        titleUk: '1. Обери категорію страв',
-        titleEn: '1. Filter by category',
-        hintUk: 'Натисни на підсвічену категорію зверху.',
-        hintEn: 'Tap the highlighted category at the top.',
-        matchPattern: /снідан|обід|вечер|десерт|перекус|breakfast|lunch|dinner/i
+        titleUk: '1. Пошук серед 135 страв',
+        titleEn: '1. Search 135 dishes',
+        hintUk: 'Натисни на підсвічене поле пошуку рецепту.',
+        hintEn: 'Tap the highlighted recipe search input.',
+        matchPattern: /пошук рецепту|search recipe/i
       },
       {
-        titleUk: '2. Відкрий будь-який рецепт',
-        titleEn: '2. Open a recipe card',
-        hintUk: 'Натисни на підсвічену страву.',
-        hintEn: 'Tap the highlighted dish.',
-        matchPattern: 'any'
+        titleUk: '2. Відкрий вкладку «Мої»',
+        titleEn: '2. Open "My Recipes" tab',
+        hintUk: 'Натисни на підсвічену вкладку «👨‍🍳 Мої».',
+        hintEn: 'Tap the highlighted "My Recipes" tab.',
+        matchPattern: /мої \(|my \(/i
       },
       {
-        titleUk: '3. Заплануй або порівняй ціну',
-        titleEn: '3. Schedule or compare cost',
-        hintUk: 'Натисни на підсвічену дію всередині рецепту.',
-        hintEn: 'Tap the highlighted action inside the recipe.',
-        matchPattern: /заплану|розклад|купит|відкрит|schedule|buy|unlock/i
+        titleUk: '3. Додай власний рецепт',
+        titleEn: '3. Add your own recipe',
+        hintUk: 'Натисни на підсвічену кнопку «Додати свій рецепт».',
+        hintEn: 'Tap the highlighted "Add your recipe" button.',
+        matchPattern: /додати свій рецепт|add.*recipe/i
+      },
+      {
+        titleUk: '4. Вкажи назву страви',
+        titleEn: '4. Enter dish name',
+        hintUk: 'Натисни на підсвічене поле «Назва страви...».',
+        hintEn: 'Tap the highlighted "Dish name..." field.',
+        matchPattern: /назва страви|dish name/i
+      },
+      {
+        titleUk: '5. Додай інгредієнт',
+        titleEn: '5. Add an ingredient',
+        hintUk: 'Натисни на підсвічену кнопку «+ Додати інгредієнт».',
+        hintEn: 'Tap the highlighted "+ Add ingredient" button.',
+        matchPattern: /додати інгредієнт|add ingredient/i
+      },
+      {
+        titleUk: '6. Поле кроків приготування',
+        titleEn: '6. Cooking steps field',
+        hintUk: 'Натисни на підсвічене поле інструкції приготування.',
+        hintEn: 'Tap the highlighted cooking steps text area.',
+        matchPattern: /змішати інгредієнти|mix ingredients|назва \(напр/i
       }
     ]
   },
@@ -214,25 +354,67 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
     rewardTime: 25,
     steps: [
       {
-        titleUk: '1. Обери або введи страву',
-        titleEn: '1. Pick or enter a dish',
-        hintUk: 'Натисни на підсвічене поле страви.',
-        hintEn: 'Tap the highlighted dish field.',
-        matchPattern: 'any'
+        titleUk: '1. Назва страви',
+        titleEn: '1. Dish name',
+        hintUk: 'Натисни на підсвічене поле «Назва страви або продукту...».',
+        hintEn: 'Tap the highlighted dish name input.',
+        matchPattern: /назва страви або продукту|dish name/i
       },
       {
-        titleUk: '2. Порівняй витрати та час',
-        titleEn: '2. Compare cost & time',
-        hintUk: 'Натисни на підсвічене поле розрахунку.',
-        hintEn: 'Tap the highlighted calculation field.',
-        matchPattern: 'any'
+        titleUk: '2. Розкрий блок рецепту',
+        titleEn: '2. Expand recipe notes',
+        hintUk: 'Натисни на підсвічену кнопку «Покроковий рецепт та нотатки».',
+        hintEn: 'Tap the highlighted "Step-by-step recipe & notes" toggle.',
+        matchPattern: /покроковий рецепт|step-by-step recipe/i
       },
       {
-        titleUk: '3. Збережи розрахунок',
-        titleEn: '3. Save calculation',
-        hintUk: 'Натисни на підсвічену кнопку збереження.',
-        hintEn: 'Tap the highlighted Save button.',
-        matchPattern: /зберег|розраху|save|calc/i
+        titleUk: '3. Поле рецепту та порад',
+        titleEn: '3. Recipe & tips field',
+        hintUk: 'Натисни на підсвічене текстове поле для кроків і нотаток.',
+        hintEn: 'Tap the highlighted recipe notes text area.',
+        matchPattern: /крок 1:|step 1:/i
+      },
+      {
+        titleUk: '4. Назва інгредієнта',
+        titleEn: '4. Ingredient name',
+        hintUk: 'Натисни на підсвічене поле «Інгредієнт».',
+        hintEn: 'Tap the highlighted "Ingredient" field.',
+        matchPattern: /інгредієнт|ingredient/i
+      },
+      {
+        titleUk: '5. Ціна інгредієнта',
+        titleEn: '5. Ingredient price',
+        hintUk: 'Натисни на підсвічене поле «Ціна».',
+        hintEn: 'Tap the highlighted "Price" field.',
+        matchPattern: /ціна|price/i
+      },
+      {
+        titleUk: '6. Додай новий інгредієнт',
+        titleEn: '6. Add another ingredient',
+        hintUk: 'Натисни на підсвічену кнопку «+ Додати інгредієнт».',
+        hintEn: 'Tap the highlighted "+ Add ingredient" button.',
+        matchPattern: /додати інгредієнт|add ingredient/i
+      },
+      {
+        titleUk: '7. Порівняння з магазином',
+        titleEn: '7. Store comparison',
+        hintUk: 'Натисни на підсвічене поле «Магазин 1 (напр. АТБ / Сільпо)».',
+        hintEn: 'Tap the highlighted store name field.',
+        matchPattern: /магазин 1|store 1/i
+      },
+      {
+        titleUk: '8. Додай ще один магазин',
+        titleEn: '8. Add another store',
+        hintUk: 'Натисни на підсвічену кнопку «+ Додати магазин / купований продукт».',
+        hintEn: 'Tap the highlighted "+ Add store" button.',
+        matchPattern: /додати магазин|add store/i
+      },
+      {
+        titleUk: '9. Збережи розрахунок',
+        titleEn: '9. Save calculation',
+        hintUk: 'Натисни на підсвічену кнопку «💾 Зберегти розрахунок» (+20 XP).',
+        hintEn: 'Tap the highlighted "Save calculation" button (+20 XP).',
+        matchPattern: /зберегти розрахунок|оновити страву|save calculation/i
       }
     ]
   },
@@ -243,25 +425,46 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
     rewardTime: 25,
     steps: [
       {
-        titleUk: '1. Перемкни режим багажу',
-        titleEn: '1. Switch gear mode',
-        hintUk: 'Натисни на підсвічену вкладку «Подорожі» або «Мої речі».',
-        hintEn: 'Tap the highlighted "Trips" or "My Gear" tab.',
-        matchPattern: /подорож|реч|trip|gear/i
+        titleUk: '1. Перевір неспаковане',
+        titleEn: '1. Check unpacked items',
+        hintUk: 'Натисни на підсвічену вкладку «✅ Неспак.» зверху.',
+        hintEn: 'Tap the highlighted "✅ Unpacked" tab at the top.',
+        matchPattern: /неспак|unpacked/i
       },
       {
-        titleUk: '2. Відміть річ у чеклісті',
-        titleEn: '2. Check an item',
-        hintUk: 'Натисни на підсвічений елемент.',
-        hintEn: 'Tap the highlighted item.',
-        matchPattern: 'any'
+        titleUk: '2. Відкрий Базу речей',
+        titleEn: '2. Open Gear Inventory',
+        hintUk: 'Натисни на підсвічену вкладку «📦 База» — тут усі твої речі.',
+        hintEn: 'Tap the highlighted "📦 Inventory" tab for all your gear.',
+        matchPattern: /база \(|inventory \(/i
       },
       {
-        titleUk: '3. Додай нову річ',
-        titleEn: '3. Add a new item',
-        hintUk: 'Натисни на підсвічену кнопку «+» / «Додати».',
-        hintEn: 'Tap the highlighted "+" / "Add" button.',
-        matchPattern: /\+|додат|add/i
+        titleUk: '3. Повернись у режим «Збір»',
+        titleEn: '3. Return to Packing mode',
+        hintUk: 'Натисни на підсвічену вкладку «🧳 Збір».',
+        hintEn: 'Tap the highlighted "🧳 Packing" tab.',
+        matchPattern: /збір|packing/i
+      },
+      {
+        titleUk: '4. Швидкий пошук речі',
+        titleEn: '4. Quick gear search',
+        hintUk: 'Натисни на підсвічене поле «🔍 Пошук речі або нотатки...».',
+        hintEn: 'Tap the highlighted search input.',
+        matchPattern: /пошук речі|search gear/i
+      },
+      {
+        titleUk: '5. Скопіюй чекліст',
+        titleEn: '5. Copy checklist',
+        hintUk: 'Натисни на підсвічену кнопку «📋 Копіювати», щоб поділитись списком.',
+        hintEn: 'Tap the highlighted "📋 Copy List" button.',
+        matchPattern: /копіювати|copy list/i
+      },
+      {
+        titleUk: '6. Додай нову річ у базу',
+        titleEn: '6. Add a new item',
+        hintUk: 'Натисни на підсвічену кнопку «Додати річ» або «+».',
+        hintEn: 'Tap the highlighted "Add item" or "+" button.',
+        matchPattern: /додати річ|\+|add item/i
       }
     ]
   },
@@ -272,25 +475,39 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
     rewardTime: 25,
     steps: [
       {
-        titleUk: '1. Обери дату відкриття',
-        titleEn: '1. Pick unlock horizon',
-        hintUk: 'Натисни на підсвічений термін відкриття.',
-        hintEn: 'Tap the highlighted unlock horizon.',
-        matchPattern: /міс|рік|рок|month|year/i
+        titleUk: '1. Перейди до створення капсули',
+        titleEn: '1. Open Create Capsule',
+        hintUk: 'Натисни на підсвічену вкладку «+ Створити нову» зверху.',
+        hintEn: 'Tap the highlighted "+ Create new" tab at the top.',
+        matchPattern: /створити нову|запечатати першу|create new/i
       },
       {
-        titleUk: '2. Напиши послання собі',
-        titleEn: '2. Write to future you',
-        hintUk: 'Натисни на підсвічене поле тексту.',
-        hintEn: 'Tap the highlighted text field.',
-        matchPattern: 'any'
+        titleUk: '2. Обери горизонт відкриття',
+        titleEn: '2. Pick unlock horizon',
+        hintUk: 'Натисни на підсвічений сценарій («1 рік» або «6 місяців»).',
+        hintEn: 'Tap the highlighted horizon ("1 year" or "6 months").',
+        matchPattern: /1 рік|6 місяців|3 місяці|1 year|6 months/i
       },
       {
-        titleUk: '3. Перевір кнопку запечатування',
-        titleEn: '3. Check the seal button',
-        hintUk: 'Натисни на підсвічену кнопку.',
-        hintEn: 'Tap the highlighted button.',
-        matchPattern: 'any'
+        titleUk: '3. Зафіксуй свій настрій',
+        titleEn: '3. Record your mood',
+        hintUk: 'Натисни на підсвічене поле «+ Своє слово або настрій...».',
+        hintEn: 'Tap the highlighted mood/keyword input.',
+        matchPattern: /своє слово або настрій|mood/i
+      },
+      {
+        titleUk: '4. Введи заголовок послання',
+        titleEn: '4. Enter message title',
+        hintUk: 'Натисни на підсвічене поле «Заголовок послання...».',
+        hintEn: 'Tap the highlighted message title input.',
+        matchPattern: /заголовок послання|message title/i
+      },
+      {
+        titleUk: '5. Напиши лист майбутньому собі',
+        titleEn: '5. Write to future you',
+        hintUk: 'Натисни на підсвічене поле «Привіт, майбутній я!...».',
+        hintEn: 'Tap the highlighted letter text area.',
+        matchPattern: /привіт, майбутній я|dear future/i
       }
     ]
   },
@@ -301,24 +518,59 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
     rewardTime: 25,
     steps: [
       {
-        titleUk: '1. Обери метрику',
-        titleEn: '1. Pick a metric',
-        hintUk: 'Натисни на підсвічений калькулятор.',
-        hintEn: 'Tap the highlighted calculator.',
-        matchPattern: 'any'
+        titleUk: '1. Обери блок метрик',
+        titleEn: '1. Pick a metric category',
+        hintUk: 'Натисни на підсвічену категорію зверху (напр. «1. Виживання» або «2. Юніт»).',
+        hintEn: 'Tap the highlighted category pill at the top.',
+        matchPattern: /1\.|2\.|виживан|юніт|survival|unit/i
       },
       {
-        titleUk: '2. Відкрий Формулу або Пресет',
-        titleEn: '2. Open Formula or Preset',
-        hintUk: 'Натисни на підсвічену кнопку «Формула» або «Пресет».',
-        hintEn: 'Tap the highlighted "Formula" or "Preset" button.',
-        matchPattern: /формул|норм|пресет|formula|preset/i
+        titleUk: '2. Поверни список «Усі»',
+        titleEn: '2. Return to "All"',
+        hintUk: 'Натисни на підсвічену вкладку «Усі».',
+        hintEn: 'Tap the highlighted "All" tab.',
+        matchPattern: /(^|\s)усі(\s|$)|(^|\s)all(\s|$)/i
       },
       {
-        titleUk: '3. Спробуй перерахунок',
-        titleEn: '3. Test live calculation',
-        hintUk: 'Натисни на підсвічене поле вводу.',
-        hintEn: 'Tap the highlighted input field.',
+        titleUk: '3. Відкрий калькулятор Burn Rate',
+        titleEn: '3. Open Burn Rate calculator',
+        hintUk: 'Натисни на підсвічену картку «Чистий Burn Rate».',
+        hintEn: 'Tap the highlighted "Net Burn Rate" card.',
+        matchPattern: /Burn Rate|Runway|Default Alive/i
+      },
+      {
+        titleUk: '4. Відкрий редактор Формули',
+        titleEn: '4. Open Formula editor',
+        hintUk: 'Натисни на підсвічену кнопку «✏️ Формула».',
+        hintEn: 'Tap the highlighted "✏️ Formula" button.',
+        matchPattern: /формула|formula/i
+      },
+      {
+        titleUk: '5. Налаштуй Свої норми',
+        titleEn: '5. Open Custom Norms',
+        hintUk: 'Натисни на підсвічену кнопку «🎯 Свої норми».',
+        hintEn: 'Tap the highlighted "🎯 Custom Norms" button.',
+        matchPattern: /свої норми|norms/i
+      },
+      {
+        titleUk: '6. Відкрий збереження Пресету',
+        titleEn: '6. Open Save Preset',
+        hintUk: 'Натисни на підсвічену кнопку «💾 Пресет».',
+        hintEn: 'Tap the highlighted "💾 Preset" button.',
+        matchPattern: /пресет|preset/i
+      },
+      {
+        titleUk: '7. Збережи пресет',
+        titleEn: '7. Save the preset',
+        hintUk: 'Натисни на підсвічену кнопку «Зберегти».',
+        hintEn: 'Tap the highlighted "Save" button.',
+        matchPattern: /зберегти|save/i
+      },
+      {
+        titleUk: '8. Перевір миттєвий перерахунок',
+        titleEn: '8. Test live calculation',
+        hintUk: 'Натисни на підсвічене поле параметрів — результат оновлюється на льоту.',
+        hintEn: 'Tap the highlighted input field for instant recalculation.',
         matchPattern: 'any'
       }
     ]
@@ -348,41 +600,75 @@ function markGuideSeen(moduleId: GuideModuleId): void {
 
 function isBackOrCloseButton(el: HTMLElement): boolean {
   const label = `${el.textContent || ''} ${el.getAttribute('aria-label') || ''}`.trim();
-  return /^(назад|закрити|back|close|✕|×|<)$/i.test(label);
+  return /^(назад|закрити|back|close|✕|×|<|пошук|search)$/i.test(label);
 }
 
-function isElementVisible(el: HTMLElement): boolean {
+function isElementTrulyVisible(el: HTMLElement): boolean {
   const rect = el.getBoundingClientRect();
-  if (rect.width < 12 || rect.height < 12) return false;
-  const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) < 0.1) {
-    return false;
+  if (rect.width < 16 || rect.height < 16) return false;
+  if (rect.right <= 0 || rect.left >= window.innerWidth) return false;
+  if (rect.bottom <= 0 || rect.top >= window.innerHeight) return false;
+
+  let node: HTMLElement | null = el;
+  while (node && node !== document.body) {
+    const style = window.getComputedStyle(node);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.pointerEvents === 'none' ||
+      parseFloat(style.opacity) < 0.15
+    ) {
+      return false;
+    }
+    node = node.parentElement;
   }
   return true;
 }
 
-function findStepTarget(pattern: RegExp | 'any'): HTMLElement | null {
+function getActiveSearchRoot(moduleId: GuideModuleId): ParentNode {
+  const isModalModule = moduleId !== 'schedule' && moduleId !== 'missions';
+  if (isModalModule) {
+    // Find the topmost visible fixed full-screen modal (excluding our own guide overlay)
+    const fixedOverlays = Array.from(document.querySelectorAll<HTMLElement>('div.fixed')).filter(
+      (el) => {
+        if (el.closest('[data-tc-guide-overlay="true"]')) return false;
+        const r = el.getBoundingClientRect();
+        if (r.width < 260 || r.height < 300) return false;
+        const st = window.getComputedStyle(el);
+        return st.display !== 'none' && st.visibility !== 'hidden' && parseFloat(st.opacity) > 0.5;
+      }
+    );
+    if (fixedOverlays.length > 0) {
+      return fixedOverlays[fixedOverlays.length - 1];
+    }
+  }
+  return document;
+}
+
+function findStepTarget(moduleId: GuideModuleId, pattern: RegExp | 'any'): HTMLElement | null {
+  const root = getActiveSearchRoot(moduleId);
   const candidates = Array.from(
-    document.querySelectorAll<HTMLElement>('button, input, textarea, [role="button"]')
+    root.querySelectorAll<HTMLElement>('button, input, textarea, [role="button"]')
   ).filter((el) => {
-    if (el.closest('[data-tc-guide-card="true"]')) return false;
+    if (el.closest('[data-tc-guide-overlay="true"]')) return false;
     if ((el as HTMLButtonElement).disabled) return false;
     if (isBackOrCloseButton(el)) return false;
-    return isElementVisible(el);
+    return isElementTrulyVisible(el);
   });
 
   if (pattern !== 'any') {
     const matched = candidates.find((el) => {
-      const text = `${el.textContent || ''} ${el.getAttribute('aria-label') || ''} ${el.getAttribute('placeholder') || ''}`.trim();
-      return pattern.test(text);
+      const rawText = `${el.textContent || ''} ${el.getAttribute('aria-label') || ''} ${el.getAttribute('placeholder') || ''}`;
+      const cleanText = rawText.replace(/\s+/g, ' ').trim();
+      return pattern.test(cleanText);
     });
     if (matched) return matched;
   }
 
-  // Fallback to first visible interactive element in the main viewport
+  // Fallback: prefer a substantial visible button/input in the main viewport
   const inViewport = candidates.find((el) => {
     const r = el.getBoundingClientRect();
-    return r.top >= 60 && r.bottom <= window.innerHeight - 130;
+    return r.top >= 70 && r.bottom <= window.innerHeight - 150 && r.width >= 44 && r.height >= 26;
   });
   return inViewport ?? candidates[0] ?? null;
 }
@@ -425,8 +711,9 @@ export function ModuleGuideOverlay({
   }, [activeModule]);
 
   const guide = visibleModule ? MODULE_GUIDES[visibleModule] : null;
+  const totalSteps = guide ? guide.steps.length : 3;
   const isUk = getAppLanguage() === 'uk';
-  const isCompleted = stepIdx >= 3;
+  const isCompleted = stepIdx >= totalSteps;
 
   // Locate and track the spotlight target element for the current step
   useEffect(() => {
@@ -439,7 +726,7 @@ export function ModuleGuideOverlay({
     if (!currentStep) return;
 
     const locate = (shouldScroll: boolean) => {
-      const el = findStepTarget(currentStep.matchPattern);
+      const el = findStepTarget(visibleModule, currentStep.matchPattern);
       targetElRef.current = el;
       if (!el) {
         setTargetRect(null);
@@ -459,8 +746,8 @@ export function ModuleGuideOverlay({
       });
     };
 
-    const initTimer = window.setTimeout(() => locate(true), 220);
-    const poll = window.setInterval(() => locate(false), 260);
+    const initTimer = window.setTimeout(() => locate(true), 240);
+    const poll = window.setInterval(() => locate(false), 160);
     const onScrollOrResize = () => locate(false);
     window.addEventListener('scroll', onScrollOrResize, true);
     window.addEventListener('resize', onScrollOrResize);
@@ -485,12 +772,23 @@ export function ModuleGuideOverlay({
       if (target.closest('[data-tc-guide-card="true"]')) return;
 
       const highlighted = targetElRef.current;
-      if (highlighted && (target === highlighted || highlighted.contains(target))) {
-        // Valid click on the highlighted element! Let it run and advance step
+      const inHighlightEl = Boolean(
+        highlighted && (target === highlighted || highlighted.contains(target))
+      );
+      const inHighlightRect = Boolean(
+        targetRect &&
+          e.clientX >= targetRect.left &&
+          e.clientX <= targetRect.left + targetRect.width &&
+          e.clientY >= targetRect.top &&
+          e.clientY <= targetRect.top + targetRect.height
+      );
+
+      if (inHighlightEl || inHighlightRect) {
+        // Valid click inside the highlighted spotlight! Let it run and advance step
         playAppSound('success');
         triggerHaptic('light');
         window.setTimeout(() => {
-          setStepIdx((prev) => Math.min(3, prev + 1));
+          setStepIdx((prev) => Math.min(totalSteps, prev + 1));
         }, 80);
         return;
       }
@@ -503,7 +801,7 @@ export function ModuleGuideOverlay({
 
     document.addEventListener('click', handleCaptureClick, true);
     return () => document.removeEventListener('click', handleCaptureClick, true);
-  }, [visibleModule, guide, stepIdx, isCompleted]);
+  }, [visibleModule, guide, stepIdx, isCompleted, targetRect, totalSteps]);
 
   const handleClose = (claim: boolean) => {
     if (!visibleModule || !guide) return;
@@ -526,7 +824,7 @@ export function ModuleGuideOverlay({
         <>
           {/* 4-Panel Spotlight Dimmer blocking everything EXCEPT the highlighted target */}
           {!isCompleted && targetRect ? (
-            <div className="pointer-events-none fixed inset-0 z-[205]">
+            <div data-tc-guide-overlay="true" className="pointer-events-none fixed inset-0 z-[205]">
               {/* Top blocker */}
               <div
                 style={{ top: 0, left: 0, right: 0, height: targetRect.top }}
@@ -577,11 +875,11 @@ export function ModuleGuideOverlay({
             </div>
           ) : (
             /* Full-screen dimmer when completed or waiting for target */
-            <div className="fixed inset-0 z-[205] bg-black/68 backdrop-blur-[2px]" />
+            <div data-tc-guide-overlay="true" className="fixed inset-0 z-[205] bg-black/68 backdrop-blur-[2px]" />
           )}
 
           {/* Floating Liquid Glass Coach Card */}
-          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[210] mx-auto flex max-w-[412px] justify-center px-3 pb-[max(env(safe-area-inset-bottom,0px),18px)]">
+          <div data-tc-guide-overlay="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[210] mx-auto flex max-w-[412px] justify-center px-3 pb-[max(env(safe-area-inset-bottom,0px),18px)]">
             <motion.div
               data-tc-guide-card="true"
               initial={{ opacity: 0, y: 28, scale: 0.96 }}
@@ -605,8 +903,8 @@ export function ModuleGuideOverlay({
                           ? '✅ Гід пройдено!'
                           : '✅ Guide complete!'
                         : isUk
-                          ? `Інтерактив • Крок ${stepIdx + 1}/3`
-                          : `Interactive • Step ${stepIdx + 1}/3`}
+                          ? `Інтерактив • Крок ${stepIdx + 1}/${totalSteps}`
+                          : `Interactive • Step ${stepIdx + 1}/${totalSteps}`}
                     </span>
 
                     <button
@@ -651,7 +949,7 @@ export function ModuleGuideOverlay({
                 </button>
               ) : (
                 <div className="mt-3 flex items-center gap-1.5">
-                  {[0, 1, 2].map((i) => (
+                  {guide.steps.map((_, i) => (
                     <div
                       key={i}
                       className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${

@@ -141,27 +141,25 @@ export function MoreView({ xp, itemBadges, onOpenItem }: MoreViewProps) {
         ]
       : []),
     {
-      title: t.secTools,
+      title: isUk ? 'ЩОДЕННА ПРОДУКТИВНІСТЬ' : 'DAILY PRODUCTIVITY',
       items: [
         { id: 'notes', title: t.moreNotes, subtitle: t.moreNotesSub, icon: '📝' },
-        { id: 'shop', title: t.moreStore, subtitle: t.moreStoreSub, icon: '🪙' }
-      ]
-    },
-    {
-      title: t.secFinance,
-      items: [
-        { id: 'finance', title: t.moreFinance, subtitle: t.moreFinanceSub, icon: '💎' },
         { id: 'timers', title: t.moreTimers, subtitle: t.moreTimersSub, icon: '⏱️' }
       ]
     },
     {
-      title: t.secLifestyle,
+      title: isUk ? 'ФІНАНСИ ТА БІЗНЕС' : 'FINANCE & BUSINESS',
       items: [
-        { id: 'time-capsule', title: t.moreCapsule, subtitle: t.moreCapsuleSub, icon: '⏳' },
-        { id: 'history', title: t.moreHistory, subtitle: t.moreHistorySub, icon: '📖' },
+        { id: 'finance', title: t.moreFinance, subtitle: t.moreFinanceSub, icon: '💎' },
         { id: 'startup-calc', title: t.moreCalcs, subtitle: t.moreCalcsSub, icon: '🧮' },
+        { id: 'shop', title: t.moreStore, subtitle: t.moreStoreSub, icon: '🪙' }
+      ]
+    },
+    {
+      title: isUk ? 'ПОБУТ І ПОДОРОЖІ' : 'LIFESTYLE & TRAVEL',
+      items: [
+        { id: 'recipe-vault', title: t.moreRecipes, subtitle: t.moreRecipesSub, icon: '🍽️' },
         { id: 'cook-vs-buy', title: t.moreCookVsBuy, subtitle: t.moreCookVsBuySub, icon: '🍳' },
-        { id: 'recipe-vault', title: t.moreRecipes, subtitle: t.moreRecipesSub, icon: '📖' },
         {
           id: 'travel-gear',
           title: isUk ? 'Мій Багаж' : 'Travel Gear',
@@ -170,6 +168,13 @@ export function MoreView({ xp, itemBadges, onOpenItem }: MoreViewProps) {
             : 'Gear inventory, trip packing & departure check',
           icon: '🧳'
         }
+      ]
+    },
+    {
+      title: isUk ? 'ПАМ’ЯТЬ І МАЙБУТНЄ' : 'MEMORIES & FUTURE',
+      items: [
+        { id: 'history', title: t.moreHistory, subtitle: t.moreHistorySub, icon: '📖' },
+        { id: 'time-capsule', title: t.moreCapsule, subtitle: t.moreCapsuleSub, icon: '⏳' }
       ]
     }
   ];

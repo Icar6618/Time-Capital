@@ -152,7 +152,8 @@ export function AddTaskModal({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 18 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      style={{ backgroundColor: 'rgba(8, 4, 18, 0.95)' }}
+      className="fixed inset-0 z-[80] mx-auto flex max-w-[412px] flex-col text-white backdrop-blur-xl"
     >
       {/* Header */}
       <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">

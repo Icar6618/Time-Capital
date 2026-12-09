@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { NoteTagItem, QuickNoteItem } from './QuickNoteModal';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
@@ -1363,15 +1364,17 @@ export function NotesListModal({
       </AnimatePresence>
 
       {/* Folders Management Modal (📁 icon) */}
-      <AnimatePresence>
-        {isFoldersModalOpen && (
-          <div
-            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-md"
-            onClick={() => {
-              setEditingFolderOriginalName(null);
-              setIsFoldersModalOpen(false);
-            }}
-          >
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {isFoldersModalOpen && (
+              <div
+                className="fixed inset-0 z-[160] mx-auto flex max-w-[412px] items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-md"
+                onClick={() => {
+                  setEditingFolderOriginalName(null);
+                  setIsFoldersModalOpen(false);
+                }}
+              >
             <motion.div
               initial={{ scale: 0.94, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -1593,7 +1596,9 @@ export function NotesListModal({
             </motion.div>
           </div>
         )}
-      </AnimatePresence>
+          </AnimatePresence>,
+          document.body
+        )}
 
       {/* Move To Folder Modal (Перемістити до) */}
       <AnimatePresence>

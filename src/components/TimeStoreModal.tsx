@@ -410,14 +410,14 @@ export function TimeStoreModal({
         ) : selectedCat === 'frames' ? (
           <div className="space-y-3">
             {/* Avatar vs Banner Frame Switcher */}
-            <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-1">
+            <div className="tc-card grid grid-cols-2 gap-1.5 !rounded-full p-1">
               <button
                 type="button"
                 onClick={() => {
                   playAppSound('tap');
                   setFrameTarget('avatar');
                 }}
-                className={`cursor-pointer rounded-xl py-2 text-[0.76rem] font-extrabold transition-all ${
+                className={`cursor-pointer rounded-full py-2 text-[0.76rem] font-extrabold transition-all ${
                   frameTarget === 'avatar'
                     ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
                     : 'text-white/55 hover:text-white'
@@ -431,7 +431,7 @@ export function TimeStoreModal({
                   playAppSound('tap');
                   setFrameTarget('banner');
                 }}
-                className={`cursor-pointer rounded-xl py-2 text-[0.76rem] font-extrabold transition-all ${
+                className={`cursor-pointer rounded-full py-2 text-[0.76rem] font-extrabold transition-all ${
                   frameTarget === 'banner'
                     ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
                     : 'text-white/55 hover:text-white'
@@ -479,12 +479,12 @@ export function TimeStoreModal({
                 return (
                   <div
                     key={frame.id}
-                    className={`flex flex-col justify-between rounded-[22px] border bg-white/[0.04] p-3 transition ${
+                    className={`tc-card flex flex-col justify-between p-3 transition ${
                       isEquipped
-                        ? 'border-amber-400/70 shadow-[0_0_20px_rgba(251,191,36,0.25)]'
+                        ? '!border-amber-400/70 shadow-[0_0_20px_rgba(251,191,36,0.25)]'
                         : frame.rarity === 'mythic'
-                          ? 'border-rose-400/55 bg-gradient-to-b from-purple-950/50 to-amber-950/30'
-                          : 'border-white/10'
+                          ? '!border-rose-400/55'
+                          : ''
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">

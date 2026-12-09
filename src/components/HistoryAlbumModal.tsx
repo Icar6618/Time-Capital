@@ -9,6 +9,7 @@ import {
 
 interface HistoryAlbumModalProps {
   onClose: () => void;
+  onOpenSource?: (source: MemorySource) => void;
 }
 
 const MONTHS_UK = [
@@ -44,7 +45,7 @@ const SOURCE_META: Record<MemorySource, { icon: string; label: string; badge: st
   }
 };
 
-export function HistoryAlbumModal({ onClose }: HistoryAlbumModalProps) {
+export function HistoryAlbumModal({ onClose, onOpenSource }: HistoryAlbumModalProps) {
   const [items, setItems] = useState<MemoryArchiveItem[]>(() => getMemoryArchive());
   const [filter, setFilter] = useState<'all' | 'challenge' | 'note' | 'capsule' | 'audio'>('all');
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -278,6 +279,25 @@ export function HistoryAlbumModal({ onClose }: HistoryAlbumModalProps) {
                         <p className="border-l-2 border-amber-400/50 pl-2.5 text-[0.76rem] italic leading-relaxed text-white/75">
                           «{entry.reflection}»
                         </p>
+                      )}
+
+                      {onOpenSource && (
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={() => onOpenSource(entry.source)}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-purple-400/35 bg-purple-500/15 px-3 py-1 text-[0.72rem] font-bold text-purple-200 transition hover:border-purple-300/60 hover:bg-purple-500/25 active:scale-95"
+                          >
+                            <span>📍</span>
+                            <span>
+                              {entry.source === 'challenge'
+                                ? 'Відкрити у Викликах →'
+                                : entry.source === 'note'
+                                  ? 'Відкрити у Нотатках →'
+                                  : 'Відкрити у Капсулі часу →'}
+                            </span>
+                          </button>
+                        </div>
                       )}
                     </article>
                   );

@@ -614,6 +614,7 @@ export default function App() {
     isCompleteProfileOpen ||
     isProfileOpen ||
     isStreakOpen ||
+    streakCelebrationDay !== null ||
     isWeeklyAnalyticsOpen ||
     isNotesListOpen ||
     isLifeCalendarOpen ||
@@ -1295,6 +1296,7 @@ export default function App() {
       {!isProfileOpen &&
         !isSettingsOpen &&
         !isStreakOpen &&
+        streakCelebrationDay === null &&
         !isWeeklyAnalyticsOpen &&
         !isHistoryOpen &&
         !isStartupCalcOpen &&
@@ -1396,7 +1398,21 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {isHistoryOpen && <HistoryAlbumModal onClose={() => setIsHistoryOpen(false)} />}
+        {isHistoryOpen && (
+          <HistoryAlbumModal
+            onClose={() => setIsHistoryOpen(false)}
+            onOpenSource={(source) => {
+              setIsHistoryOpen(false);
+              if (source === 'challenge') {
+                setActiveTab('missions');
+              } else if (source === 'note') {
+                setIsNotesListOpen(true);
+              } else if (source === 'capsule') {
+                setIsTimeCapsuleOpen(true);
+              }
+            }}
+          />
+        )}
       </AnimatePresence>
 
       <AnimatePresence>

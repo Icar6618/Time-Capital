@@ -118,27 +118,11 @@ export function RecipeVaultModal({
     return () => window.removeEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
   }, []);
 
-  const GENERATED_RECIPE_IDS = new Set([
-    'proj_rec_001',
-    'proj_rec_002',
-    'proj_rec_003',
-    'proj_rec_004',
-    'proj_rec_005',
-    'proj_rec_006',
-    'proj_rec_007',
-    'proj_rec_008',
-    'proj_rec_009',
-    'proj_rec_010',
-    'proj_rec_011',
-    'proj_rec_012',
-    'proj_rec_013',
-    'proj_rec_015'
-  ]);
   const localizedOfficialRecipes = useMemo(
     () =>
       OFFICIAL_RECIPES.map((r) => {
         const loc = localizeRecipe(r, appLang);
-        if (!loc.image && GENERATED_RECIPE_IDS.has(r.id)) {
+        if (!loc.image && r.id.startsWith('proj_rec_')) {
           return { ...loc, image: `./recipes/${r.id}.jpg` };
         }
         return loc;
