@@ -582,19 +582,21 @@ export function ChallengesView({
     if (source.length === 0) return;
 
     const winner = source[Math.floor(Math.random() * source.length)];
-    const totalSteps = 95;
+    const startIdx = 2;
+    const totalSteps = 60;
+    const targetIndex = startIdx + totalSteps;
     const items: LifeChallenge[] = [];
-    for (let i = 0; i < totalSteps + 5; i++) {
+    for (let i = 0; i < targetIndex + 6; i++) {
       items.push(source[Math.floor(Math.random() * source.length)]);
     }
-    const targetIndex = totalSteps;
     items[targetIndex] = winner;
 
     if (rouletteRafRef.current) cancelAnimationFrame(rouletteRafRef.current);
 
-    const DURATION_MS = 15000;
+    // 3s fast + 2s medium + 1s slow dramatic crawl onto the winning slot = 6s total
+    const DURATION_MS = 6000;
     const startTs = performance.now();
-    let lastTickIdx = 2;
+    let lastTickIdx = startIdx;
 
     const finishSpin = () => {
       if (rouletteRafRef.current) {
@@ -620,35 +622,54 @@ export function ChallengesView({
 
     setRouletteState({
       items,
-      centerIndex: 2,
+      centerIndex: startIdx,
       winner,
       done: false,
-      secondsLeft: 15
+      secondsLeft: 6
     });
 
     const tick = (now: number) => {
       const elapsed = now - startTs;
       const t = Math.min(1, elapsed / DURATION_MS);
-      // Smooth cubic ease-out over 30 seconds
-      const eased = 1 - Math.pow(1 - t, 3);
-      const currentIdx = Math.min(targetIndex, Math.floor(2 + eased * (targetIndex - 2)));
+
+      // Piecewise smooth 3-phase spin:
+      // 0..3s (t: 0..0.5): fast spin (0 -> 44 steps)
+      // 3..5s (t: 0.5..0.8333): medium deceleration (44 -> 58.65 steps)
+      // 5..6s (t: 0.8333..1): slow dramatic crawl (58.65 -> 60.0 steps, barely tipping onto winner)
+      let progressSteps = 0;
+      if (elapsed <= 3000) {
+        const u = elapsed / 3000;
+        // Slight ramp-up then fast cruise
+        progressSteps = 44 * (u < 0.12 ? (u * u) / 0.12 : u - 0.06 + (0.06 * u));
+        progressSteps = Math.min(44, 44 * Math.pow(u, 0.92));
+      } else if (elapsed <= 5000) {
+        const u = (elapsed - 3000) / 2000;
+        // Smooth medium ease-out from 44 to 58.65
+        const easedMed = 1 - Math.pow(1 - u, 2.15);
+        progressSteps = 44 + 14.65 * easedMed;
+      } else {
+        const u = Math.min(1, (elapsed - 5000) / 1000);
+        // Ultra-slow edge-of-seat crawl over the final 1.35 slots
+        const easedSlow = 1 - Math.pow(1 - u, 3.6);
+        progressSteps = 58.65 + 1.35 * easedSlow;
+      }
+
+      const currentPos = Math.min(targetIndex, startIdx + progressSteps);
+      const roundedIdx = Math.round(currentPos);
       const secLeft = Math.max(0, Math.ceil((DURATION_MS - elapsed) / 1000));
 
-      if (currentIdx !== lastTickIdx) {
-        lastTickIdx = currentIdx;
+      if (roundedIdx !== lastTickIdx) {
+        lastTickIdx = roundedIdx;
         playAppSound('tap');
-        setRouletteState({
-          items,
-          centerIndex: currentIdx,
-          winner,
-          done: false,
-          secondsLeft: secLeft
-        });
-      } else {
-        setRouletteState((prev) =>
-          prev && prev.secondsLeft !== secLeft ? { ...prev, secondsLeft: secLeft } : prev
-        );
       }
+
+      setRouletteState({
+        items,
+        centerIndex: currentPos,
+        winner,
+        done: false,
+        secondsLeft: secLeft
+      });
 
       if (t >= 1) {
         finishSpin();
@@ -1795,23 +1816,25 @@ export function ChallengesView({
       {/* Floating Scroll-to-Top button */}
       <AnimatePresence>
         {showScrollTop && (
-          <motion.button
-            type="button"
-            initial={{ opacity: 0, scale: 0.85, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.85, y: 12 }}
-            transition={{ duration: 0.18 }}
-            onClick={() => {
-              topAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            aria-label="Повернутись нагору"
-            className="fixed bottom-24 right-4 z-40 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#120b24]/75 text-white/90 shadow-[0_8px_24px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl transition-colors hover:border-purple-400/45 hover:bg-[#1a1033]/85 active:scale-95"
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="18 15 12 9 6 15" />
-            </svg>
-          </motion.button>
+          <div className="pointer-events-none fixed bottom-24 left-1/2 z-40 flex w-full max-w-[412px] -translate-x-1/2 justify-end px-4">
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, scale: 0.85, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.85, y: 12 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => {
+                topAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              aria-label="Повернутись нагору"
+              className="pointer-events-auto flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#120b24]/75 text-white/90 shadow-[0_8px_24px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl transition-colors hover:border-purple-400/45 hover:bg-[#1a1033]/85 active:scale-95"
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="18 15 12 9 6 15" />
+              </svg>
+            </motion.button>
+          </div>
         )}
       </AnimatePresence>
         </>
@@ -1838,33 +1861,78 @@ export function ChallengesView({
               </p>
             </div>
 
-            {/* 5 Slots: 2 gray above, 1 bright white center, 2 gray below */}
-            <div className="relative w-full space-y-2 py-2">
-              {[-2, -1, 0, 1, 2].map((offset) => {
-                const idx = Math.max(
-                  0,
-                  Math.min(rouletteState.items.length - 1, rouletteState.centerIndex + offset)
-                );
-                const item = rouletteState.items[idx];
-                const isCenter = offset === 0;
-                const isNear = Math.abs(offset) === 1;
+            {/* 5-Slot Smooth Continuous Vertical Drum */}
+            <div
+              className="relative w-full overflow-hidden rounded-3xl"
+              style={{ height: 330 }}
+            >
+              {/* Fixed Center Highlight Frame */}
+              <div
+                className={`pointer-events-none absolute inset-x-0 z-10 rounded-3xl transition-all duration-300 ${
+                  rouletteState.done
+                    ? 'border-2 border-purple-300 bg-gradient-to-r from-[#7c3aed]/35 via-[#9333ea]/30 to-[#6d28d9]/35 shadow-[0_0_38px_rgba(168,85,247,0.75)]'
+                    : 'border border-purple-300/45 bg-white/[0.07] shadow-[0_0_28px_rgba(168,85,247,0.35)]'
+                }`}
+                style={{ top: 132, height: 66 }}
+              />
+
+              {/* Top & Bottom Fade Masks */}
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-24 bg-gradient-to-b from-[#06030d] via-[#06030d]/70 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-[#06030d] via-[#06030d]/70 to-transparent" />
+
+              {/* Gliding Drum Strip (only render visible window around centerIndex for 60fps) */}
+              {(() => {
+                const SLOT_H = 66;
+                const pos = rouletteState.centerIndex;
+                const baseIdx = Math.floor(pos);
+                const frac = pos - baseIdx;
+                const offsets = [-3, -2, -1, 0, 1, 2, 3];
                 return (
                   <div
-                    key={`${offset}-${idx}`}
-                    className={`flex items-center justify-center rounded-2xl px-4 text-center transition-all duration-75 ${
-                      isCenter
-                        ? rouletteState.done
-                          ? 'min-h-[68px] border-2 border-purple-300 bg-gradient-to-r from-[#7c3aed]/45 via-[#9333ea]/40 to-[#6d28d9]/45 py-3.5 text-[1rem] font-black text-white shadow-[0_0_36px_rgba(168,85,247,0.75)]'
-                          : 'min-h-[64px] border border-white/40 bg-white/[0.10] py-3 text-[0.96rem] font-black text-white shadow-[0_0_24px_rgba(168,85,247,0.4)]'
-                        : isNear
-                          ? 'min-h-[46px] border border-white/[0.06] bg-white/[0.03] py-2 text-[0.8rem] font-semibold text-white/45'
-                          : 'min-h-[40px] border border-white/[0.03] bg-white/[0.015] py-1.5 text-[0.72rem] font-medium text-white/22'
-                    }`}
+                    className="absolute inset-x-0 will-change-transform"
+                    style={{
+                      transform: `translate3d(0, ${(2 - frac) * SLOT_H}px, 0)`
+                    }}
                   >
-                    <span className="line-clamp-2 leading-snug">{item?.title}</span>
+                    {offsets.map((offset) => {
+                      const idx = baseIdx + offset;
+                      const item =
+                        rouletteState.items[
+                          Math.max(0, Math.min(rouletteState.items.length - 1, idx))
+                        ];
+                      const dist = Math.abs(offset - frac);
+                      const opacity = Math.max(0.14, 1 - dist * 0.36);
+                      const scale = Math.max(0.86, 1 - dist * 0.06);
+                      const isWinnerCenter = dist < 0.48;
+                      return (
+                        <div
+                          key={offset}
+                          className="flex items-center justify-center px-4 text-center"
+                          style={{
+                            position: 'absolute',
+                            left: 0,
+                            right: 0,
+                            top: offset * SLOT_H,
+                            height: SLOT_H,
+                            opacity,
+                            transform: `scale(${scale})`
+                          }}
+                        >
+                          <div
+                            className={`flex h-[56px] w-full items-center justify-center rounded-2xl px-4 ${
+                              isWinnerCenter
+                                ? 'text-[0.96rem] font-black text-white'
+                                : 'border border-white/[0.04] bg-white/[0.02] text-[0.8rem] font-semibold text-white/60'
+                            }`}
+                          >
+                            <span className="line-clamp-2 leading-snug">{item?.title}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 );
-              })}
+              })()}
             </div>
 
             {!rouletteState.done && (

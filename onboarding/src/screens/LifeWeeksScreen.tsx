@@ -83,16 +83,26 @@ export function LifeWeeksScreen({
         100
       : 100;
 
-  // Larger, clearer squares (36 cols) filling the stretched card down to the CTA button
+  // Scale visible squares proportionally to remaining weeks so dragging the slider
+  // visibly adds/removes squares in real time (up to 36 * 12 = 432 cells at max lifespan)
   const gridCells = useMemo(() => {
-    const maxCells = Math.min(stats.totalSpanWeeks, 36 * 12);
+    const MAX_GRID_CELLS = 36 * 12;
+    const maxPossibleWeeks = Math.max(
+      52,
+      (MAX_LIFE_EXPECTANCY_YEARS - stats.currentAge) * 52
+    );
+    const fillRatio = Math.max(0, Math.min(1, stats.remainingWeeks / maxPossibleWeeks));
+    const maxCells = Math.max(
+      12,
+      Math.min(stats.remainingWeeks, Math.round(fillRatio * MAX_GRID_CELLS))
+    );
     const ratio = stats.totalSpanWeeks / Math.max(1, maxCells);
     const activeCellIdx = Math.min(
       maxCells - 1,
       Math.floor(stats.elapsedWeeksInSpan / Math.max(1, ratio))
     );
     return { maxCells, activeCellIdx };
-  }, [stats.totalSpanWeeks, stats.elapsedWeeksInSpan]);
+  }, [stats.remainingWeeks, stats.currentAge, stats.totalSpanWeeks, stats.elapsedWeeksInSpan]);
 
   return (
     <motion.section

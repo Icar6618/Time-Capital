@@ -16,6 +16,11 @@ import {
   importAllTc3BackupJson
 } from '../utils/mediaDb';
 import {
+  requestNativeNotificationPermission,
+  sendTestNotification,
+  syncNotificationSchedule,
+} from '../utils/nativeNotifications';
+import {
   CLICK_SOUND_OPTIONS,
   getUserPrefs,
   playAppSound,
@@ -31,6 +36,16 @@ import {
   verifyBiometricPrompt,
   type AppLockConfig
 } from '../utils/appSecurity';
+import {
+  compressBackgroundImage,
+  getPresetBackgroundStyle,
+  getThemeMeta,
+  readAppThemeSettings,
+  saveAppThemeSettings,
+  THEME_PALETTES,
+  type AppBgPreset,
+  type AppThemeSettings
+} from '../utils/appTheme';
 
 interface SettingsModalProps {
   avatarUrl?: string | null;
@@ -321,6 +336,14 @@ export function SettingsModal({
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isLinkedOpen, setIsLinkedOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [isThemeOpen, setIsThemeOpen] = useState(false);
+  const [appTheme, setAppTheme] = useState<AppThemeSettings>(() => readAppThemeSettings());
+  const [isUploadingBg, setIsUploadingBg] = useState(false);
+
+  const updateTheme = (next: AppThemeSettings) => {
+    setAppTheme(next);
+    saveAppThemeSettings(next);
+  };
   const [appLockConfig, setAppLockConfig] = useState<AppLockConfig>(() => readAppLockConfig());
   const [pinModalMode, setPinModalMode] = useState<null | 'setup' | 'change'>(null);
   const [pinDraft1, setPinDraft1] = useState('');
@@ -414,6 +437,8 @@ export function SettingsModal({
     }
   });
 
+  const [testNotifSent, setTestNotifSent] = useState(false);
+
   const updateNotifPrefs = (updater: (prev: DetailedNotifPrefs) => DetailedNotifPrefs) => {
     setNotifPrefs((prev) => {
       const next = updater(prev);
@@ -422,6 +447,7 @@ export function SettingsModal({
       } catch {
         // ignore
       }
+      syncNotificationSchedule(next);
       playAppSound('tap');
       triggerHaptic('light');
       return next;
@@ -435,8 +461,8 @@ export function SettingsModal({
     updateNotifPrefs((prev) => {
       const curr = prev[key];
       const nextVal = !curr[channel];
-      if (channel === 'push' && nextVal && typeof Notification !== 'undefined' && Notification.permission === 'default') {
-        Notification.requestPermission().catch(() => {});
+      if (channel === 'push' && nextVal) {
+        requestNativeNotificationPermission();
       }
       return { ...prev, [key]: { ...curr, [channel]: nextVal } };
     });
@@ -481,7 +507,21 @@ export function SettingsModal({
       <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {/* Header */}
-      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/10 px-5 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
+      <header
+        className={`relative z-10 flex shrink-0 items-center justify-between border-b border-white/10 px-5 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)] transition-opacity duration-150 ${
+          isParamsOpen ||
+          isProfileEditOpen ||
+          isBackupOpen ||
+          isLanguageOpen ||
+          isBottomNavOpen ||
+          isNotificationsOpen ||
+          isLinkedOpen ||
+          isPrivacyOpen ||
+          isPlansOpen
+            ? 'pointer-events-none opacity-0'
+            : 'opacity-100'
+        }`}
+      >
         <span className="w-14" />
         <h1 className="text-[1.02rem] font-extrabold tracking-tight text-white">
           {t.settingsTitle}
@@ -496,7 +536,21 @@ export function SettingsModal({
       </header>
 
       {/* Sections */}
-      <div className="relative z-10 flex-1 space-y-5 overflow-y-auto px-4 pb-8 pt-4">
+      <div
+        className={`relative z-10 flex-1 space-y-5 overflow-y-auto px-4 pb-8 pt-4 transition-opacity duration-150 ${
+          isParamsOpen ||
+          isProfileEditOpen ||
+          isBackupOpen ||
+          isLanguageOpen ||
+          isBottomNavOpen ||
+          isNotificationsOpen ||
+          isLinkedOpen ||
+          isPrivacyOpen ||
+          isPlansOpen
+            ? 'pointer-events-none opacity-0'
+            : 'opacity-100'
+        }`}
+      >
         {/* Обліковий запис */}
         <div className="space-y-2">
           <h2 className="px-1 text-[0.76rem] font-extrabold uppercase tracking-wider text-white/60">
@@ -513,6 +567,7 @@ export function SettingsModal({
                   if (label === 'Синхронізація та бекап') setIsBackupOpen(true);
                   if (label === 'Мова / Language') setIsLanguageOpen(true);
                   if (label === 'Нижня панель') setIsBottomNavOpen(true);
+                  if (label === 'Тема та фон') setIsThemeOpen(true);
                   if (label === 'Сповіщення') setIsNotificationsOpen(true);
                   if (label === "Зв'язані облікові записи") setIsLinkedOpen(true);
                   if (label === 'Налаштування конфіденційності') setIsPrivacyOpen(true);
@@ -532,6 +587,10 @@ export function SettingsModal({
                             ? currentLang === 'uk'
                               ? 'Нижня панель'
                               : 'Bottom Bar'
+                          : label === 'Тема та фон'
+                            ? currentLang === 'uk'
+                              ? 'Тема та фон'
+                              : 'Theme & Background'
                           : label === 'Сповіщення'
                             ? t.setNotifications
                             : label === "Зв'язані облікові записи"
@@ -544,6 +603,17 @@ export function SettingsModal({
                   {label === 'Мова / Language' && (
                     <span className="text-[0.74rem] font-bold text-purple-200/80">
                       {getLanguageMeta(currentLang).flag} {getLanguageMeta(currentLang).nativeName}
+                    </span>
+                  )}
+                  {label === 'Тема та фон' && (
+                    <span className="flex items-center gap-1.5 text-[0.74rem] font-bold text-white/70">
+                      <span
+                        className="inline-block h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: getThemeMeta(appTheme.themeId).accent }}
+                      />
+                      {currentLang === 'uk'
+                        ? getThemeMeta(appTheme.themeId).nameUk
+                        : getThemeMeta(appTheme.themeId).nameEn}
                     </span>
                   )}
                   <ChevronRight />
@@ -595,6 +665,10 @@ export function SettingsModal({
                             ? currentLang === 'uk'
                               ? 'Нижня панель'
                               : 'Bottom Bar'
+                          : label === 'Тема та фон'
+                            ? currentLang === 'uk'
+                              ? 'Тема та фон'
+                              : 'Theme & Background'
                           : label === 'Сповіщення'
                             ? t.setNotifications
                             : label === "Зв'язані облікові записи"
@@ -607,6 +681,17 @@ export function SettingsModal({
                   {label === 'Мова / Language' && (
                     <span className="text-[0.74rem] font-bold text-purple-200/80">
                       {getLanguageMeta(currentLang).flag} {getLanguageMeta(currentLang).nativeName}
+                    </span>
+                  )}
+                  {label === 'Тема та фон' && (
+                    <span className="flex items-center gap-1.5 text-[0.74rem] font-bold text-white/70">
+                      <span
+                        className="inline-block h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: getThemeMeta(appTheme.themeId).accent }}
+                      />
+                      {currentLang === 'uk'
+                        ? getThemeMeta(appTheme.themeId).nameUk
+                        : getThemeMeta(appTheme.themeId).nameEn}
                     </span>
                   )}
                   <ChevronRight />
@@ -757,6 +842,271 @@ export function SettingsModal({
                     />
                   </span>
                 </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Тема та фон */}
+      <AnimatePresence>
+        {isThemeOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+          >
+            <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
+              <BackChevronButton onClick={() => setIsThemeOpen(false)} />
+              <h1 className="truncate text-center text-[1rem] font-extrabold tracking-tight text-white">
+                {currentLang === 'uk' ? 'Тема та фон' : 'Theme & Background'}
+              </h1>
+              <span className="w-9 shrink-0" />
+            </header>
+
+            <div className="relative z-10 flex-1 space-y-5 overflow-y-auto px-4 pb-10 pt-4">
+              {/* Live Preview Card */}
+              <div className="relative h-36 w-full overflow-hidden rounded-3xl border border-white/15 shadow-lg">
+                {appTheme.bgPreset === 'custom' && appTheme.customImage ? (
+                  <>
+                    <img
+                      src={appTheme.customImage}
+                      alt="Background preview"
+                      className="h-full w-full object-cover"
+                      style={{ filter: `blur(${appTheme.customBlur}px)` }}
+                    />
+                    <div
+                      className="absolute inset-0 bg-black"
+                      style={{ opacity: appTheme.customDim / 100 }}
+                    />
+                  </>
+                ) : (
+                  <div
+                    className="h-full w-full"
+                    style={getPresetBackgroundStyle(appTheme.bgPreset, appTheme.themeId)}
+                  />
+                )}
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
+                  <span
+                    className="rounded-full border px-3 py-1 text-[0.68rem] font-black uppercase tracking-widest text-white shadow-md"
+                    style={{
+                      borderColor: getThemeMeta(appTheme.themeId).accent,
+                      backgroundColor: 'rgba(0,0,0,0.45)'
+                    }}
+                  >
+                    {getThemeMeta(appTheme.themeId).emoji}{' '}
+                    {currentLang === 'uk'
+                      ? getThemeMeta(appTheme.themeId).nameUk
+                      : getThemeMeta(appTheme.themeId).nameEn}
+                  </span>
+                  <p className="mt-2 text-[0.76rem] font-semibold text-white/80">
+                    {currentLang === 'uk' ? 'Попередній перегляд теми' : 'Live Theme Preview'}
+                  </p>
+                </div>
+              </div>
+
+              {/* 5 Color Themes */}
+              <div className="space-y-2">
+                <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-wider text-white/60">
+                  🎨 {currentLang === 'uk' ? 'Кольорова тема' : 'Color Theme'}
+                </h2>
+                <div className="space-y-2">
+                  {THEME_PALETTES.map((palette) => {
+                    const active = appTheme.themeId === palette.id;
+                    return (
+                      <button
+                        key={palette.id}
+                        type="button"
+                        onClick={() => updateTheme({ ...appTheme, themeId: palette.id })}
+                        className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition-all"
+                        style={{
+                          borderColor: active ? palette.accent : 'rgba(255,255,255,0.1)',
+                          backgroundColor: active ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.025)',
+                          boxShadow: active ? `0 0 22px ${palette.accent}40` : 'none'
+                        }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-lg"
+                            style={{
+                              borderColor: `${palette.accent}88`,
+                              backgroundColor: `${palette.accent}25`
+                            }}
+                          >
+                            {palette.emoji}
+                          </span>
+                          <div>
+                            <p className="text-[0.88rem] font-extrabold text-white">
+                              {currentLang === 'uk' ? palette.nameUk : palette.nameEn}
+                            </p>
+                            <p className="text-[0.72rem] text-white/55">
+                              {currentLang === 'uk' ? palette.descUk : palette.descEn}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[0.68rem] font-black"
+                          style={{
+                            borderColor: active ? palette.accent : 'rgba(255,255,255,0.2)',
+                            backgroundColor: active ? palette.accent : 'transparent',
+                            color: '#fff'
+                          }}
+                        >
+                          {active ? '✓' : ''}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Background Pattern Presets */}
+              <div className="space-y-2">
+                <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-wider text-white/60">
+                  🌌 {currentLang === 'uk' ? 'Стиль фону' : 'Background Style'}
+                </h2>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      { id: 'default', labelUk: 'Градієнт', labelEn: 'Gradient' },
+                      { id: 'chrono-nebula', labelUk: 'Точки', labelEn: 'Dot Matrix' },
+                      { id: 'neuro-matrix', labelUk: 'Ромби', labelEn: 'Diamonds' },
+                      { id: 'cyber-grid', labelUk: 'Сітка', labelEn: 'Cyber Grid' }
+                    ] as { id: AppBgPreset; labelUk: string; labelEn: string }[]
+                  ).map((preset) => {
+                    const active = appTheme.bgPreset === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => updateTheme({ ...appTheme, bgPreset: preset.id })}
+                        className="relative h-20 cursor-pointer overflow-hidden rounded-2xl border text-left transition-all"
+                        style={{
+                          ...getPresetBackgroundStyle(preset.id, appTheme.themeId),
+                          borderColor: active
+                            ? getThemeMeta(appTheme.themeId).accent
+                            : 'rgba(255,255,255,0.12)'
+                        }}
+                      >
+                        <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/55 px-3 py-1.5 backdrop-blur-sm">
+                          <span className="text-[0.74rem] font-extrabold text-white">
+                            {currentLang === 'uk' ? preset.labelUk : preset.labelEn}
+                          </span>
+                          {active && (
+                            <span className="text-[0.7rem] font-black text-emerald-300">✓</span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Custom Background Image Upload */}
+              <div className="tc-card space-y-3 p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-[0.78rem] font-extrabold text-white">
+                    🖼️ {currentLang === 'uk' ? 'Власне фото на фон' : 'Custom Background Photo'}
+                  </p>
+                  {appTheme.customImage && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateTheme({
+                          ...appTheme,
+                          customImage: null,
+                          bgPreset: appTheme.bgPreset === 'custom' ? 'default' : appTheme.bgPreset
+                        })
+                      }
+                      className="cursor-pointer text-[0.7rem] font-bold text-rose-400 hover:text-rose-300"
+                    >
+                      {currentLang === 'uk' ? 'Видалити' : 'Remove'}
+                    </button>
+                  )}
+                </div>
+
+                <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-purple-400/45 bg-purple-500/10 py-3 text-[0.78rem] font-extrabold text-purple-200 transition-colors hover:bg-purple-500/20">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setIsUploadingBg(true);
+                      const dataUrl = await compressBackgroundImage(file);
+                      setIsUploadingBg(false);
+                      if (dataUrl) {
+                        updateTheme({
+                          ...appTheme,
+                          customImage: dataUrl,
+                          bgPreset: 'custom'
+                        });
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                  <span>
+                    {isUploadingBg
+                      ? currentLang === 'uk'
+                        ? 'Обробка фото...'
+                        : 'Processing photo...'
+                      : appTheme.customImage
+                        ? currentLang === 'uk'
+                          ? '📷 Замінити фото фону'
+                          : '📷 Replace Background Photo'
+                        : currentLang === 'uk'
+                          ? '📷 Завантажити фото з галереї'
+                          : '📷 Upload Photo from Gallery'}
+                  </span>
+                </label>
+
+                {appTheme.customImage && (
+                  <div className="space-y-3 pt-1">
+                    <label className="block space-y-1">
+                      <div className="flex justify-between text-[0.72rem] font-bold text-white/70">
+                        <span>{currentLang === 'uk' ? 'Розмиття' : 'Blur'}</span>
+                        <span>{appTheme.customBlur}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={20}
+                        value={appTheme.customBlur}
+                        onChange={(e) =>
+                          updateTheme({
+                            ...appTheme,
+                            bgPreset: 'custom',
+                            customBlur: Number(e.target.value)
+                          })
+                        }
+                        className="w-full accent-purple-500"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <div className="flex justify-between text-[0.72rem] font-bold text-white/70">
+                        <span>{currentLang === 'uk' ? 'Затемнення' : 'Dimming'}</span>
+                        <span>{appTheme.customDim}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={85}
+                        value={appTheme.customDim}
+                        onChange={(e) =>
+                          updateTheme({
+                            ...appTheme,
+                            bgPreset: 'custom',
+                            customDim: Number(e.target.value)
+                          })
+                        }
+                        className="w-full accent-purple-500"
+                      />
+                    </label>
+                  </div>
+                )}
               </div>
             </div>
           </motion.div>
@@ -1424,6 +1774,22 @@ export function SettingsModal({
                       />
                     </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sendTestNotification();
+                      playAppSound('success');
+                      triggerHaptic('medium');
+                      setTestNotifSent(true);
+                      window.setTimeout(() => setTestNotifSent(false), 4000);
+                    }}
+                    className="mt-4 w-full rounded-2xl border border-[#a78bfa]/40 bg-gradient-to-r from-[#7c3aed]/30 to-[#6d28d9]/30 px-4 py-3.5 text-[0.86rem] font-extrabold text-white transition active:scale-[0.98]"
+                  >
+                    {testNotifSent
+                      ? '✅ Сповіщення заплановано — прийде за 3 сек!'
+                      : '🔔 Тестове Android-сповіщення (3 сек)'}
+                  </button>
                 </>
               ) : notifSubScreen === 'friends' ? (
                 <div className="tc-card divide-y divide-white/8 overflow-hidden">

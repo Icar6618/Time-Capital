@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { playAppSound, triggerHaptic } from '../../../src/utils/userPrefs';
 
 interface FirstTaskScreenProps {
@@ -43,6 +43,27 @@ export function FirstTaskScreen({ onCompleteTask }: FirstTaskScreenProps) {
   });
   const [category, setCategory] = useState('Проєкти');
   const [reminderMin, setReminderMin] = useState(5);
+  const [timePickerTarget, setTimePickerTarget] = useState<null | 'start' | 'end'>(null);
+  const [pickerHour, setPickerHour] = useState(9);
+  const [pickerMin, setPickerMin] = useState(0);
+
+  const openTimePicker = (target: 'start' | 'end') => {
+    const val = target === 'start' ? startTime : endTime;
+    const [h, m] = val.split(':').map(Number);
+    setPickerHour(Number.isFinite(h) ? h : 9);
+    setPickerMin(Number.isFinite(m) ? m : 0);
+    setTimePickerTarget(target);
+  };
+
+  const applyPickedTime = () => {
+    const formatted = `${String(pickerHour).padStart(2, '0')}:${String(pickerMin).padStart(2, '0')}`;
+    if (timePickerTarget === 'start') {
+      setStartTime(formatted);
+    } else if (timePickerTarget === 'end') {
+      setEndTime(formatted);
+    }
+    setTimePickerTarget(null);
+  };
   const [isDone, setIsDone] = useState(false);
 
   const finalIcon = customIcon.trim() || icon;
@@ -234,24 +255,28 @@ export function FirstTaskScreen({ onCompleteTask }: FirstTaskScreenProps) {
             Час
           </span>
           <div className="grid grid-cols-2 gap-2.5">
-            <label className="space-y-1">
+            <div className="space-y-1">
               <span className="block text-[0.66rem] font-bold text-white/50">Початок</span>
-              <input
-                type="time"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="w-full rounded-xl border border-white/12 bg-black/45 px-3 py-2 font-mono text-[0.86rem] font-bold text-white focus:border-purple-400/60 focus:outline-none"
-              />
-            </label>
-            <label className="space-y-1">
+              <button
+                type="button"
+                onClick={() => openTimePicker('start')}
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-white/12 bg-black/45 px-3 py-2.5 font-mono text-[0.9rem] font-bold text-white transition-colors hover:border-purple-400/60"
+              >
+                <span>{startTime}</span>
+                <span className="text-[0.72rem] text-purple-300/80">🕒</span>
+              </button>
+            </div>
+            <div className="space-y-1">
               <span className="block text-[0.66rem] font-bold text-white/50">Кінець</span>
-              <input
-                type="time"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                className="w-full rounded-xl border border-white/12 bg-black/45 px-3 py-2 font-mono text-[0.86rem] font-bold text-purple-200 focus:border-purple-400/60 focus:outline-none"
-              />
-            </label>
+              <button
+                type="button"
+                onClick={() => openTimePicker('end')}
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-white/12 bg-black/45 px-3 py-2.5 font-mono text-[0.9rem] font-bold text-purple-200 transition-colors hover:border-purple-400/60"
+              >
+                <span>{endTime}</span>
+                <span className="text-[0.72rem] text-purple-300/80">🕒</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -316,6 +341,119 @@ export function FirstTaskScreen({ onCompleteTask }: FirstTaskScreenProps) {
       >
         Створити завдання
       </button>
+
+      {/* Custom Dark-Purple Time Picker Modal */}
+      <AnimatePresence>
+        {timePickerTarget && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setTimePickerTarget(null)}
+            className="fixed inset-0 z-[120] mx-auto flex max-w-[430px] items-center justify-center bg-black/80 px-5 backdrop-blur-md"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 8 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="tc-card w-full max-w-sm space-y-4 border border-purple-400/30 bg-[#120824] p-5 shadow-[0_0_50px_rgba(139,92,246,0.3)]"
+            >
+              <div className="text-center">
+                <p className="text-[0.68rem] font-extrabold uppercase tracking-[0.2em] text-purple-300/80">
+                  {timePickerTarget === 'start' ? 'Час початку' : 'Час завершення'}
+                </p>
+                <div className="mt-2 flex items-center justify-center gap-3">
+                  {/* Hour Stepper */}
+                  <div className="flex flex-col items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPickerHour((h) => (h + 1) % 24)}
+                      className="flex h-9 w-16 cursor-pointer items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-lg font-black text-purple-200 hover:bg-purple-500/25"
+                    >
+                      ▲
+                    </button>
+                    <div className="flex h-16 w-20 items-center justify-center rounded-2xl border border-purple-400/45 bg-purple-600/20 font-mono text-[2rem] font-black text-white shadow-[0_0_24px_rgba(168,85,247,0.35)]">
+                      {String(pickerHour).padStart(2, '0')}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPickerHour((h) => (h + 23) % 24)}
+                      className="flex h-9 w-16 cursor-pointer items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-lg font-black text-purple-200 hover:bg-purple-500/25"
+                    >
+                      ▼
+                    </button>
+                  </div>
+
+                  <span className="font-mono text-[2rem] font-black text-purple-300">:</span>
+
+                  {/* Minute Stepper */}
+                  <div className="flex flex-col items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPickerMin((m) => (m + 1) % 60)}
+                      className="flex h-9 w-16 cursor-pointer items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-lg font-black text-purple-200 hover:bg-purple-500/25"
+                    >
+                      ▲
+                    </button>
+                    <div className="flex h-16 w-20 items-center justify-center rounded-2xl border border-purple-400/45 bg-purple-600/20 font-mono text-[2rem] font-black text-white shadow-[0_0_24px_rgba(168,85,247,0.35)]">
+                      {String(pickerMin).padStart(2, '0')}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPickerMin((m) => (m + 59) % 60)}
+                      className="flex h-9 w-16 cursor-pointer items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-lg font-black text-purple-200 hover:bg-purple-500/25"
+                    >
+                      ▼
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick Minute Chips */}
+              <div className="space-y-1.5">
+                <p className="text-center text-[0.65rem] font-bold uppercase tracking-wider text-white/45">
+                  Швидкі хвилини
+                </p>
+                <div className="grid grid-cols-4 gap-2">
+                  {[0, 15, 30, 45].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setPickerMin(m)}
+                      className={`cursor-pointer rounded-xl border py-1.5 font-mono text-[0.78rem] font-extrabold transition-colors ${
+                        pickerMin === m
+                          ? 'border-purple-400/70 bg-purple-500/30 text-white'
+                          : 'border-white/10 bg-white/[0.04] text-white/65 hover:text-white'
+                      }`}
+                    >
+                      :{String(m).padStart(2, '0')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setTimePickerTarget(null)}
+                  className="flex-1 cursor-pointer rounded-full border border-white/15 bg-white/[0.06] py-2.5 text-[0.78rem] font-bold text-white/85"
+                >
+                  Скасувати
+                </button>
+                <button
+                  type="button"
+                  onClick={applyPickedTime}
+                  className="flex-1 cursor-pointer rounded-full border border-purple-300/40 bg-gradient-to-b from-[#9d6bff] to-[#6d28d9] py-2.5 text-[0.78rem] font-extrabold text-white shadow-[0_6px_22px_rgba(124,58,237,0.45)] transition-transform active:scale-95"
+                >
+                  Установити
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

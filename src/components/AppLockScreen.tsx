@@ -59,20 +59,32 @@ export function AppLockScreen({
     } else {
       setErrorMsg(
         isUk
-          ? 'Біометрію скасовано. Введіть PIN-код.'
-          : 'Biometric cancelled. Please enter your PIN.'
+          ? 'Біометрія недоступна або скасована. Введіть PIN-код.'
+          : 'Biometrics unavailable or cancelled. Please enter your PIN.'
       );
     }
   };
 
-  // Auto-trigger biometric once on mount if enabled
+  // Only auto-trigger biometric if real platform WebAuthn is actually available
   useEffect(() => {
-    if (config.biometricEnabled) {
-      const t = window.setTimeout(() => {
-        void handleBiometric();
-      }, 260);
-      return () => window.clearTimeout(t);
-    }
+    if (!config.biometricEnabled) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        if (
+          typeof window !== 'undefined' &&
+          typeof window.PublicKeyCredential !== 'undefined' &&
+          (await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())
+        ) {
+          if (!cancelled) void handleBiometric();
+        }
+      } catch {
+        // stay locked and wait for PIN
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -131,8 +143,8 @@ export function AppLockScreen({
 
       {/* Top Branding */}
       <div className="relative z-10 flex flex-col items-center gap-3 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-3xl border border-purple-400/35 bg-purple-500/15 text-3xl shadow-[0_0_32px_rgba(139,92,246,0.3)]">
-          🛡️
+        <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-3xl border border-purple-400/35 bg-[#0f0e17] shadow-[0_0_32px_rgba(139,92,246,0.35)]">
+          <img src="./logo.png" alt="TIME CAPITAL" className="h-full w-full object-cover" />
         </div>
         <div>
           <p className="text-[0.68rem] font-black uppercase tracking-[0.24em] text-purple-300/80">

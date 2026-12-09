@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { NoteTagItem, QuickNoteItem } from './QuickNoteModal';
+import { playAppSound, triggerHaptic } from '../utils/userPrefs';
+import { incrementTieredBadge } from '../data/tieredAchievements';
 
 export interface QuickTodoTask {
   id: string;
@@ -581,7 +583,7 @@ export function NotesListModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[72] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+            className="fixed inset-0 z-[160] mx-auto flex max-w-[412px] flex-col !bg-[#0a0516]/92 text-white backdrop-blur-2xl"
           >
             <div className="pointer-events-none absolute left-1/2 top-12 h-60 w-60 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -602,8 +604,7 @@ export function NotesListModal({
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
-                  <line x1="19" y1="12" x2="5" y2="12" />
-                  <polyline points="12 19 5 12 12 5" />
+                  <polyline points="15 18 9 12 15 6" />
                 </svg>
               </button>
               <h2 className="text-[1.08rem] font-extrabold tracking-tight text-white">Нотатки</h2>
@@ -838,15 +839,41 @@ export function NotesListModal({
         )}
       </AnimatePresence>
 
-      {/* Big Title */}
-      <div className="relative z-10 shrink-0 px-4 pb-2 pt-2">
+      {/* Big Title + Top Switcher (Нотатки | Швидкі задачі) */}
+      <div className="relative z-10 shrink-0 space-y-2.5 px-4 pb-2 pt-2">
         <h1 className="text-[1.72rem] font-extrabold tracking-tight text-white">
           {isSelectionMode
             ? formatSelectedLabel(selectedIds.length)
             : bottomSection === 'notes'
               ? 'Нотатки'
-              : 'Задачі'}
+              : 'Швидкі задачі'}
         </h1>
+        {!isSelectionMode && (
+          <div className="tc-card grid grid-cols-2 gap-1.5 !rounded-full p-1">
+            <button
+              type="button"
+              onClick={() => setBottomSection('notes')}
+              className={`cursor-pointer rounded-full py-2 text-[0.76rem] font-extrabold transition-all ${
+                bottomSection === 'notes'
+                  ? 'border border-purple-300/55 bg-purple-600/45 text-white shadow-[0_0_16px_rgba(139,92,246,0.4)]'
+                  : 'text-white/60 hover:text-white'
+              }`}
+            >
+              📝 Нотатки
+            </button>
+            <button
+              type="button"
+              onClick={() => setBottomSection('tasks')}
+              className={`cursor-pointer rounded-full py-2 text-[0.76rem] font-extrabold transition-all ${
+                bottomSection === 'tasks'
+                  ? 'border border-purple-300/55 bg-purple-600/45 text-white shadow-[0_0_16px_rgba(139,92,246,0.4)]'
+                  : 'text-white/60 hover:text-white'
+              }`}
+            >
+              ✅ Швидкі задачі
+            </button>
+          </div>
+        )}
       </div>
 
       {bottomSection === 'notes' ? (
@@ -1050,11 +1077,19 @@ export function NotesListModal({
           {quickTasks.map((task) => (
             <div
               key={task.id}
-              onClick={() =>
+              onClick={() => {
+                const willBeDone = !task.done;
                 onChangeQuickTasks((prev) =>
                   prev.map((t) => (t.id === task.id ? { ...t, done: !t.done } : t))
-                )
-              }
+                );
+                if (willBeDone) {
+                  playAppSound('success');
+                  triggerHaptic('success');
+                  incrementTieredBadge('productivity_machine', 1);
+                } else {
+                  playAppSound('tap');
+                }
+              }}
               className="tc-card flex cursor-pointer items-center justify-between gap-3 p-4 transition-colors hover:border-purple-400/40"
             >
               <div className="flex items-center gap-3">
@@ -1244,7 +1279,7 @@ export function NotesListModal({
           </button>
         </motion.footer>
       ) : (
-        <footer className="relative z-20 grid shrink-0 grid-cols-2 border-t border-white/10 bg-[#0d061d]/95 px-4 py-2 backdrop-blur-xl">
+        <footer className="relative z-20 grid shrink-0 grid-cols-2 bg-transparent px-4 py-2">
           <button
             type="button"
             onClick={() => setBottomSection('notes')}

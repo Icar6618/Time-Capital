@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 
 export type CurrencyCode = 'USD' | 'UAH' | 'EUR' | 'GBP' | 'PLN' | 'CHF' | 'USDT';
@@ -554,211 +554,6 @@ export function FinancialFlowModal({
           </button>
         </div>
 
-        {/* TOP: Скільки коштує твій час (at the very top of page) */}
-        <div className="tc-card space-y-3 p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h3 className="text-[1rem] font-extrabold text-white">Скільки коштує твій час</h3>
-              <p className="mt-0.5 text-[0.7rem] text-white/50">
-                Підрахунок в основній валюті: {displayCurrency} ({sym})
-              </p>
-            </div>
-            <span className="rounded-full border border-purple-400/35 bg-purple-500/20 px-2.5 py-0.5 font-mono text-[0.7rem] font-extrabold text-purple-200">
-              {displayCurrency}
-            </span>
-          </div>
-
-          <div className="space-y-2">
-            {[
-              { label: 'ЗА ГОДИНУ', meta: '160 год/міс', val: totals.perHour, dec: 2, highlight: true },
-              { label: 'НА ДЕНЬ', meta: '30.42 дні', val: totals.perDay, dec: 2, highlight: false },
-              { label: 'РОБ. ДЕНЬ', meta: '22 дні', val: totals.perWorkDay, dec: 2, highlight: false },
-              { label: 'НА ТИЖДЕНЬ', meta: '52 тижні', val: totals.perWeek, dec: 2, highlight: false },
-              { label: 'ЗА ПІВРОКУ', meta: '6 міс', val: totals.perHalfYear, dec: 0, highlight: false },
-              { label: 'ЗА РІК', meta: '12 міс', val: totals.perYear, dec: 0, highlight: false }
-            ].map((row) => (
-              <div
-                key={row.label}
-                className="flex items-center justify-between rounded-2xl border border-white/8 bg-black/35 px-3.5 py-2.5"
-              >
-                <div className="flex items-baseline gap-2.5">
-                  <span className="text-[0.68rem] font-extrabold uppercase tracking-wider text-white/65">
-                    {row.label}
-                  </span>
-                  <span className="font-mono text-[0.68rem] text-white/38">{row.meta}</span>
-                </div>
-                <span
-                  className={`font-mono text-[0.9rem] font-black ${
-                    row.val < 0
-                      ? 'text-rose-400'
-                      : row.highlight
-                        ? 'text-emerald-400'
-                        : 'text-white'
-                  }`}
-                >
-                  {formatMoney(row.val, sym, row.val === 0 ? 0 : row.dec)}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {/* Pin to Home Screen + Period Selector */}
-          <div className="space-y-2 border-t border-white/10 pt-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[0.68rem] font-extrabold uppercase tracking-wider text-purple-200/75">
-                Період для головного екрану:
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const nextEnabled = !homeWidget.enabled;
-                  syncHomeWidget({ enabled: nextEnabled });
-                  showToast(
-                    nextEnabled
-                      ? 'Блок додано на головний екран 📌'
-                      : 'Блок прибрано з головного екрану'
-                  );
-                }}
-                className={`cursor-pointer rounded-full border px-3 py-1 text-[0.7rem] font-extrabold transition-all ${
-                  homeWidget.enabled
-                    ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
-                    : 'border-purple-400/50 bg-purple-500/20 text-purple-100 hover:bg-purple-500/35'
-                }`}
-              >
-                {homeWidget.enabled ? '✓ На головному' : '📌 На головний екран'}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-4 gap-1.5">
-              {(
-                [
-                  { id: 'hour', label: 'За годину' },
-                  { id: 'day', label: 'За день' },
-                  { id: 'halfYear', label: 'Півроку' },
-                  { id: 'year', label: 'Рік' }
-                ] as { id: TimeValuePeriod; label: string }[]
-              ).map((p) => {
-                const active = homeWidget.period === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => syncHomeWidget({ period: p.id, enabled: true })}
-                    className={`cursor-pointer rounded-xl border py-1.5 text-[0.68rem] font-bold transition-all ${
-                      active
-                        ? 'border-purple-300/75 bg-gradient-to-b from-[#a855f7]/75 to-[#6d28d9]/85 text-white shadow-[0_0_12px_rgba(168,85,247,0.45)]'
-                        : 'border-white/10 bg-white/[0.04] text-white/60 hover:text-white'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Dedicated Phone Home Screen Widget Prompt (shown once user adds 2+ streams) */}
-        {streams.length >= 2 && !isWidgetPromptDismissed && (
-          <div className="rounded-[26px] border border-purple-400/45 bg-gradient-to-br from-[#2a1256]/85 via-[#170933]/90 to-[#0e0621]/95 p-4 shadow-[0_12px_32px_rgba(124,58,237,0.28)]">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-purple-300/40 bg-purple-500/25 text-base">
-                  📲
-                </span>
-                <div>
-                  <p className="text-[0.64rem] font-extrabold uppercase tracking-widest text-purple-300">
-                    Доступний віджет
-                  </p>
-                  <h3 className="text-[0.94rem] font-extrabold text-white">
-                    Додай віджет на робочий стіл
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsWidgetPromptDismissed(true)}
-                aria-label="Закрити"
-                className="cursor-pointer text-xs text-white/45 hover:text-white"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="mt-2 text-[0.74rem] leading-relaxed text-white/65">
-              Ти вже додав {streams.length} потоки — тепер можеш винести свою вартість часу як
-              віджет на робочий стіл телефону, щоб бачити ціну кожної години.
-            </p>
-
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  syncHomeWidget({ enabled: true, addedToPhoneHome: true });
-                  showToast('Віджет активовано для робочого столу 📲');
-                }}
-                className="tc-btn-primary flex-1 !px-3 !tracking-normal py-2.5 text-[0.74rem]"
-              >
-                {homeWidget.addedToPhoneHome
-                  ? '✓ Віджет додано на стіл'
-                  : '📲 Додати віджет на телефон'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Summary Card 1: АКТИВНІ ПОТОКИ */}
-        <div className="tc-card flex items-center justify-between gap-3 p-4">
-          <div className="space-y-1">
-            <p className="text-[0.68rem] font-extrabold uppercase tracking-wider text-white/55">
-              Активні потоки
-            </p>
-            <div className="flex items-baseline gap-1.5">
-              <span
-                className={`font-mono text-[1.45rem] font-black ${
-                  totals.activeNet < 0 ? 'text-rose-400' : 'text-emerald-400'
-                }`}
-              >
-                {formatMoney(totals.activeNet, sym, 0)}
-              </span>
-              <span className="text-[0.74rem] text-white/50">/місяць</span>
-            </div>
-            <p className="text-[0.72rem] text-white/55">
-              Загальний дохід на місяць:{' '}
-              <span className="font-mono font-bold text-white">
-                {formatMoney(totals.activeNet, sym, 0, false)}
-              </span>
-            </p>
-          </div>
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-emerald-400/35 bg-emerald-500/15 text-lg text-emerald-300">
-            ⚡
-          </span>
-        </div>
-
-        {/* Summary Card 2: В РОЗРОБЦІ / ГОТУЮТЬСЯ */}
-        <div className="tc-card flex items-center justify-between gap-3 p-4">
-          <div className="space-y-1">
-            <p className="text-[0.68rem] font-extrabold uppercase tracking-wider text-white/55">
-              В розробці / готуються
-            </p>
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-mono text-[1.45rem] font-black text-white">
-                ~{formatMoney(totals.plannedPotential, sym, 0)}
-              </span>
-              <span className="text-[0.74rem] text-white/50">потенціал</span>
-            </div>
-            <p className="text-[0.72rem] text-white/55">
-              Потенціал у розробці:{' '}
-              <span className="font-mono font-bold text-purple-200">
-                ~{formatMoney(totals.plannedPotential, sym, 0, false)}
-              </span>
-            </p>
-          </div>
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-purple-400/35 bg-purple-500/15 text-lg text-purple-200">
-            🚀
-          </span>
-        </div>
-
         {/* Section Header: Фінансові потоки */}
         <div className="space-y-2.5">
           <div>
@@ -968,6 +763,213 @@ export function FinancialFlowModal({
           </div>
         )}
 
+
+        {/* Summary Card 1: АКТИВНІ ПОТОКИ */}
+        <div className="tc-card flex items-center justify-between gap-3 p-4">
+          <div className="space-y-1">
+            <p className="text-[0.68rem] font-extrabold uppercase tracking-wider text-white/55">
+              Активні потоки
+            </p>
+            <div className="flex items-baseline gap-1.5">
+              <span
+                className={`font-mono text-[1.45rem] font-black ${
+                  totals.activeNet < 0 ? 'text-rose-400' : 'text-emerald-400'
+                }`}
+              >
+                {formatMoney(totals.activeNet, sym, 0)}
+              </span>
+              <span className="text-[0.74rem] text-white/50">/місяць</span>
+            </div>
+            <p className="text-[0.72rem] text-white/55">
+              Загальний дохід на місяць:{' '}
+              <span className="font-mono font-bold text-white">
+                {formatMoney(totals.activeNet, sym, 0, false)}
+              </span>
+            </p>
+          </div>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-emerald-400/35 bg-emerald-500/15 text-lg text-emerald-300">
+            ⚡
+          </span>
+        </div>
+
+        {/* Summary Card 2: В РОЗРОБЦІ / ГОТУЮТЬСЯ */}
+        <div className="tc-card flex items-center justify-between gap-3 p-4">
+          <div className="space-y-1">
+            <p className="text-[0.68rem] font-extrabold uppercase tracking-wider text-white/55">
+              В розробці / готуються
+            </p>
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-mono text-[1.45rem] font-black text-white">
+                ~{formatMoney(totals.plannedPotential, sym, 0)}
+              </span>
+              <span className="text-[0.74rem] text-white/50">потенціал</span>
+            </div>
+            <p className="text-[0.72rem] text-white/55">
+              Потенціал у розробці:{' '}
+              <span className="font-mono font-bold text-purple-200">
+                ~{formatMoney(totals.plannedPotential, sym, 0, false)}
+              </span>
+            </p>
+          </div>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-purple-400/35 bg-purple-500/15 text-lg text-purple-200">
+            🚀
+          </span>
+        </div>
+
+
+        {/* TOP: Скільки коштує твій час (at the very top of page) */}
+        <div className="tc-card space-y-3 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="text-[1rem] font-extrabold text-white">Скільки коштує твій час</h3>
+              <p className="mt-0.5 text-[0.7rem] text-white/50">
+                Підрахунок в основній валюті: {displayCurrency} ({sym})
+              </p>
+            </div>
+            <span className="rounded-full border border-purple-400/35 bg-purple-500/20 px-2.5 py-0.5 font-mono text-[0.7rem] font-extrabold text-purple-200">
+              {displayCurrency}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {[
+              { label: 'ЗА ГОДИНУ', meta: '160 год/міс', val: totals.perHour, dec: 2, highlight: true },
+              { label: 'НА ДЕНЬ', meta: '30.42 дні', val: totals.perDay, dec: 2, highlight: false },
+              { label: 'РОБ. ДЕНЬ', meta: '22 дні', val: totals.perWorkDay, dec: 2, highlight: false },
+              { label: 'НА ТИЖДЕНЬ', meta: '52 тижні', val: totals.perWeek, dec: 2, highlight: false },
+              { label: 'ЗА ПІВРОКУ', meta: '6 міс', val: totals.perHalfYear, dec: 0, highlight: false },
+              { label: 'ЗА РІК', meta: '12 міс', val: totals.perYear, dec: 0, highlight: false }
+            ].map((row) => (
+              <div
+                key={row.label}
+                className="flex items-center justify-between rounded-2xl border border-white/8 bg-black/35 px-3.5 py-2.5"
+              >
+                <div className="flex items-baseline gap-2.5">
+                  <span className="text-[0.68rem] font-extrabold uppercase tracking-wider text-white/65">
+                    {row.label}
+                  </span>
+                  <span className="font-mono text-[0.68rem] text-white/38">{row.meta}</span>
+                </div>
+                <span
+                  className={`font-mono text-[0.9rem] font-black ${
+                    row.val < 0
+                      ? 'text-rose-400'
+                      : row.highlight
+                        ? 'text-emerald-400'
+                        : 'text-white'
+                  }`}
+                >
+                  {formatMoney(row.val, sym, row.val === 0 ? 0 : row.dec)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* Pin to Home Screen + Period Selector */}
+          <div className="space-y-2 border-t border-white/10 pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[0.68rem] font-extrabold uppercase tracking-wider text-purple-200/75">
+                Період для головного екрану:
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextEnabled = !homeWidget.enabled;
+                  syncHomeWidget({ enabled: nextEnabled });
+                  showToast(
+                    nextEnabled
+                      ? 'Блок додано на головний екран 📌'
+                      : 'Блок прибрано з головного екрану'
+                  );
+                }}
+                className={`cursor-pointer rounded-full border px-3 py-1 text-[0.7rem] font-extrabold transition-all ${
+                  homeWidget.enabled
+                    ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                    : 'border-purple-400/50 bg-purple-500/20 text-purple-100 hover:bg-purple-500/35'
+                }`}
+              >
+                {homeWidget.enabled ? '✓ На головному' : '📌 На головний екран'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5">
+              {(
+                [
+                  { id: 'hour', label: 'За годину' },
+                  { id: 'day', label: 'За день' },
+                  { id: 'halfYear', label: 'Півроку' },
+                  { id: 'year', label: 'Рік' }
+                ] as { id: TimeValuePeriod; label: string }[]
+              ).map((p) => {
+                const active = homeWidget.period === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => syncHomeWidget({ period: p.id, enabled: true })}
+                    className={`cursor-pointer rounded-xl border py-1.5 text-[0.68rem] font-bold transition-all ${
+                      active
+                        ? 'border-purple-300/75 bg-gradient-to-b from-[#a855f7]/75 to-[#6d28d9]/85 text-white shadow-[0_0_12px_rgba(168,85,247,0.45)]'
+                        : 'border-white/10 bg-white/[0.04] text-white/60 hover:text-white'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Dedicated Phone Home Screen Widget Prompt (shown once user adds 2+ streams) */}
+        {streams.length >= 2 && !isWidgetPromptDismissed && (
+          <div className="rounded-[26px] border border-purple-400/45 bg-gradient-to-br from-[#2a1256]/85 via-[#170933]/90 to-[#0e0621]/95 p-4 shadow-[0_12px_32px_rgba(124,58,237,0.28)]">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-purple-300/40 bg-purple-500/25 text-base">
+                  📲
+                </span>
+                <div>
+                  <p className="text-[0.64rem] font-extrabold uppercase tracking-widest text-purple-300">
+                    Доступний віджет
+                  </p>
+                  <h3 className="text-[0.94rem] font-extrabold text-white">
+                    Додай віджет на робочий стіл
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsWidgetPromptDismissed(true)}
+                aria-label="Закрити"
+                className="cursor-pointer text-xs text-white/45 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="mt-2 text-[0.74rem] leading-relaxed text-white/65">
+              Ти вже додав {streams.length} потоки — тепер можеш винести свою вартість часу як
+              віджет на робочий стіл телефону, щоб бачити ціну кожної години.
+            </p>
+
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  syncHomeWidget({ enabled: true, addedToPhoneHome: true });
+                  showToast('Віджет активовано для робочого столу 📲');
+                }}
+                className="tc-btn-primary flex-1 !px-3 !tracking-normal py-2.5 text-[0.74rem]"
+              >
+                {homeWidget.addedToPhoneHome
+                  ? '✓ Віджет додано на стіл'
+                  : '📲 Додати віджет на телефон'}
+              </button>
+            </div>
+          </div>
+        )}
+
       </div>
 
       {/* Toast */}
@@ -988,7 +990,7 @@ export function FinancialFlowModal({
       <AnimatePresence>
         {isStreamModalOpen && (
           <div
-            className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-md"
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 px-3 pb-24 pt-4 backdrop-blur-md"
             onClick={() => setIsStreamModalOpen(false)}
           >
             <motion.div
@@ -1214,7 +1216,7 @@ export function FinancialFlowModal({
       <AnimatePresence>
         {isRatesModalOpen && (
           <div
-            className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-md"
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 px-3 pb-24 pt-4 backdrop-blur-md"
             onClick={() => setIsRatesModalOpen(false)}
           >
             <motion.div
@@ -1222,7 +1224,7 @@ export function FinancialFlowModal({
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.94, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="tc-card max-h-[85vh] w-full max-w-sm space-y-3.5 overflow-y-auto p-5"
+              className="tc-card max-h-full w-full max-w-[390px] space-y-3 overflow-y-auto p-5"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-[1.02rem] font-extrabold text-white">

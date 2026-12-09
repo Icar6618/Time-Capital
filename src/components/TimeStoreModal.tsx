@@ -16,6 +16,19 @@ import {
   type FrameRarity
 } from '../data/avatarFrames';
 
+import {
+  compressBackgroundImage,
+  getPresetBackgroundStyle,
+  getThemeMeta,
+  readAppThemeSettings,
+  saveAppThemeSettings,
+  THEME_PALETTES,
+  type AppBgPreset,
+  type AppThemeSettings
+} from '../utils/appTheme';
+import { getAppLanguage } from '../utils/appLanguage';
+import { incrementTieredBadge } from '../data/tieredAchievements';
+
 interface TimeStoreModalProps {
   timeBalance: number;
   freezes: number;
@@ -113,6 +126,14 @@ export function TimeStoreModal({
     getEquippedBannerFrameId()
   );
   const [tryOnFrame, setTryOnFrame] = useState<AvatarFrameDef | null>(null);
+  const [appTheme, setAppTheme] = useState<AppThemeSettings>(() => readAppThemeSettings());
+  const [isUploadingBg, setIsUploadingBg] = useState(false);
+  const isUk = getAppLanguage() === 'uk';
+
+  const updateTheme = (next: AppThemeSettings) => {
+    setAppTheme(next);
+    saveAppThemeSettings(next);
+  };
   const [toast, setToast] = useState<string | null>(null);
   const [extraSlots, setExtraSlots] = useState<Record<string, number>>(() => {
     try {
@@ -159,6 +180,8 @@ export function TimeStoreModal({
     }
     onSpendTime(slot.price);
     grantExtraSlot(slot);
+    incrementTieredBadge('slot_architect', 1);
+    incrementTieredBadge('time_investor', slot.price);
     playAppSound('success');
     triggerHaptic('success');
     notify(`🔓 +1 слот «${slot.title}» відкрито!`);
@@ -221,6 +244,8 @@ export function TimeStoreModal({
       return;
     }
     onSpendTime(frame.price);
+    incrementTieredBadge('style_collector', 1);
+    incrementTieredBadge('time_investor', frame.price);
     const nextOwned = [...currentOwned, frame.id];
     if (isBanner) {
       setOwnedBannerFrames(nextOwned);
@@ -254,6 +279,7 @@ export function TimeStoreModal({
     }
     onSpendTime(50);
     onAddFreeze(1);
+    incrementTieredBadge('time_investor', 50);
     playAppSound('success');
     triggerHaptic('success');
     notify('❄️ +1 Заморозка серії додана!');
@@ -266,6 +292,7 @@ export function TimeStoreModal({
     }
     onSpendTime(75);
     onActivateXp2x();
+    incrementTieredBadge('time_investor', 75);
     playAppSound('celebrate');
     triggerHaptic('success');
     notify('⚡ Помножувач XP 2× активовано!');
@@ -668,6 +695,252 @@ export function TimeStoreModal({
               );
             })}
           </div>
+        ) : selectedCat === 'themes' ? (
+          <div className="space-y-5">
+            {/* Live Preview Card */}
+            <div className="relative h-36 w-full overflow-hidden rounded-3xl border border-white/15 shadow-lg">
+              {appTheme.bgPreset === 'custom' && appTheme.customImage ? (
+                <>
+                  <img
+                    src={appTheme.customImage}
+                    alt="Background preview"
+                    className="h-full w-full object-cover"
+                    style={{ filter: `blur(${appTheme.customBlur}px)` }}
+                  />
+                  <div
+                    className="absolute inset-0 bg-black"
+                    style={{ opacity: appTheme.customDim / 100 }}
+                  />
+                </>
+              ) : (
+                <div
+                  className="h-full w-full"
+                  style={getPresetBackgroundStyle(appTheme.bgPreset, appTheme.themeId)}
+                />
+              )}
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
+                <span
+                  className="rounded-full border px-3 py-1 text-[0.68rem] font-black uppercase tracking-widest text-white shadow-md"
+                  style={{
+                    borderColor: getThemeMeta(appTheme.themeId).accent,
+                    backgroundColor: 'rgba(0,0,0,0.45)'
+                  }}
+                >
+                  {getThemeMeta(appTheme.themeId).emoji}{' '}
+                  {isUk
+                    ? getThemeMeta(appTheme.themeId).nameUk
+                    : getThemeMeta(appTheme.themeId).nameEn}
+                </span>
+                <p className="mt-2 text-[0.76rem] font-semibold text-white/80">
+                  {isUk ? 'Попередній перегляд теми' : 'Live Theme Preview'}
+                </p>
+              </div>
+            </div>
+
+            {/* 5 Color Themes */}
+            <div className="space-y-2">
+              <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-wider text-white/60">
+                🎨 {isUk ? 'Кольорова тема' : 'Color Theme'}
+              </h2>
+              <div className="space-y-2">
+                {THEME_PALETTES.map((palette) => {
+                  const active = appTheme.themeId === palette.id;
+                  return (
+                    <button
+                      key={palette.id}
+                      type="button"
+                      onClick={() => updateTheme({ ...appTheme, themeId: palette.id })}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition-all"
+                      style={{
+                        borderColor: active ? palette.accent : 'rgba(255,255,255,0.1)',
+                        backgroundColor: active
+                          ? 'rgba(255,255,255,0.07)'
+                          : 'rgba(255,255,255,0.025)',
+                        boxShadow: active ? `0 0 22px ${palette.accent}40` : 'none'
+                      }}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-lg"
+                          style={{
+                            borderColor: `${palette.accent}88`,
+                            backgroundColor: `${palette.accent}25`
+                          }}
+                        >
+                          {palette.emoji}
+                        </span>
+                        <div>
+                          <p className="text-[0.88rem] font-extrabold text-white">
+                            {isUk ? palette.nameUk : palette.nameEn}
+                          </p>
+                          <p className="text-[0.72rem] text-white/55">
+                            {isUk ? palette.descUk : palette.descEn}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[0.68rem] font-black"
+                        style={{
+                          borderColor: active ? palette.accent : 'rgba(255,255,255,0.2)',
+                          backgroundColor: active ? palette.accent : 'transparent',
+                          color: '#fff'
+                        }}
+                      >
+                        {active ? '✓' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Background Pattern Presets */}
+            <div className="space-y-2">
+              <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-wider text-white/60">
+                🌌 {isUk ? 'Стиль фону' : 'Background Style'}
+              </h2>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(
+                  [
+                    { id: 'default', labelUk: 'Градієнт', labelEn: 'Gradient' },
+                    { id: 'chrono-nebula', labelUk: 'Точки', labelEn: 'Dot Matrix' },
+                    { id: 'neuro-matrix', labelUk: 'Ромби', labelEn: 'Diamonds' },
+                    { id: 'cyber-grid', labelUk: 'Сітка', labelEn: 'Cyber Grid' }
+                  ] as { id: AppBgPreset; labelUk: string; labelEn: string }[]
+                ).map((preset) => {
+                  const active = appTheme.bgPreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => updateTheme({ ...appTheme, bgPreset: preset.id })}
+                      className="relative h-20 cursor-pointer overflow-hidden rounded-2xl border text-left transition-all"
+                      style={{
+                        ...getPresetBackgroundStyle(preset.id, appTheme.themeId),
+                        borderColor: active
+                          ? getThemeMeta(appTheme.themeId).accent
+                          : 'rgba(255,255,255,0.12)'
+                      }}
+                    >
+                      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/55 px-3 py-1.5 backdrop-blur-sm">
+                        <span className="text-[0.74rem] font-extrabold text-white">
+                          {isUk ? preset.labelUk : preset.labelEn}
+                        </span>
+                        {active && (
+                          <span className="text-[0.7rem] font-black text-emerald-300">✓</span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Custom Background Image Upload */}
+            <div className="tc-card space-y-3 p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-[0.78rem] font-extrabold text-white">
+                  🖼️ {isUk ? 'Власне фото на фон' : 'Custom Background Photo'}
+                </p>
+                {appTheme.customImage && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateTheme({
+                        ...appTheme,
+                        customImage: null,
+                        bgPreset: appTheme.bgPreset === 'custom' ? 'default' : appTheme.bgPreset
+                      })
+                    }
+                    className="cursor-pointer text-[0.7rem] font-bold text-rose-400 hover:text-rose-300"
+                  >
+                    {isUk ? 'Видалити' : 'Remove'}
+                  </button>
+                )}
+              </div>
+
+              <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-purple-400/45 bg-purple-500/10 py-3 text-[0.78rem] font-extrabold text-purple-200 transition-colors hover:bg-purple-500/20">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setIsUploadingBg(true);
+                    const dataUrl = await compressBackgroundImage(file);
+                    setIsUploadingBg(false);
+                    if (dataUrl) {
+                      updateTheme({
+                        ...appTheme,
+                        customImage: dataUrl,
+                        bgPreset: 'custom'
+                      });
+                    }
+                    e.target.value = '';
+                  }}
+                />
+                <span>
+                  {isUploadingBg
+                    ? isUk
+                      ? 'Обробка фото...'
+                      : 'Processing photo...'
+                    : appTheme.customImage
+                      ? isUk
+                        ? '📷 Замінити фото фону'
+                        : '📷 Replace Background Photo'
+                      : isUk
+                        ? '📷 Завантажити фото з галереї'
+                        : '📷 Upload Photo from Gallery'}
+                </span>
+              </label>
+
+              {appTheme.customImage && (
+                <div className="space-y-3 pt-1">
+                  <label className="block space-y-1">
+                    <div className="flex justify-between text-[0.72rem] font-bold text-white/70">
+                      <span>{isUk ? 'Розмиття' : 'Blur'}</span>
+                      <span>{appTheme.customBlur}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={20}
+                      value={appTheme.customBlur}
+                      onChange={(e) =>
+                        updateTheme({
+                          ...appTheme,
+                          bgPreset: 'custom',
+                          customBlur: Number(e.target.value)
+                        })
+                      }
+                      className="w-full accent-purple-500"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <div className="flex justify-between text-[0.72rem] font-bold text-white/70">
+                      <span>{isUk ? 'Затемнення' : 'Dimming'}</span>
+                      <span>{appTheme.customDim}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={85}
+                      value={appTheme.customDim}
+                      onChange={(e) =>
+                        updateTheme({
+                          ...appTheme,
+                          bgPreset: 'custom',
+                          customDim: Number(e.target.value)
+                        })
+                      }
+                      className="w-full accent-purple-500"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          </div>
         ) : (
           <div className="tc-card space-y-2 p-6 text-center">
             <p className="text-3xl">
@@ -905,6 +1178,252 @@ export function TimeStoreModal({
                 </div>
               );
             })}
+          </div>
+        ) : selectedCat === 'themes' ? (
+          <div className="space-y-5">
+            {/* Live Preview Card */}
+            <div className="relative h-36 w-full overflow-hidden rounded-3xl border border-white/15 shadow-lg">
+              {appTheme.bgPreset === 'custom' && appTheme.customImage ? (
+                <>
+                  <img
+                    src={appTheme.customImage}
+                    alt="Background preview"
+                    className="h-full w-full object-cover"
+                    style={{ filter: `blur(${appTheme.customBlur}px)` }}
+                  />
+                  <div
+                    className="absolute inset-0 bg-black"
+                    style={{ opacity: appTheme.customDim / 100 }}
+                  />
+                </>
+              ) : (
+                <div
+                  className="h-full w-full"
+                  style={getPresetBackgroundStyle(appTheme.bgPreset, appTheme.themeId)}
+                />
+              )}
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
+                <span
+                  className="rounded-full border px-3 py-1 text-[0.68rem] font-black uppercase tracking-widest text-white shadow-md"
+                  style={{
+                    borderColor: getThemeMeta(appTheme.themeId).accent,
+                    backgroundColor: 'rgba(0,0,0,0.45)'
+                  }}
+                >
+                  {getThemeMeta(appTheme.themeId).emoji}{' '}
+                  {isUk
+                    ? getThemeMeta(appTheme.themeId).nameUk
+                    : getThemeMeta(appTheme.themeId).nameEn}
+                </span>
+                <p className="mt-2 text-[0.76rem] font-semibold text-white/80">
+                  {isUk ? 'Попередній перегляд теми' : 'Live Theme Preview'}
+                </p>
+              </div>
+            </div>
+
+            {/* 5 Color Themes */}
+            <div className="space-y-2">
+              <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-wider text-white/60">
+                🎨 {isUk ? 'Кольорова тема' : 'Color Theme'}
+              </h2>
+              <div className="space-y-2">
+                {THEME_PALETTES.map((palette) => {
+                  const active = appTheme.themeId === palette.id;
+                  return (
+                    <button
+                      key={palette.id}
+                      type="button"
+                      onClick={() => updateTheme({ ...appTheme, themeId: palette.id })}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition-all"
+                      style={{
+                        borderColor: active ? palette.accent : 'rgba(255,255,255,0.1)',
+                        backgroundColor: active
+                          ? 'rgba(255,255,255,0.07)'
+                          : 'rgba(255,255,255,0.025)',
+                        boxShadow: active ? `0 0 22px ${palette.accent}40` : 'none'
+                      }}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-lg"
+                          style={{
+                            borderColor: `${palette.accent}88`,
+                            backgroundColor: `${palette.accent}25`
+                          }}
+                        >
+                          {palette.emoji}
+                        </span>
+                        <div>
+                          <p className="text-[0.88rem] font-extrabold text-white">
+                            {isUk ? palette.nameUk : palette.nameEn}
+                          </p>
+                          <p className="text-[0.72rem] text-white/55">
+                            {isUk ? palette.descUk : palette.descEn}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[0.68rem] font-black"
+                        style={{
+                          borderColor: active ? palette.accent : 'rgba(255,255,255,0.2)',
+                          backgroundColor: active ? palette.accent : 'transparent',
+                          color: '#fff'
+                        }}
+                      >
+                        {active ? '✓' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Background Pattern Presets */}
+            <div className="space-y-2">
+              <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-wider text-white/60">
+                🌌 {isUk ? 'Стиль фону' : 'Background Style'}
+              </h2>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(
+                  [
+                    { id: 'default', labelUk: 'Градієнт', labelEn: 'Gradient' },
+                    { id: 'chrono-nebula', labelUk: 'Точки', labelEn: 'Dot Matrix' },
+                    { id: 'neuro-matrix', labelUk: 'Ромби', labelEn: 'Diamonds' },
+                    { id: 'cyber-grid', labelUk: 'Сітка', labelEn: 'Cyber Grid' }
+                  ] as { id: AppBgPreset; labelUk: string; labelEn: string }[]
+                ).map((preset) => {
+                  const active = appTheme.bgPreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => updateTheme({ ...appTheme, bgPreset: preset.id })}
+                      className="relative h-20 cursor-pointer overflow-hidden rounded-2xl border text-left transition-all"
+                      style={{
+                        ...getPresetBackgroundStyle(preset.id, appTheme.themeId),
+                        borderColor: active
+                          ? getThemeMeta(appTheme.themeId).accent
+                          : 'rgba(255,255,255,0.12)'
+                      }}
+                    >
+                      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/55 px-3 py-1.5 backdrop-blur-sm">
+                        <span className="text-[0.74rem] font-extrabold text-white">
+                          {isUk ? preset.labelUk : preset.labelEn}
+                        </span>
+                        {active && (
+                          <span className="text-[0.7rem] font-black text-emerald-300">✓</span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Custom Background Image Upload */}
+            <div className="tc-card space-y-3 p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-[0.78rem] font-extrabold text-white">
+                  🖼️ {isUk ? 'Власне фото на фон' : 'Custom Background Photo'}
+                </p>
+                {appTheme.customImage && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateTheme({
+                        ...appTheme,
+                        customImage: null,
+                        bgPreset: appTheme.bgPreset === 'custom' ? 'default' : appTheme.bgPreset
+                      })
+                    }
+                    className="cursor-pointer text-[0.7rem] font-bold text-rose-400 hover:text-rose-300"
+                  >
+                    {isUk ? 'Видалити' : 'Remove'}
+                  </button>
+                )}
+              </div>
+
+              <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-purple-400/45 bg-purple-500/10 py-3 text-[0.78rem] font-extrabold text-purple-200 transition-colors hover:bg-purple-500/20">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setIsUploadingBg(true);
+                    const dataUrl = await compressBackgroundImage(file);
+                    setIsUploadingBg(false);
+                    if (dataUrl) {
+                      updateTheme({
+                        ...appTheme,
+                        customImage: dataUrl,
+                        bgPreset: 'custom'
+                      });
+                    }
+                    e.target.value = '';
+                  }}
+                />
+                <span>
+                  {isUploadingBg
+                    ? isUk
+                      ? 'Обробка фото...'
+                      : 'Processing photo...'
+                    : appTheme.customImage
+                      ? isUk
+                        ? '📷 Замінити фото фону'
+                        : '📷 Replace Background Photo'
+                      : isUk
+                        ? '📷 Завантажити фото з галереї'
+                        : '📷 Upload Photo from Gallery'}
+                </span>
+              </label>
+
+              {appTheme.customImage && (
+                <div className="space-y-3 pt-1">
+                  <label className="block space-y-1">
+                    <div className="flex justify-between text-[0.72rem] font-bold text-white/70">
+                      <span>{isUk ? 'Розмиття' : 'Blur'}</span>
+                      <span>{appTheme.customBlur}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={20}
+                      value={appTheme.customBlur}
+                      onChange={(e) =>
+                        updateTheme({
+                          ...appTheme,
+                          bgPreset: 'custom',
+                          customBlur: Number(e.target.value)
+                        })
+                      }
+                      className="w-full accent-purple-500"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <div className="flex justify-between text-[0.72rem] font-bold text-white/70">
+                      <span>{isUk ? 'Затемнення' : 'Dimming'}</span>
+                      <span>{appTheme.customDim}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={85}
+                      value={appTheme.customDim}
+                      onChange={(e) =>
+                        updateTheme({
+                          ...appTheme,
+                          bgPreset: 'custom',
+                          customDim: Number(e.target.value)
+                        })
+                      }
+                      className="w-full accent-purple-500"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
           </div>
         ) : (
                     userInitial

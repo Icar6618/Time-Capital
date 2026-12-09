@@ -45,11 +45,28 @@ import {
   getStreakWidgetVisual,
   syncNativeStreakWidget
 } from './utils/streakWidgetState';
-import { incrementTieredBadge } from './data/tieredAchievements';
+import {
+  incrementTieredBadge,
+  syncCollectibleProgress
+} from './data/tieredAchievements';
+import { AchievementToast } from './components/AchievementToast';
+import { ModuleGuideOverlay, type GuideModuleId } from './components/ModuleGuideOverlay';
+import { WeeklyAnalyticsModal } from './components/WeeklyAnalyticsModal';
+import {
+  scheduleTaskNotification,
+  syncNotificationScheduleFromStorage,
+} from './utils/nativeNotifications';
 import { TimersModal } from './components/TimersModal';
 import { AdminQuickRoute, SecretAdminModal } from './components/SecretAdminModal';
 import { AppLockScreen } from './components/AppLockScreen';
 import { readAppLockConfig, type AppLockConfig } from './utils/appSecurity';
+import {
+  APP_THEME_CHANGED_EVENT,
+  applyAppTheme,
+  getPresetBackgroundStyle,
+  readAppThemeSettings,
+  type AppThemeSettings
+} from './utils/appTheme';
 import OnboardingApp, { OnboardingResult } from '../onboarding/src/App';
 
 const TAB_TITLES: Record<MainTabId, string> = {
@@ -63,6 +80,9 @@ const TAB_TITLES: Record<MainTabId, string> = {
 export default function App() {
   const { t } = useAppTranslation();
   useAutoEnglishTranslator();
+  useEffect(() => {
+    syncNotificationScheduleFromStorage();
+  }, []);
   const [isLangChosen, setIsLangChosen] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('open')) return true;
@@ -77,6 +97,23 @@ export default function App() {
   const [tabHistory, setTabHistory] = useState<MainTabId[]>(['home']);
 
   const [userPrefs, setUserPrefs] = useState<UserPrefs>(() => getUserPrefs());
+  const [appTheme, setAppTheme] = useState<AppThemeSettings>(() => {
+    const initial = readAppThemeSettings();
+    applyAppTheme(initial);
+    return initial;
+  });
+
+  useEffect(() => {
+    applyAppTheme(appTheme);
+    const onThemeChanged = (e: Event) => {
+      const detail = (e as CustomEvent<AppThemeSettings>).detail;
+      const next = detail ?? readAppThemeSettings();
+      setAppTheme(next);
+      applyAppTheme(next);
+    };
+    window.addEventListener(APP_THEME_CHANGED_EVENT, onThemeChanged);
+    return () => window.removeEventListener(APP_THEME_CHANGED_EVENT, onThemeChanged);
+  }, [appTheme]);
   const [appLockConfig, setAppLockConfig] = useState<AppLockConfig>(() => readAppLockConfig());
   const [isAppLocked, setIsAppLocked] = useState<boolean>(() => {
     const cfg = readAppLockConfig();
@@ -155,6 +192,7 @@ export default function App() {
   };
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isStreakOpen, setIsStreakOpen] = useState(false);
+  const [isWeeklyAnalyticsOpen, setIsWeeklyAnalyticsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isCompleteProfileOpen, setIsCompleteProfileOpen] = useState(false);
   const [isProfileCompleted, setIsProfileCompleted] = useState(false);
@@ -228,56 +266,7 @@ export default function App() {
     { name: 'Навчання', color: '#10b981', icon: '📚' },
     { name: 'Здоровʼя', color: '#f59e0b', icon: '💪' }
   ]);
-  const [notes, setNotes] = useState<QuickNoteItem[]>([
-    {
-      id: 'seed-1',
-      title: 'План фокусу на тиждень',
-      tag: 'Виписки',
-      text: 'Виділити перші 3 години ранку на головний проєкт без месенджерів і соцмереж.',
-      isPinned: false,
-      createdAt: '2026-12-05T06:33:00.000Z'
-    },
-    {
-      id: 'seed-2',
-      title: 'Термінові справи',
-      tag: 'Терміново',
-      text: '1) Перевірити головні дедлайни місяця\n2) Оновити розклад глибокого фокусу',
-      isPinned: false,
-      createdAt: '2026-11-26T14:20:00.000Z'
-    },
-    {
-      id: 'seed-3',
-      title: 'AI автоматизація рутини',
-      tag: 'Бізнес ідеї',
-      text: 'Зібрати шаблони промптів для швидкого планування тижня, аналізу витрат часу та підбиття підсумків дня.',
-      isPinned: false,
-      createdAt: '2026-02-05T11:10:00.000Z'
-    },
-    {
-      id: 'seed-4',
-      title: 'Саунд-дизайн для фокусу',
-      tag: 'Навчання',
-      text: 'Підібрати binaural beats 40 Hz для глибокої роботи у вечірні сесії.',
-      isPinned: false,
-      createdAt: '2026-02-04T19:05:00.000Z'
-    },
-    {
-      id: 'seed-5',
-      title: 'Контент-план TIME CAPITAL',
-      tag: 'Бізнес ідеї',
-      text: 'Серія коротких відео про капітал часу\n\nЧекліст запуску в Instagram і Threads.',
-      isPinned: false,
-      createdAt: '2026-01-31T16:40:00.000Z'
-    },
-    {
-      id: 'seed-6',
-      title: 'Договір і партнерство',
-      tag: 'Бізнес ідеї',
-      text: 'Узгодити умови рекламної кампанії, KPI та локальні інтеграції на наступний квартал.',
-      isPinned: false,
-      createdAt: '2026-01-23T10:15:00.000Z'
-    }
-  ]);
+  const [notes, setNotes] = useState<QuickNoteItem[]>([]);
   const [firstName, setFirstName] = useState('Віктор');
   const [lastName, setLastName] = useState('Малєєв');
   const [nickname, setNickname] = useState('timecapital');
@@ -587,6 +576,36 @@ export default function App() {
     }
   }, [xp, level, freezes]);
 
+  const hasMountedAchievementsRef = useRef(false);
+  useEffect(() => {
+    const audioNotes = notes.filter((n) => {
+      const rec = n as unknown as Record<string, unknown>;
+      return Boolean(rec.audioDataUrl || rec.audioUrl || (Array.isArray(rec.audioClips) && rec.audioClips.length > 0));
+    }).length;
+    const mediaNotes = notes.filter((n) => {
+      const rec = n as unknown as Record<string, unknown>;
+      return (
+        (Array.isArray(rec.photos) && rec.photos.length > 0) ||
+        (Array.isArray(rec.videos) && rec.videos.length > 0) ||
+        (Array.isArray(rec.attachments) && rec.attachments.length > 0)
+      );
+    }).length;
+    const completedTasksCount = scheduledQuestTasks.filter((t) => t.done).length;
+    const isSilent = !hasMountedAchievementsRef.current;
+    hasMountedAchievementsRef.current = true;
+    syncCollectibleProgress(
+      {
+        ideas: notes.length,
+        days: streakDays,
+        streams: financeStreams.length,
+        missions: completedTasksCount,
+        audio: audioNotes,
+        media: mediaNotes
+      },
+      isSilent
+    );
+  }, [notes, streakDays, financeStreams, scheduledQuestTasks]);
+
   // Push a history entry whenever any full-screen modal opens so Android/Browser Back returns to previous screen
   const hasAnyModalOpen =
     isSecretAdminOpen ||
@@ -595,6 +614,7 @@ export default function App() {
     isCompleteProfileOpen ||
     isProfileOpen ||
     isStreakOpen ||
+    isWeeklyAnalyticsOpen ||
     isNotesListOpen ||
     isLifeCalendarOpen ||
     isFinanceOpen ||
@@ -605,7 +625,8 @@ export default function App() {
     isRecipeVaultOpen ||
     isTravelGearOpen ||
     isTimeCapsuleOpen ||
-    isTimersOpen;
+    isTimersOpen ||
+    Boolean(activeCaseRewardId);
 
   useEffect(() => {
     if (hasAnyModalOpen) {
@@ -624,6 +645,7 @@ export default function App() {
       if (isCompleteProfileOpen) return setIsCompleteProfileOpen(false);
       if (isProfileOpen) return setIsProfileOpen(false);
       if (isStreakOpen) return setIsStreakOpen(false);
+      if (isWeeklyAnalyticsOpen) return setIsWeeklyAnalyticsOpen(false);
       if (isNotesListOpen) return setIsNotesListOpen(false);
       if (isLifeCalendarOpen) return setIsLifeCalendarOpen(false);
       if (isFinanceOpen) return setIsFinanceOpen(false);
@@ -662,6 +684,7 @@ export default function App() {
     isCompleteProfileOpen,
     isProfileOpen,
     isStreakOpen,
+    isWeeklyAnalyticsOpen,
     isNotesListOpen,
     isLifeCalendarOpen,
     isFinanceOpen,
@@ -726,10 +749,31 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={userPrefs.animations ? 'never' : 'always'}>
-    <main className="tc-screen !pt-0">
+    <main
+      className="tc-screen !pt-0"
+      style={
+        appTheme.bgPreset !== 'custom' && appTheme.bgPreset !== 'default'
+          ? getPresetBackgroundStyle(appTheme.bgPreset, appTheme.themeId)
+          : undefined
+      }
+    >
+      {appTheme.bgPreset === 'custom' && appTheme.customImage && (
+        <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+          <img
+            src={appTheme.customImage}
+            alt=""
+            className="h-full w-full scale-105 object-cover"
+            style={{ filter: `blur(${appTheme.customBlur}px)` }}
+          />
+          <div
+            className="absolute inset-0 bg-black"
+            style={{ opacity: appTheme.customDim / 100 }}
+          />
+        </div>
+      )}
       <div className="pointer-events-none absolute left-1/2 top-1/4 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
-      {activeTab === 'home' && (
+      {activeTab === 'home' && !hasAnyModalOpen && (
         <TopBar
           streakDays={streakDays}
           avatarUrl={avatarUrl}
@@ -737,12 +781,15 @@ export default function App() {
           profileSubtitle={isProfileCompleted || avatarUrl ? '' : 'Заповніть профіль →'}
           onProfileClick={() => setIsProfileOpen(true)}
           onStreakClick={() => setIsStreakOpen(true)}
+          onStatsClick={() => setIsWeeklyAnalyticsOpen(true)}
           onQuickNoteClick={() => setIsQuickNoteOpen(true)}
         />
       )}
 
       <section
-        className={`relative flex flex-1 min-h-0 flex-col overflow-y-auto px-4 pb-28 ${
+        className={`relative flex flex-1 min-h-0 flex-col overflow-y-auto px-4 pb-28 transition-opacity duration-150 ${
+          hasAnyModalOpen ? 'pointer-events-none opacity-0' : 'opacity-100'
+        } ${
           activeTab === 'home'
             ? 'pt-[116px]'
             : 'pt-[max(env(safe-area-inset-top,0px),42px)]'
@@ -751,34 +798,6 @@ export default function App() {
         {activeTab === 'home' ? (
           <div className="space-y-3.5">
             <DayBalanceCard />
-
-            {/* Streak Widget Card (added when user enables it during onboarding) */}
-            {isStreakWidgetOnHome && (
-              <button
-                type="button"
-                onClick={() => setIsStreakOpen(true)}
-                className="relative flex w-full cursor-pointer items-center justify-between overflow-hidden rounded-[26px] border border-purple-300/45 bg-gradient-to-br from-[#7c3aed]/85 via-[#a855f7]/70 to-[#f97316]/80 p-4 text-left shadow-[0_12px_32px_rgba(139,92,246,0.4)] transition-transform active:scale-[0.99]"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl leading-none">🔥</span>
-                    <span className="text-[0.65rem] font-extrabold uppercase tracking-widest text-purple-100/90">
-                      TIME CAPITAL • ВІДЖЕТ СЕРІЇ
-                    </span>
-                  </div>
-                  <p className="text-[1.2rem] font-black tracking-tight text-white">
-                    {streakDays} ДЕНЬ СЕРІЇ
-                  </p>
-                  <p className="text-[0.7rem] font-semibold text-white/80">
-                    Заморозки вогника: ❄️ {freezes}/2
-                  </p>
-                </div>
-
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-black/25 font-mono text-[1.25rem] font-black text-white backdrop-blur-md">
-                  {streakDays}
-                </span>
-              </button>
-            )}
 
             {homeTimeWidget.enabled && (
               <div className="tc-card space-y-3 p-4">
@@ -1273,6 +1292,17 @@ export default function App() {
         )}
       </section>
 
+      {!isProfileOpen &&
+        !isSettingsOpen &&
+        !isStreakOpen &&
+        !isWeeklyAnalyticsOpen &&
+        !isHistoryOpen &&
+        !isStartupCalcOpen &&
+        !isLifeCalendarOpen &&
+        !isQuickNoteOpen &&
+        !isCompleteProfileOpen &&
+        !isSecretAdminOpen &&
+        !activeCaseRewardId && (
       <BottomNav
         activeTab={activeTab}
         activeToolId={
@@ -1322,9 +1352,10 @@ export default function App() {
           missions: missionsBadge
         }}
       />
+      )}
 
       <AnimatePresence>
-        {isProfileOpen && (
+        {isProfileOpen && !isSettingsOpen && !isCompleteProfileOpen && (
           <ProfileModal
             name={fullName}
             nickname={nickname}
@@ -1339,6 +1370,7 @@ export default function App() {
             onChangeAvatar={setAvatarUrl}
             onChangeBanner={setBannerUrl}
             onClose={() => setIsProfileOpen(false)}
+            onEarnTime={(amount) => setTimeBalance((prev) => prev + amount)}
             onSettingsClick={() => setIsSettingsOpen(true)}
             onCompleteProfileClick={() => setIsCompleteProfileOpen(true)}
             onOpenSecretAdmin={() => setIsSecretAdminOpen(true)}
@@ -1531,10 +1563,11 @@ export default function App() {
               setIsCookVsBuyOpen(true);
             }}
             onAddToSchedule={({ dateKey, title, startTime, durationMin }) => {
+              const taskId = `recipe_${Date.now()}`;
               setScheduledQuestTasks((prev) => [
                 ...prev,
                 {
-                  id: `recipe_${Date.now()}`,
+                  id: taskId,
                   dateKey,
                   title,
                   startTime,
@@ -1542,6 +1575,7 @@ export default function App() {
                   done: false
                 }
               ]);
+              scheduleTaskNotification({ id: taskId, title, dateKey, startTime });
             }}
             onJumpToEarn={() => {
               setIsRecipeVaultOpen(false);
@@ -1621,6 +1655,15 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
+        {isWeeklyAnalyticsOpen && (
+          <WeeklyAnalyticsModal
+            streakDays={streakDays}
+            timeBalance={timeBalance}
+            scheduledTasks={scheduledQuestTasks}
+            notesCount={notes.length}
+            onClose={() => setIsWeeklyAnalyticsOpen(false)}
+          />
+        )}
         {isStreakOpen && (
           <StreakDetailsModal
             streakDays={streakDays}
@@ -1878,6 +1921,38 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      {/* First-Visit Mascot Module Guide Overlay */}
+      <ModuleGuideOverlay
+        activeModule={
+          (isFinanceOpen
+            ? 'finance'
+            : isNotesListOpen
+              ? 'notes'
+              : isTimersOpen
+                ? 'timers'
+                : isRecipeVaultOpen
+                  ? 'recipes'
+                  : isCookVsBuyOpen
+                    ? 'cook-vs-buy'
+                    : isTravelGearOpen
+                      ? 'travel-gear'
+                      : isTimeCapsuleOpen
+                        ? 'time-capsule'
+                        : isStartupCalcOpen
+                          ? 'calculators'
+                          : activeTab === 'schedule'
+                            ? 'schedule'
+                            : activeTab === 'missions'
+                              ? 'missions'
+                              : null) as GuideModuleId | null
+        }
+        onClaimReward={(amount) => setTimeBalance((prev) => prev + amount)}
+      />
+
+      {/* Global Achievement Unlocked Liquid Glass Toast */}
+      <AchievementToast
+        onRewardTime={(amount) => setTimeBalance((prev) => prev + amount)}
+      />
     </main>
     </MotionConfig>
   );

@@ -14,7 +14,7 @@ import androidx.core.content.ContextCompat;
 
 public class TimerAlarmReceiver extends BroadcastReceiver {
     public static final String CHANNEL_ID = "tc_timer_silent_v1";
-    public static final String RITUAL_CHANNEL_ID = "tc_ritual_silent_v1";
+    public static final String RITUAL_CHANNEL_ID = "tc_ritual_alerts_v2";
     public static final int NOTIFICATION_ID = 7071;
 
     @Override
@@ -49,12 +49,11 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
                 if (isRitual) {
                     NotificationChannel ritualChannel = new NotificationChannel(
                             RITUAL_CHANNEL_ID,
-                            "Smart Ritual Reminders (Quiet)",
-                            NotificationManager.IMPORTANCE_DEFAULT
+                            "TIME CAPITAL Reminders",
+                            NotificationManager.IMPORTANCE_HIGH
                     );
-                    ritualChannel.setSound(null, null);
                     ritualChannel.enableVibration(true);
-                    ritualChannel.setVibrationPattern(new long[]{0L, 110L});
+                    ritualChannel.setVibrationPattern(new long[]{0L, 160L, 80L, 160L});
                     nm.createNotificationChannel(ritualChannel);
                 } else {
                     NotificationChannel channel = new NotificationChannel(
@@ -85,11 +84,13 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
                     .setSmallIcon(R.mipmap.ic_launcher)
                     .setContentTitle(title)
                     .setContentText(body)
-                    .setPriority(isRitual ? NotificationCompat.PRIORITY_DEFAULT : NotificationCompat.PRIORITY_HIGH)
-                    .setSound(null)
-                    .setVibrate(isRitual ? new long[]{0L, 110L} : new long[]{0L, 300L, 140L, 300L})
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setVibrate(isRitual ? new long[]{0L, 160L, 80L, 160L} : new long[]{0L, 300L, 140L, 300L})
                     .setAutoCancel(true)
                     .setContentIntent(contentPi);
+            if (!isRitual) {
+                builder.setSound(null);
+            }
 
             nm.notify(notifId, builder.build());
         } catch (Exception ignored) {

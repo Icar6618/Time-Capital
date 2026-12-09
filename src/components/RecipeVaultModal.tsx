@@ -7,6 +7,7 @@ import {
   type VaultRecipe
 } from '../data/officialRecipes';
 import { localizeRecipe } from '../data/officialRecipesEn';
+import { getMascotSrc } from '../utils/mascot';
 import { APP_LANG_CHANGED_EVENT, getAppLanguage, type SupportedLangCode } from '../utils/appLanguage';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
 
@@ -102,7 +103,11 @@ export function RecipeVaultModal({
   });
   const [cookDate, setCookDate] = useState<string>(() => getLocalDateKey(0));
   const [cookTime, setCookTime] = useState<string>('18:00');
+  const [isCookCalendarOpen, setIsCookCalendarOpen] = useState(false);
+  const [calMonthOffset, setCalMonthOffset] = useState(0);
   const [justScheduledId, setJustScheduledId] = useState<string | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
   useEffect(() => {
     const onLangChange = (e: Event) => {
@@ -113,8 +118,31 @@ export function RecipeVaultModal({
     return () => window.removeEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
   }, []);
 
+  const GENERATED_RECIPE_IDS = new Set([
+    'proj_rec_001',
+    'proj_rec_002',
+    'proj_rec_003',
+    'proj_rec_004',
+    'proj_rec_005',
+    'proj_rec_006',
+    'proj_rec_007',
+    'proj_rec_008',
+    'proj_rec_009',
+    'proj_rec_010',
+    'proj_rec_011',
+    'proj_rec_012',
+    'proj_rec_013',
+    'proj_rec_015'
+  ]);
   const localizedOfficialRecipes = useMemo(
-    () => OFFICIAL_RECIPES.map((r) => localizeRecipe(r, appLang)),
+    () =>
+      OFFICIAL_RECIPES.map((r) => {
+        const loc = localizeRecipe(r, appLang);
+        if (!loc.image && GENERATED_RECIPE_IDS.has(r.id)) {
+          return { ...loc, image: `./recipes/${r.id}.jpg` };
+        }
+        return loc;
+      }),
     [appLang]
   );
   const [searchQuery, setSearchQuery] = useState('');
@@ -307,7 +335,11 @@ export function RecipeVaultModal({
       <div className="pointer-events-none absolute left-1/2 top-12 h-60 w-60 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {/* Header */}
-      <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
+      <header
+        className={`relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)] transition-opacity duration-150 ${
+          viewingRecipe || isEditorOpen ? 'pointer-events-none opacity-0' : 'opacity-100'
+        }`}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -363,8 +395,16 @@ export function RecipeVaultModal({
         )}
       </AnimatePresence>
 
+      {/* Unified Scroll Area: Top Controls + Recipes Grid */}
+      <div
+        ref={scrollContainerRef}
+        onScroll={(e) => setShowScrollTop(e.currentTarget.scrollTop > 260)}
+        className={`relative z-10 flex-1 overflow-y-auto px-4 pb-32 pt-3 transition-opacity duration-150 ${
+          viewingRecipe || isEditorOpen ? 'pointer-events-none opacity-0' : 'opacity-100'
+        }`}
+      >
       {/* Tabs + Add CTA */}
-      <div className="relative z-10 space-y-2.5 px-4 pt-3">
+      <div className="space-y-2.5 pb-3">
         <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-black/40 p-1">
           <button
             type="button"
@@ -462,10 +502,14 @@ export function RecipeVaultModal({
       </div>
 
       {/* Recipes Grid */}
-      <div className="relative z-10 flex-1 overflow-y-auto px-4 pb-32 pt-3">
+      <div>
         {displayedRecipes.length === 0 ? (
           <div className="tc-card mt-4 space-y-3 p-6 text-center">
-            <p className="text-3xl">📖</p>
+            <img
+              src={getMascotSrc('coffee', appLang)}
+              alt="Mascot"
+              className="mx-auto h-24 w-24 rounded-2xl border border-purple-400/35 object-cover shadow-[0_0_22px_rgba(139,92,246,0.3)]"
+            />
             <p className="text-[0.9rem] font-extrabold text-white">
               Твоя кулінарна книга поки порожня
             </p>
@@ -626,6 +670,39 @@ export function RecipeVaultModal({
           </div>
         )}
       </div>
+      </div>
+
+      {/* Floating Scroll-to-Top Button */}
+      <AnimatePresence>
+        {showScrollTop && !viewingRecipe && !isEditorOpen && (
+          <div className="pointer-events-none fixed bottom-24 left-1/2 z-40 flex w-full max-w-[412px] -translate-x-1/2 justify-end px-4">
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, scale: 0.85, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.85, y: 12 }}
+              transition={{ duration: 0.18 }}
+              onClick={() =>
+                scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+              }
+              aria-label="Повернутись нагору"
+              className="pointer-events-auto flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#120b24]/75 text-white/90 shadow-[0_8px_24px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl transition-colors hover:border-purple-400/45 hover:bg-[#1a1033]/85 active:scale-95"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="18 15 12 9 6 15" />
+              </svg>
+            </motion.button>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Recipe Detail Modal */}
       <AnimatePresence>
@@ -794,18 +871,23 @@ export function RecipeVaultModal({
 
                     {/* Date & Time Inputs */}
                     <div className="grid grid-cols-2 gap-2.5">
-                      <label className="space-y-1">
+                      <div className="space-y-1">
                         <span className="block px-0.5 text-[0.66rem] font-bold uppercase tracking-wider text-white/50">
                           {isUk ? 'День' : 'Date'}
                         </span>
-                        <input
-                          type="date"
-                          value={cookDate}
-                          onChange={(e) => setCookDate(e.target.value)}
-                          style={{ colorScheme: 'dark' }}
-                          className="w-full rounded-xl border border-white/12 bg-white/[0.05] px-3 py-2 text-[0.8rem] font-bold text-white focus:border-purple-400/60 focus:outline-none"
-                        />
-                      </label>
+                        <button
+                          type="button"
+                          onClick={() => setIsCookCalendarOpen((v) => !v)}
+                          className={`flex w-full cursor-pointer items-center justify-between rounded-xl border px-3 py-2 text-[0.8rem] font-bold text-white transition-colors ${
+                            isCookCalendarOpen
+                              ? 'border-purple-400/70 bg-purple-500/20'
+                              : 'border-white/12 bg-white/[0.05] hover:border-purple-400/50'
+                          }`}
+                        >
+                          <span>{cookDate.split('-').reverse().join('.')}</span>
+                          <span className="text-[0.75rem] opacity-80">📅</span>
+                        </button>
+                      </div>
                       <label className="space-y-1">
                         <span className="block px-0.5 text-[0.66rem] font-bold uppercase tracking-wider text-white/50">
                           {isUk ? 'Час' : 'Time'}
@@ -819,6 +901,89 @@ export function RecipeVaultModal({
                         />
                       </label>
                     </div>
+
+                    {/* Custom Dark-Purple Month Calendar */}
+                    <AnimatePresence>
+                      {isCookCalendarOpen && (() => {
+                        const base = new Date();
+                        const viewDate = new Date(base.getFullYear(), base.getMonth() + calMonthOffset, 1);
+                        const year = viewDate.getFullYear();
+                        const month = viewDate.getMonth();
+                        const firstWeekday = (viewDate.getDay() + 6) % 7; // Monday = 0
+                        const daysInMonth = new Date(year, month + 1, 0).getDate();
+                        const monthLabel = viewDate.toLocaleDateString(isUk ? 'uk-UA' : 'en-US', {
+                          month: 'long',
+                          year: 'numeric'
+                        });
+                        const weekdays = isUk
+                          ? ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']
+                          : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+                        const todayKey = getLocalDateKey(0);
+                        return (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="overflow-hidden rounded-2xl border border-purple-400/30 bg-[#120824]/90 p-3"
+                          >
+                            <div className="mb-2.5 flex items-center justify-between">
+                              <button
+                                type="button"
+                                onClick={() => setCalMonthOffset((o) => o - 1)}
+                                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-xs font-bold text-white/80 hover:border-purple-400/50"
+                              >
+                                ‹
+                              </button>
+                              <span className="text-[0.78rem] font-extrabold capitalize text-white">
+                                {monthLabel}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setCalMonthOffset((o) => o + 1)}
+                                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-xs font-bold text-white/80 hover:border-purple-400/50"
+                              >
+                                ›
+                              </button>
+                            </div>
+                            <div className="mb-1 grid grid-cols-7 text-center text-[0.62rem] font-bold text-white/45">
+                              {weekdays.map((wd) => (
+                                <span key={wd}>{wd}</span>
+                              ))}
+                            </div>
+                            <div className="grid grid-cols-7 gap-1">
+                              {Array.from({ length: firstWeekday }).map((_, i) => (
+                                <span key={`empty-${i}`} />
+                              ))}
+                              {Array.from({ length: daysInMonth }).map((_, idx) => {
+                                const dayNum = idx + 1;
+                                const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                                const selected = cookDate === key;
+                                const isToday = todayKey === key;
+                                return (
+                                  <button
+                                    key={key}
+                                    type="button"
+                                    onClick={() => {
+                                      setCookDate(key);
+                                      setIsCookCalendarOpen(false);
+                                    }}
+                                    className={`relative flex h-8 cursor-pointer items-center justify-center rounded-xl text-[0.74rem] font-bold transition-all ${
+                                      selected
+                                        ? 'border border-purple-300/60 bg-gradient-to-b from-[#9d6bff] to-[#6d28d9] text-white shadow-[0_0_14px_rgba(139,92,246,0.55)]'
+                                        : isToday
+                                          ? 'border border-purple-400/45 bg-purple-500/15 text-purple-200'
+                                          : 'text-white/75 hover:bg-white/[0.08] hover:text-white'
+                                    }`}
+                                  >
+                                    {dayNum}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </motion.div>
+                        );
+                      })()}
+                    </AnimatePresence>
 
                     <button
                       type="button"

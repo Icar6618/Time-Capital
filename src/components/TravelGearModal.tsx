@@ -638,7 +638,11 @@ export function TravelGearModal({
       </div>
 
       {/* Main Scroll Area */}
-      <div className="flex-1 overflow-y-auto px-4 pb-32 pt-3.5">
+      <div
+        className={`flex-1 overflow-y-auto px-4 pb-32 pt-3.5 transition-opacity duration-150 ${
+          isItemModalOpen ? 'pointer-events-none opacity-0' : 'opacity-100'
+        }`}
+      >
         {/* Active Trip Card + Progress Bar */}
         <div className="tc-card p-4">
           <div className="flex items-start justify-between gap-2">
@@ -757,7 +761,7 @@ export function TravelGearModal({
         </div>
 
         {/* 3 Mode Switcher */}
-        <div className="mt-3.5 grid grid-cols-3 gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] p-1">
+        <div className="tc-card mt-3.5 grid grid-cols-3 gap-1.5 !rounded-full p-1">
           {(
             [
               ['packing', isUk ? '🧳 Збір' : '🧳 Packing'],
@@ -769,9 +773,9 @@ export function TravelGearModal({
               key={m}
               type="button"
               onClick={() => setMode(m)}
-              className={`cursor-pointer rounded-xl py-2 text-[0.72rem] font-extrabold transition ${
+              className={`cursor-pointer rounded-full py-2 text-[0.72rem] font-extrabold transition ${
                 mode === m
-                  ? 'bg-purple-600 text-white shadow-[0_0_12px_rgba(168,85,247,0.4)]'
+                  ? 'border border-purple-300/55 bg-purple-600/45 text-white shadow-[0_0_16px_rgba(139,92,246,0.4)]'
                   : 'text-white/60 hover:text-white'
               }`}
             >
@@ -781,13 +785,13 @@ export function TravelGearModal({
         </div>
 
         {/* Search */}
-        <div className="mt-3">
+        <div className="tc-card mt-3 !rounded-full px-3.5 py-2.5">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={isUk ? '🔍 Пошук речі або нотатки...' : '🔍 Search gear or note...'}
-            className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-[0.82rem] text-white placeholder:text-white/35 focus:border-purple-500/50 focus:outline-none"
+            className="w-full bg-transparent text-[0.82rem] text-white placeholder:text-white/45 focus:outline-none"
           />
         </div>
 
@@ -835,7 +839,7 @@ export function TravelGearModal({
 
         {/* Pre-Departure Actions Checklist (shown in Departure mode) */}
         {mode === 'departure' && (
-          <div className="mt-3.5 rounded-2xl border border-amber-400/20 bg-amber-500/[0.06] p-3.5">
+          <div className="tc-card mt-3.5 p-3.5">
             <p className="mb-2 text-[0.74rem] font-black uppercase tracking-wider text-amber-300">
               🛫 {isUk ? 'Перед виходом із дому' : 'Pre-Departure Actions'}
             </p>
@@ -1345,18 +1349,18 @@ export function TravelGearModal({
             </div>
 
             {/* Bottom Footer: CANCEL / SAVE (cleared above BottomNav) */}
-            <div className="grid grid-cols-2 gap-3 border-t border-white/10 bg-[#090414]/90 px-4 pb-[92px] pt-3 backdrop-blur-xl">
+            <div className="grid grid-cols-2 gap-3 bg-transparent px-4 pb-[92px] pt-3">
               <button
                 type="button"
                 onClick={() => setIsItemModalOpen(false)}
-                className="cursor-pointer rounded-full border border-purple-400/35 bg-white/[0.04] py-3 text-[0.82rem] font-black uppercase tracking-wider text-white/85 active:scale-95"
+                className="cursor-pointer rounded-full border border-white/15 bg-white/[0.06] py-3 text-[0.82rem] font-black uppercase tracking-wider text-white/85 backdrop-blur-md active:scale-95"
               >
                 {isUk ? 'Скасувати' : 'Cancel'}
               </button>
               <button
                 type="button"
                 onClick={handleSaveItem}
-                className="cursor-pointer rounded-full bg-gradient-to-r from-purple-600 via-violet-500 to-fuchsia-500 py-3 text-[0.82rem] font-black uppercase tracking-wider text-white shadow-[0_0_24px_rgba(168,85,247,0.5)] active:scale-95"
+                className="cursor-pointer rounded-full border border-purple-300/40 bg-gradient-to-b from-[#9d6bff] to-[#6d28d9] py-3 text-[0.82rem] font-black uppercase tracking-wider text-white shadow-[0_6px_22px_rgba(124,58,237,0.45)] active:scale-95"
               >
                 {isUk ? 'Зберегти' : 'Save'}
               </button>

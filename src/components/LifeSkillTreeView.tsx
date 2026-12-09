@@ -687,13 +687,7 @@ export function LifeSkillTreeView({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
-        className="fixed inset-0 z-0 mx-auto max-w-[430px] touch-none select-none overflow-hidden bg-transparent"
-        style={{
-          backgroundImage:
-            'radial-gradient(rgba(168,85,247,0.16) 1px, transparent 1px)',
-          backgroundSize: '24px 24px',
-          backgroundPosition: `${pan.x}px ${pan.y}px`
-        }}
+        className="fixed inset-0 z-0 mx-auto max-w-[412px] touch-none select-none overflow-hidden bg-transparent"
       >
         {/* Zoom Controls (Top Right, below frosted header) */}
         <div className="absolute right-3 top-[290px] z-20 flex items-center gap-1 rounded-full border border-white/12 bg-black/65 p-1 backdrop-blur-md">
@@ -833,12 +827,12 @@ export function LifeSkillTreeView({
 
             const isHub = node.id === 'hub';
             const sizeCls = isHub
-              ? 'h-40 w-40'
+              ? 'h-[360px] w-[360px]'
               : node.type === 'boss'
-                ? 'h-16 w-16'
+                ? 'h-20 w-20'
                 : node.type === 'milestone'
-                  ? 'h-12 w-12'
-                  : 'h-11 w-11';
+                  ? 'h-[68px] w-[68px]'
+                  : 'h-16 w-16';
 
             const shapeCls = isHub
               ? 'rounded-full'
@@ -895,7 +889,11 @@ export function LifeSkillTreeView({
                 >
                   <span
                     className={`${node.type === 'milestone' && !isHub ? '-rotate-45' : ''} ${
-                      isHub ? 'text-5xl drop-shadow-[0_0_16px_rgba(251,191,36,0.9)]' : node.type === 'boss' ? 'text-2xl' : 'text-lg'
+                      isHub
+                        ? 'text-[8rem] leading-none drop-shadow-[0_0_32px_rgba(251,191,36,1)]'
+                        : node.type === 'boss'
+                          ? 'text-3xl'
+                          : 'text-2xl'
                     }`}
                   >
                     {status === 'locked' ? '🔒' : node.icon}
@@ -903,12 +901,12 @@ export function LifeSkillTreeView({
                 </button>
                 {zoom >= 0.25 && (
                   <span
-                    className={`mt-2 max-w-[115px] truncate rounded-full bg-black/80 px-2 py-0.5 text-center text-[0.66rem] font-bold ${
+                    className={`mt-2 max-w-[155px] whitespace-normal break-words rounded-xl bg-black/80 px-2.5 py-1 text-center text-[0.76rem] font-bold leading-tight ${
                       status === 'completed'
                         ? 'text-amber-300'
                         : isHardcore && status === 'available'
                           ? 'text-rose-300'
-                          : 'text-white/80'
+                          : 'text-white/85'
                     }`}
                   >
                     {node.title}

@@ -10,6 +10,7 @@ import {
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChestReward, ChestRewardModal } from './ChestRewardModal';
 import { ImageCropModal } from './ImageCropModal';
+import { AchievementEmblemSvg } from './AchievementEmblemSvg';
 import {
   ALL_COLLECTIBLE_TIERS_BY_CATEGORY,
   type AppLanguage,
@@ -18,10 +19,13 @@ import {
 } from '../data/collectibleAwards';
 import { APP_LANG_CHANGED_EVENT, getAppLanguage, type SupportedLangCode } from '../utils/appLanguage';
 import {
-  BADGE_CATEGORY_LABELS,
-  loadTieredBadges,
-  type BadgeCategory
+  claimCollectibleCategoryReward,
+  getCollectibleUnlockedCounts,
+  getTotalUnclaimedCollectibles,
+  getUnclaimedCollectibleReward,
+  loadTieredBadges
 } from '../data/tieredAchievements';
+import { playAppSound, triggerHaptic } from '../utils/userPrefs';
 import timeRegularityImg from '../assets/awards/vectors/time-regularity.jpg';
 import financeStreamsImg from '../assets/awards/vectors/finance-streams.jpg';
 import audioReportsImg from '../assets/awards/vectors/audio-reports.jpg';
@@ -129,6 +133,7 @@ interface ProfileModalProps {
   onChangeAvatar?: (url: string) => void;
   onChangeBanner?: (url: string) => void;
   onClose: () => void;
+  onEarnTime?: (amount: number) => void;
   onSettingsClick?: () => void;
   onCompleteProfileClick?: () => void;
   onClaimChestReward?: (reward: ChestReward) => void;
@@ -150,12 +155,14 @@ export function ProfileModal({
   onChangeAvatar,
   onChangeBanner,
   onClose,
+  onEarnTime,
   onSettingsClick,
   onCompleteProfileClick,
   onClaimChestReward,
   onOpenSecretAdmin
 }: ProfileModalProps) {
   const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
+  const [, setClaimTick] = useState(0);
   const [achievementsTab, setAchievementsTab] = useState<'cards' | 'badges'>('cards');
   const [activeAwardVector, setActiveAwardVector] = useState<ProfileAchievement | null>(null);
   const [cardLang, setCardLang] = useState<AppLanguage>(() =>
@@ -245,7 +252,11 @@ export function ProfileModal({
       <div className="pointer-events-none absolute left-1/2 top-24 h-64 w-64 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {/* Scrollable Content with Edge-to-Edge Profile Banner */}
-      <div className="relative z-10 flex-1 overflow-y-auto pb-6">
+      <div
+        className={`relative z-10 flex-1 overflow-y-auto pb-6 transition-opacity duration-150 ${
+          isAchievementsOpen ? 'pointer-events-none opacity-0' : 'opacity-100'
+        }`}
+      >
         {/* Profile Cover Header (Шапка профілю — rounded card matching Try-On Preview) */}
         <div
           className="relative mx-3 mt-[max(env(safe-area-inset-top,0px),14px)] h-44 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#2a1154] via-[#16082f] to-[#0b0518]"
@@ -371,8 +382,7 @@ export function ProfileModal({
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <line x1="19" y1="12" x2="5" y2="12" />
-                <polyline points="12 19 5 12 12 5" />
+                <polyline points="15 18 9 12 15 6" />
               </svg>
             </button>
 
@@ -625,8 +635,11 @@ export function ProfileModal({
             onClick={() => setIsAchievementsOpen(true)}
             className="flex w-full cursor-pointer items-center justify-between text-left transition-opacity hover:opacity-85"
           >
-            <h3 className="text-[0.75rem] font-extrabold uppercase tracking-widest text-white/55">
-              Досягнення
+            <h3 className="flex items-center gap-2 text-[0.75rem] font-extrabold uppercase tracking-widest text-white/55">
+              <span>Досягнення</span>
+              {getTotalUnclaimedCollectibles() > 0 && (
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.85)]" />
+              )}
             </h3>
             <span className="flex items-center text-white/40 transition-colors group-hover:text-white/75">
               <svg
@@ -644,25 +657,29 @@ export function ProfileModal({
             </span>
           </button>
 
-          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-            {ACHIEVEMENTS_2_0.map((ach) => (
+          <div className="flex gap-2.5 overflow-x-auto pb-2 no-scrollbar">
+            {ACHIEVEMENTS_2_0.map((rawAch) => {
+              const liveCounts = getCollectibleUnlockedCounts();
+              const unlockedCount = liveCounts[rawAch.category] ?? 0;
+              const totalCards = (ALL_COLLECTIBLE_TIERS_BY_CATEGORY[rawAch.category] || []).length;
+              const ach = {
+                ...rawAch,
+                unlockedCount,
+                unlocked: unlockedCount > 0,
+                progressText: `${unlockedCount}/${totalCards}`
+              };
+              return (
               <button
                 key={ach.id}
                 type="button"
                 onClick={() => setIsAchievementsOpen(true)}
-                className={`flex w-[92px] shrink-0 cursor-pointer flex-col items-center justify-between rounded-2xl border p-2 text-center transition-all ${
+                className={`tc-card flex w-[96px] shrink-0 cursor-pointer flex-col items-center justify-between !rounded-[22px] p-2.5 text-center transition-all hover:scale-[1.02] ${
                   ach.unlocked
-                    ? 'border-purple-400/50 bg-purple-600/20 shadow-[0_0_18px_rgba(139,92,246,0.25)]'
-                    : 'border-white/10 bg-white/[0.03] opacity-65'
+                    ? '!border-purple-300/55 shadow-[0_0_20px_rgba(139,92,246,0.3)]'
+                    : 'opacity-85'
                 }`}
               >
-                <div className="h-12 w-12 overflow-hidden rounded-xl border border-white/15 bg-black/40">
-                  <img
-                    src={ach.image}
-                    alt={ach.title}
-                    className={`h-full w-full object-cover ${ach.unlocked ? '' : 'grayscale-[55%]'}`}
-                  />
-                </div>
+                <AchievementEmblemSvg id={ach.id} unlocked={ach.unlocked} />
                 <span className="mt-1.5 line-clamp-2 text-[0.62rem] font-bold leading-tight text-white">
                   {ach.title}
                 </span>
@@ -670,7 +687,8 @@ export function ProfileModal({
                   {ach.progressText}
                 </span>
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
         </div>
@@ -719,136 +737,113 @@ export function ProfileModal({
                 <span className="h-9 w-9" />
               ) : (
                 <span className="w-9 text-right font-mono text-[0.75rem] font-bold text-purple-300">
-                  2/{ACHIEVEMENTS_2_0.length}
+                  {(() => {
+                    const liveCounts = getCollectibleUnlockedCounts();
+                    const unlockedVectors = ACHIEVEMENTS_2_0.filter(
+                      (a) => (liveCounts[a.category] ?? 0) > 0
+                    ).length;
+                    const unlockedBadges = loadTieredBadges(streakDays).filter(
+                      (b) => b.unlockedTier > 0
+                    ).length;
+                    return `${unlockedVectors + unlockedBadges}/${ACHIEVEMENTS_2_0.length + 9}`;
+                  })()}
                 </span>
               )}
             </header>
 
             {!activeAwardVector ? (
-              <div className="flex flex-1 flex-col overflow-hidden">
-                <div className="px-4 pt-3">
-                  <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-1">
-                    <button
-                      type="button"
-                      onClick={() => setAchievementsTab('cards')}
-                      className={`cursor-pointer rounded-xl py-2 text-[0.74rem] font-extrabold transition-all ${
-                        achievementsTab === 'cards'
-                          ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
-                          : 'text-white/55 hover:text-white'
-                      }`}
-                    >
-                      🃏 Колекційні картки
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAchievementsTab('badges')}
-                      className={`cursor-pointer rounded-xl py-2 text-[0.74rem] font-extrabold transition-all ${
-                        achievementsTab === 'badges'
-                          ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
-                          : 'text-white/55 hover:text-white'
-                      }`}
-                    >
-                      🏅 Рівневі бейджі (9)
-                    </button>
-                  </div>
-                </div>
-
-                {achievementsTab === 'cards' ? (
-                  <div className="flex-1 space-y-2.5 overflow-y-auto px-4 pb-6 pt-3">
-                    {ACHIEVEMENTS_2_0.map((ach) => (
-                      <button
+              <div className="flex-1 space-y-5 overflow-y-auto px-4 pb-8 pt-3">
+                <div className="space-y-2.5">
+                    {ACHIEVEMENTS_2_0.map((rawAch) => {
+                      const liveCounts = getCollectibleUnlockedCounts();
+                      const unlockedCount = liveCounts[rawAch.category] ?? 0;
+                      const totalCards = (ALL_COLLECTIBLE_TIERS_BY_CATEGORY[rawAch.category] || []).length;
+                      const ach = {
+                        ...rawAch,
+                        unlockedCount,
+                        unlocked: unlockedCount > 0,
+                        progressText: `${unlockedCount}/${totalCards}`
+                      };
+                      const { unclaimedCount, rewardTime: unclaimedReward } =
+                        getUnclaimedCollectibleReward(rawAch.category);
+                      return (
+                      <div
                         key={ach.id}
-                        type="button"
                         onClick={() => setActiveAwardVector(ach)}
-                        className={`tc-card flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-colors ${
+                        className={`tc-card relative flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-colors ${
                           ach.unlocked
                             ? 'border-purple-400/50 bg-purple-600/15 hover:bg-purple-600/25'
                             : 'hover:bg-white/[0.05]'
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-black/40">
-                            <img
-                              src={ach.image}
-                              alt={ach.title}
-                              className={`h-full w-full object-cover ${ach.unlocked ? '' : 'grayscale-[55%]'}`}
-                            />
+                          <div className="relative">
+                            <AchievementEmblemSvg id={ach.id} unlocked={ach.unlocked} />
+                            {unclaimedCount > 0 && (
+                              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-[#080412] bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+                            )}
                           </div>
                           <div className="min-w-0">
                             <p className="truncate text-[0.9rem] font-extrabold text-white">{ach.title}</p>
                             <p className="truncate text-[0.72rem] text-white/55">{ach.subtitle}</p>
                             <p className="mt-0.5 font-mono text-[0.68rem] text-purple-200/80">
-                              Карток: {ach.unlockedCount}/
-                              {(ALL_COLLECTIBLE_TIERS_BY_CATEGORY[ach.category] || []).length}
+                              Карток: {ach.unlockedCount}/{totalCards}
                             </p>
                           </div>
                         </div>
-                        <span className="text-white/40">›</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-3">
-                    {(['discipline', 'focus', 'tasks', 'vision'] as BadgeCategory[]).map((cat) => {
-                      const badges = loadTieredBadges(streakDays).filter((b) => b.category === cat);
+                        {unclaimedCount > 0 ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const earned = claimCollectibleCategoryReward(rawAch.category);
+                              if (earned > 0) {
+                                onEarnTime?.(earned);
+                                playAppSound('celebrate');
+                                triggerHaptic('success');
+                                setClaimTick((t) => t + 1);
+                              }
+                            }}
+                            className="shrink-0 cursor-pointer rounded-full border border-amber-300/60 bg-amber-500/25 px-3 py-1.5 font-mono text-[0.7rem] font-black text-amber-200 transition-colors hover:bg-amber-500/35 active:scale-95"
+                          >
+                            🎁 +{unclaimedReward} $TIME
+                          </button>
+                        ) : (
+                          <span className="text-white/40">›</span>
+                        )}
+                      </div>
+                      );
+                    })}
+                    {loadTieredBadges(streakDays).map((badge) => {
+                      const unlocked = badge.unlockedTier > 0;
                       return (
-                        <div key={cat} className="space-y-2">
-                          <h3 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-wider text-white/55">
-                            {BADGE_CATEGORY_LABELS[cat]}
-                          </h3>
-                          {badges.map((badge) => {
-                            const nextTarget =
-                              badge.tiers[badge.unlockedTier] ??
-                              badge.tiers[badge.tiers.length - 1];
-                            const nextReward =
-                              badge.rewards[badge.unlockedTier] ??
-                              badge.rewards[badge.rewards.length - 1];
-                            const pct = Math.min(
-                              100,
-                              Math.round((badge.currentValue / Math.max(1, nextTarget)) * 100)
-                            );
-                            return (
-                              <div key={badge.id} className="tc-card space-y-2 p-3.5">
-                                <div className="flex items-start justify-between gap-2.5">
-                                  <div className="flex min-w-0 items-center gap-3">
-                                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-purple-400/30 bg-purple-500/15 text-xl">
-                                      {badge.icon}
-                                    </span>
-                                    <div className="min-w-0">
-                                      <p className="truncate text-[0.88rem] font-extrabold text-white">
-                                        {badge.title}
-                                      </p>
-                                      <p className="text-[0.7rem] text-white/55">
-                                        {badge.description}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  <span className="shrink-0 rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[0.64rem] font-black text-amber-300">
-                                    +{nextReward} $TIME
-                                  </span>
-                                </div>
-                                <div className="flex items-center justify-between text-[0.68rem]">
-                                  <span className="tracking-widest text-amber-300">
-                                    {badge.tiers.map((_, i) => (i < badge.unlockedTier ? '★' : '☆')).join(' ')}
-                                  </span>
-                                  <span className="font-mono font-bold text-white/60">
-                                    {badge.currentValue} / {nextTarget}
-                                  </span>
-                                </div>
-                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                                  <div
-                                    className="h-full rounded-full bg-gradient-to-r from-purple-500 to-amber-400"
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })}
+                        <div
+                          key={badge.id}
+                          className={`tc-card flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors ${
+                            unlocked
+                              ? 'border-purple-400/50 bg-purple-600/15 hover:bg-purple-600/25'
+                              : 'hover:bg-white/[0.05]'
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <AchievementEmblemSvg id={badge.id} unlocked={unlocked} />
+                            <div className="min-w-0">
+                              <p className="truncate text-[0.9rem] font-extrabold text-white">
+                                {badge.title}
+                              </p>
+                              <p className="truncate text-[0.72rem] text-white/55">
+                                {badge.description}
+                              </p>
+                              <p className="mt-0.5 font-mono text-[0.68rem] text-purple-200/80">
+                                Карток: {badge.unlockedTier}/{badge.tiers.length}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-white/40">›</span>
                         </div>
                       );
                     })}
-                  </div>
-                )}
+                </div>
               </div>
             ) : (
               <div className="flex-1 overflow-y-auto px-4 pb-8 pt-4">

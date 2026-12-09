@@ -6,6 +6,7 @@ import {
   verifyAccountPassword,
   verifyBiometricPrompt
 } from '../utils/appSecurity';
+import { getMascotSrc } from '../utils/mascot';
 
 interface ProfileEditModalProps {
   avatarUrl?: string | null;
@@ -488,9 +489,11 @@ export function ProfileEditModal({
             >
               {deleteStep === 'confirm1' && (
                 <>
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-500/35 bg-rose-500/15 text-2xl">
-                    ⚠️
-                  </div>
+                  <img
+                    src={getMascotSrc('never_give_up')}
+                    alt="Mascot"
+                    className="mx-auto h-24 w-24 rounded-2xl border border-rose-500/35 object-cover shadow-[0_0_24px_rgba(244,63,94,0.28)]"
+                  />
                   <div className="space-y-1.5">
                     <h2 className="text-[1.1rem] font-extrabold text-white">
                       {isUk ? 'Чи точно ви хочете?' : 'Are you sure?'}
@@ -623,9 +626,11 @@ export function ProfileEditModal({
 
               {deleteStep === 'confirm2' && (
                 <>
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-500/45 bg-rose-500/20 text-2xl">
-                    🥺
-                  </div>
+                  <img
+                    src={getMascotSrc('no_panic')}
+                    alt="Mascot"
+                    className="mx-auto h-24 w-24 rounded-2xl border border-rose-500/45 object-cover shadow-[0_0_24px_rgba(244,63,94,0.35)]"
+                  />
                   <div className="space-y-1.5">
                     <h2 className="text-[1.14rem] font-black text-white">
                       {isUk ? 'Ви Точно-Точно цього хочете?' : 'Are you Really-Really sure?'}
@@ -656,8 +661,12 @@ export function ProfileEditModal({
               )}
 
               {deleteStep === 'farewell' && (
-                <div className="space-y-3 py-5">
-                  <div className="text-4xl">👋</div>
+                <div className="space-y-3 py-4">
+                  <img
+                    src={getMascotSrc('error_404')}
+                    alt="Mascot"
+                    className="mx-auto h-24 w-24 rounded-2xl border border-purple-400/35 object-cover"
+                  />
                   <h2 className="text-[1.35rem] font-black tracking-tight text-white">
                     {isUk ? 'Ну добре...' : 'Alright then...'}
                   </h2>

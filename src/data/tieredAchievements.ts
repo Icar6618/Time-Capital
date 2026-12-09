@@ -1,3 +1,8 @@
+import {
+  ALL_COLLECTIBLE_TIERS_BY_CATEGORY,
+  type CollectibleCategory
+} from './collectibleAwards';
+
 export type BadgeCategory = 'discipline' | 'focus' | 'tasks' | 'vision';
 
 export interface TieredBadge {
@@ -23,18 +28,6 @@ export const BADGE_CATEGORY_LABELS: Record<BadgeCategory, string> = {
 export const TIERED_BADGES_STORAGE_KEY = 'tc3_tiered_badges_v1';
 
 export const DEFAULT_TIERED_BADGES: TieredBadge[] = [
-  {
-    id: 'unbreakable',
-    category: 'discipline',
-    icon: '🔥',
-    title: 'Незламний',
-    description: 'Тримай щоденний вогник без перерв',
-    currentValue: 1,
-    tiers: [3, 7, 30, 100, 365],
-    rewards: [15, 30, 75, 150, 500],
-    unlockedTier: 0,
-    unlockedDates: []
-  },
   {
     id: 'weekend_hero',
     category: 'discipline',
@@ -130,6 +123,42 @@ export const DEFAULT_TIERED_BADGES: TieredBadge[] = [
     rewards: [100],
     unlockedTier: 0,
     unlockedDates: []
+  },
+  {
+    id: 'slot_architect',
+    category: 'vision',
+    icon: '🔓',
+    title: 'Архітектор слотів',
+    description: 'Розширюй слоти функцій у Магазині $TIME',
+    currentValue: 0,
+    tiers: [1, 5, 15, 35, 75],
+    rewards: [20, 40, 80, 150, 300],
+    unlockedTier: 0,
+    unlockedDates: []
+  },
+  {
+    id: 'time_investor',
+    category: 'vision',
+    icon: '💰',
+    title: 'Інвестор $TIME',
+    description: 'Вкладай $TIME у покупки та прокачку додатку',
+    currentValue: 0,
+    tiers: [100, 500, 1500, 5000, 15000],
+    rewards: [25, 60, 120, 250, 500],
+    unlockedTier: 0,
+    unlockedDates: []
+  },
+  {
+    id: 'style_collector',
+    category: 'vision',
+    icon: '👑',
+    title: 'Колекціонер стилю',
+    description: 'Збирай міфічні рамки аватарки та шапки профілю',
+    currentValue: 0,
+    tiers: [1, 3, 10, 25, 50],
+    rewards: [25, 50, 120, 250, 500],
+    unlockedTier: 0,
+    unlockedDates: []
   }
 ];
 
@@ -139,7 +168,13 @@ export function loadTieredBadges(liveStreakDays?: number): TieredBadge[] {
     const raw = localStorage.getItem(TIERED_BADGES_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as TieredBadge[];
-      if (Array.isArray(parsed) && parsed.length > 0) list = parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        // Filter out removed duplicates and merge in newly added default badges
+        const filtered = parsed.filter((b) => b.id !== 'unbreakable');
+        const existingIds = new Set(filtered.map((b) => b.id));
+        const missing = DEFAULT_TIERED_BADGES.filter((b) => !existingIds.has(b.id));
+        list = [...filtered, ...missing];
+      }
     }
   } catch {
     // ignore
@@ -158,9 +193,137 @@ export function loadTieredBadges(liveStreakDays?: number): TieredBadge[] {
   return list;
 }
 
+export const ACHIEVEMENT_UNLOCKED_EVENT = 'tc3_achievement_unlocked';
+export const COLLECTIBLE_UNLOCKED_KEY = 'tc3_collectible_unlocked_v1';
+export const COLLECTIBLE_CLAIMED_KEY = 'tc3_collectible_claimed_v1';
+
+export interface AchievementUnlockPayload {
+  id: string;
+  title: string;
+  subtitle: string;
+  rewardTime: number;
+}
+
+export function dispatchAchievementUnlocked(payload: AchievementUnlockPayload): void {
+  try {
+    window.dispatchEvent(new CustomEvent<AchievementUnlockPayload>(ACHIEVEMENT_UNLOCKED_EVENT, { detail: payload }));
+  } catch {
+    // ignore
+  }
+}
+
+export function getCollectibleUnlockedCounts(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(COLLECTIBLE_UNLOCKED_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getCollectibleClaimedCounts(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(COLLECTIBLE_CLAIMED_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getUnclaimedCollectibleReward(category: CollectibleCategory): {
+  unclaimedCount: number;
+  rewardTime: number;
+} {
+  const unlocked = getCollectibleUnlockedCounts()[category] ?? 0;
+  const claimed = getCollectibleClaimedCounts()[category] ?? 0;
+  if (unlocked <= claimed) return { unclaimedCount: 0, rewardTime: 0 };
+  const tiers = ALL_COLLECTIBLE_TIERS_BY_CATEGORY[category] || [];
+  const unclaimedTiers = tiers.slice(claimed, unlocked);
+  return {
+    unclaimedCount: unclaimedTiers.length,
+    rewardTime: unclaimedTiers.reduce((acc, t) => acc + t.rewardTime, 0)
+  };
+}
+
+export function getTotalUnclaimedCollectibles(): number {
+  const cats = Object.keys(ALL_COLLECTIBLE_TIERS_BY_CATEGORY) as CollectibleCategory[];
+  return cats.reduce((acc, cat) => acc + getUnclaimedCollectibleReward(cat).unclaimedCount, 0);
+}
+
+export function claimCollectibleCategoryReward(category: CollectibleCategory): number {
+  const { unclaimedCount, rewardTime } = getUnclaimedCollectibleReward(category);
+  if (unclaimedCount <= 0) return 0;
+  const unlocked = getCollectibleUnlockedCounts()[category] ?? 0;
+  const claimedMap = getCollectibleClaimedCounts();
+  claimedMap[category] = unlocked;
+  try {
+    localStorage.setItem(COLLECTIBLE_CLAIMED_KEY, JSON.stringify(claimedMap));
+  } catch {
+    // ignore
+  }
+  return rewardTime;
+}
+
+const COLLECTIBLE_VECTOR_META: Record<
+  CollectibleCategory,
+  { id: string; title: string }
+> = {
+  ideas: { id: 'ideas-insights', title: 'Ідеї та інсайти' },
+  days: { id: 'time-regularity', title: 'Час і регулярність' },
+  streams: { id: 'finance-streams', title: 'Фінансові потоки' },
+  missions: { id: 'daily-mission', title: 'Щоденні місії' },
+  templates: { id: 'templates-structure', title: 'Структура дня' },
+  audio: { id: 'audio-reports', title: 'Аудіо-звіти' },
+  media: { id: 'media-visual', title: 'Медіа-архів' }
+};
+
+export function syncCollectibleProgress(
+  counts: Partial<Record<CollectibleCategory, number>>,
+  silent = false
+): number {
+  const prev = getCollectibleUnlockedCounts();
+  let totalReward = 0;
+  let changed = false;
+  const next = { ...prev };
+
+  (Object.keys(counts) as CollectibleCategory[]).forEach((cat) => {
+    const val = counts[cat] ?? 0;
+    const meta = COLLECTIBLE_VECTOR_META[cat];
+    const tiers = ALL_COLLECTIBLE_TIERS_BY_CATEGORY[cat] || [];
+    if (!meta || tiers.length === 0) return;
+    const unlockedNow = tiers.filter((t) => val >= t.requirement).length;
+    const prevUnlocked = prev[cat] ?? 0;
+    if (unlockedNow > prevUnlocked) {
+      next[cat] = unlockedNow;
+      changed = true;
+      const newlyUnlocked = tiers.slice(prevUnlocked, unlockedNow);
+      const reward = newlyUnlocked.reduce((acc, t) => acc + t.rewardTime, 0);
+      totalReward += reward;
+      if (!silent) {
+        dispatchAchievementUnlocked({
+          id: meta.id,
+          title: meta.title,
+          subtitle: `Нова картка (${unlockedNow}/${tiers.length})`,
+          rewardTime: reward
+        });
+      }
+    }
+  });
+
+  if (changed) {
+    try {
+      localStorage.setItem(COLLECTIBLE_UNLOCKED_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+  return totalReward;
+}
+
 export function incrementTieredBadge(badgeId: string, delta = 1): number {
   const list = loadTieredBadges();
   let rewardEarned = 0;
+  let unlockedMeta: { title: string; tier: number; total: number } | null = null;
   const updated = list.map((b) => {
     if (b.id !== badgeId) return b;
     const nextVal = b.currentValue + delta;
@@ -170,6 +333,7 @@ export function incrementTieredBadge(badgeId: string, delta = 1): number {
       rewardEarned += b.rewards[nextTier] || 0;
       nextDates.push(new Date().toISOString());
       nextTier += 1;
+      unlockedMeta = { title: b.title, tier: nextTier, total: b.tiers.length };
     }
     return {
       ...b,
@@ -182,6 +346,15 @@ export function incrementTieredBadge(badgeId: string, delta = 1): number {
     localStorage.setItem(TIERED_BADGES_STORAGE_KEY, JSON.stringify(updated));
   } catch {
     // ignore
+  }
+  if (rewardEarned > 0 && unlockedMeta) {
+    const meta = unlockedMeta as { title: string; tier: number; total: number };
+    dispatchAchievementUnlocked({
+      id: badgeId,
+      title: meta.title,
+      subtitle: `Рівень ${meta.tier}/${meta.total} розблоковано!`,
+      rewardTime: rewardEarned
+    });
   }
   return rewardEarned;
 }

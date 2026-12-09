@@ -3,16 +3,15 @@ import { AppLanguage, TRANSLATIONS } from '../i18n';
 
 interface WelcomeScreenProps {
   lang: AppLanguage;
-  onChangeLang: (lang: AppLanguage) => void;
+  onChangeLang?: (lang: AppLanguage) => void;
   onContinue: () => void;
 }
 
 /**
  * Screen #1 of the first launch:
- * language toggle (UK / EN) at the top, big project wordmark in the center,
- * and a single "Continue" button at the bottom.
+ * big project wordmark in the center and a single "Continue" button at the bottom.
  */
-export function WelcomeScreen({ lang, onChangeLang, onContinue }: WelcomeScreenProps) {
+export function WelcomeScreen({ lang, onContinue }: WelcomeScreenProps) {
   const t = TRANSLATIONS[lang].welcome;
 
   return (
@@ -20,44 +19,15 @@ export function WelcomeScreen({ lang, onChangeLang, onContinue }: WelcomeScreenP
       {/* soft ambient glow behind the wordmark */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
-      {/* Top language selector */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 flex justify-end px-4 pt-1"
-      >
-        <div
-          role="group"
-          aria-label="Language"
-          className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.05] p-1 backdrop-blur-md"
-        >
-          <button
-            type="button"
-            onClick={() => onChangeLang('uk')}
-            className={`cursor-pointer rounded-full px-3.5 py-1 text-[0.72rem] font-extrabold tracking-wider transition-all ${
-              lang === 'uk'
-                ? 'bg-gradient-to-b from-[#9d6bff] to-[#6d28d9] text-white shadow-[0_4px_14px_rgba(124,58,237,0.5)]'
-                : 'text-white/55 hover:text-white'
-            }`}
-          >
-            УКР
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeLang('en')}
-            className={`cursor-pointer rounded-full px-3.5 py-1 text-[0.72rem] font-extrabold tracking-wider transition-all ${
-              lang === 'en'
-                ? 'bg-gradient-to-b from-[#9d6bff] to-[#6d28d9] text-white shadow-[0_4px_14px_rgba(124,58,237,0.5)]'
-                : 'text-white/55 hover:text-white'
-            }`}
-          >
-            ENG
-          </button>
-        </div>
-      </motion.div>
-
-      <section className="relative z-10 flex flex-1 items-center justify-center px-6">
+      <section className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 px-6">
+        <motion.img
+          src={`./mascot/${lang === 'uk' ? 'uk' : 'en'}/hello.jpg`}
+          alt="Time Capital Mascot"
+          initial={{ opacity: 0, scale: 0.85, y: 12 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          className="h-36 w-36 rounded-3xl border border-purple-400/35 object-cover shadow-[0_0_40px_rgba(139,92,246,0.4)]"
+        />
         <motion.h1
           initial={{ opacity: 0, y: 14, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}

@@ -204,7 +204,7 @@ export function ScheduleTemplatesModal({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 20 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-[80] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      className="fixed inset-0 z-[160] mx-auto flex max-w-[412px] flex-col !bg-[#0a0516]/90 text-white backdrop-blur-2xl"
     >
       {/* Header */}
       <header className="flex shrink-0 items-start justify-between px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">

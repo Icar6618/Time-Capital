@@ -11,6 +11,8 @@
   --tc-accent: #8b5cf6;
   --tc-accent-strong: #7c3aed;
   --tc-accent-dark: #5b21b6;
+  --tc-primary-rgb: 96, 0, 149;
+  --tc-grid-rgb: 139, 92, 246;
 
   --tc-droplet-border: rgba(192, 132, 252, 0.48);
   --tc-droplet-shadow: rgba(124, 58, 237, 0.46);
@@ -46,6 +48,13 @@ body {
   color: #fff;
 }
 
+/* Make full-screen modals translucent when custom background or pattern is active */
+:root[data-custom-bg="1"] .fixed.inset-0.bg-\[\#080412\],
+:root[data-custom-bg="1"] .fixed.inset-0.bg-\[\#06030d\],
+:root[data-custom-bg="1"] .fixed.inset-0.bg-\[\#05040b\] {
+  background-color: rgba(8, 4, 18, 0.28) !important;
+}
+
 /* Shared full-screen shell for every first-launch screen */
 .tc-screen {
   position: relative;
@@ -57,8 +66,8 @@ body {
   margin: 0 auto;
   overflow: hidden;
   background:
-    radial-gradient(120% 70% at 50% 0%, rgba(96, 0, 149, 0.55) 0%, rgba(64, 0, 114, 0.28) 38%, rgba(22, 1, 80, 0.12) 62%, transparent 100%),
-    linear-gradient(180deg, #0a0614 0%, #05040b 100%);
+    radial-gradient(120% 70% at 50% 0%, rgba(var(--tc-primary-rgb, 96, 0, 149), 0.55) 0%, rgba(var(--tc-grid-rgb, 139, 92, 246), 0.16) 40%, transparent 100%),
+    linear-gradient(180deg, var(--tc-bg-top, #0a0614) 0%, var(--tc-bg, #05040b) 100%);
   padding-top: calc(max(env(safe-area-inset-top, 0px), var(--tc-safe-top)) + 16px);
   padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--tc-safe-bottom)) + 20px);
 }
@@ -89,13 +98,23 @@ body {
   transform: translateY(2px) scale(0.99);
 }
 
-/* Glass form card + inputs */
+/* iOS 26 Liquid / Frosted Glass card */
 .tc-card {
-  border: 1px solid var(--tc-glass-border);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 1.75rem;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.025));
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
-  backdrop-filter: blur(14px) saturate(145%);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  backdrop-filter: blur(16px) saturate(165%);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.52),
+    inset 0 0 14px rgba(168, 85, 247, 0.14),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.14),
+    0 12px 32px -4px rgba(0, 0, 0, 0.45);
 }
 
 .tc-field {
@@ -143,11 +162,20 @@ body {
 }
 
 .tc-modal-glass {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: linear-gradient(180deg, rgba(24, 18, 42, 0.94) 0%, rgba(11, 9, 20, 0.97) 100%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  backdrop-filter: blur(20px) saturate(150%);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 40px rgba(124, 58, 237, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(
+    135deg,
+    rgba(30, 20, 52, 0.72) 0%,
+    rgba(14, 9, 28, 0.82) 55%,
+    rgba(24, 15, 44, 0.76) 100%
+  );
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.48),
+    inset 0 0 18px rgba(168, 85, 247, 0.16),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.14),
+    0 24px 64px rgba(0, 0, 0, 0.65);
 }
 
 .no-scrollbar::-webkit-scrollbar {

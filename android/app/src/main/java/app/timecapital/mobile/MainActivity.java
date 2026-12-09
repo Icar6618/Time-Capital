@@ -815,6 +815,22 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void requestNotificationPermission() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        ActivityCompat.requestPermissions(
+                                MainActivity.this,
+                                new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                                REQ_MEDIA_PERMS
+                        );
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void cancelLocalReminder(int reminderId) {
             try {
                 AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);

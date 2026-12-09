@@ -112,9 +112,8 @@ export async function verifyBiometricPrompt(opts?: {
         return true;
       }
     }
-    // Graceful fallback when WebView/HTTP does not expose platform WebAuthn
-    await new Promise((resolve) => setTimeout(resolve, 650));
-    return true;
+    // Never auto-approve when real platform WebAuthn is unavailable in WebView
+    return false;
   } catch {
     return false;
   }

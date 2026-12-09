@@ -451,14 +451,20 @@ export const MISSION_COLLECTIBLE_TIERS: CollectibleCardTier[] = (
   };
 });
 
+const scaleTierRewards = (tiers: CollectibleCardTier[]): CollectibleCardTier[] =>
+  tiers.map((t) => ({
+    ...t,
+    rewardTime: Math.max(25, Math.round(t.rewardTime / 50) * 5)
+  }));
+
 export const ALL_COLLECTIBLE_TIERS_BY_CATEGORY: Record<CollectibleCategory, CollectibleCardTier[]> = {
-  streams: STREAM_COLLECTIBLE_TIERS,
-  days: DAYS_COLLECTIBLE_TIERS,
-  audio: AUDIO_COLLECTIBLE_TIERS,
-  templates: TEMPLATE_COLLECTIBLE_TIERS,
-  ideas: IDEAS_COLLECTIBLE_TIERS,
-  media: MEDIA_COLLECTIBLE_TIERS,
-  missions: MISSION_COLLECTIBLE_TIERS
+  streams: scaleTierRewards(STREAM_COLLECTIBLE_TIERS),
+  days: scaleTierRewards(DAYS_COLLECTIBLE_TIERS),
+  audio: scaleTierRewards(AUDIO_COLLECTIBLE_TIERS),
+  templates: scaleTierRewards(TEMPLATE_COLLECTIBLE_TIERS),
+  ideas: scaleTierRewards(IDEAS_COLLECTIBLE_TIERS),
+  media: scaleTierRewards(MEDIA_COLLECTIBLE_TIERS),
+  missions: scaleTierRewards(MISSION_COLLECTIBLE_TIERS)
 };
 
 export function findCollectibleTierById(cardId: string): CollectibleCardTier | null {

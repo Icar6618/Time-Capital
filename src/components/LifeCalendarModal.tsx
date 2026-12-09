@@ -473,8 +473,7 @@ export function LifeCalendarModal({
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <line x1="19" y1="12" x2="5" y2="12" />
-                <polyline points="12 19 5 12 12 5" />
+                <polyline points="15 18 9 12 15 6" />
               </svg>
             </button>
             <h1 className="text-[1.2rem] font-extrabold tracking-tight text-white">
@@ -648,10 +647,7 @@ export function LifeCalendarModal({
 
             <button
               type="button"
-              onClick={() => {
-                setCursorDate(new Date());
-                setActiveTab('week');
-              }}
+              onClick={onClose}
               className="mt-4 w-full cursor-pointer rounded-full border border-purple-300/50 bg-gradient-to-r from-[#9d6bff] via-[#8b5cf6] to-[#7c3aed] py-3 text-[0.84rem] font-extrabold text-white shadow-[0_8px_24px_rgba(139,92,246,0.45)] transition-transform hover:brightness-105 active:scale-[0.99]"
             >
               Планувати сьогоднішній день

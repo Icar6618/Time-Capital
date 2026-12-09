@@ -339,7 +339,7 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
                       key={calc.id}
                       type="button"
                       onClick={() => openCalculator(calc)}
-                      className="flex min-h-[148px] flex-col justify-between rounded-[22px] border border-white/10 bg-white/[0.04] p-4 text-left transition hover:border-purple-400/40 hover:bg-white/[0.07] active:scale-[0.98]"
+                      className="tc-card flex min-h-[148px] flex-col justify-between !rounded-[22px] p-4 text-left transition hover:border-purple-300/45 active:scale-[0.98]"
                     >
                       <div>
                         <p className="line-clamp-2 text-[0.92rem] font-extrabold leading-snug text-white">
@@ -357,7 +357,7 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
                 </div>
 
                 {filteredCalcs.length === 0 && (
-                  <div className="rounded-[22px] border border-white/10 bg-white/[0.03] p-6 text-center text-[0.82rem] text-white/50">
+                  <div className="tc-card !rounded-[22px] p-6 text-center text-[0.82rem] text-white/60">
                     Нічого не знайдено за запитом «{searchQuery}»
                   </div>
                 )}
@@ -367,7 +367,7 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
             /* Saved Presets Tab (2-Column Notes-style Grid) */
             <div className="flex-1 overflow-y-auto px-4 pb-6 pt-1">
               {presets.length === 0 ? (
-                <div className="rounded-[22px] border border-white/10 bg-white/[0.04] p-6 text-center">
+                <div className="tc-card !rounded-[22px] p-6 text-center">
                   <p className="text-[1.4rem]">💾</p>
                   <p className="mt-2 text-[0.88rem] font-bold text-white">
                     Ще немає збережених розрахунків
@@ -385,7 +385,7 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
                     return (
                       <div
                         key={preset.id}
-                        className="relative flex min-h-[148px] flex-col justify-between rounded-[22px] border border-white/10 bg-white/[0.04] p-4"
+                        className="tc-card relative flex min-h-[148px] flex-col justify-between !rounded-[22px] p-4"
                       >
                         <button
                           type="button"
@@ -504,10 +504,10 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
                 setShowThresholdsEditor(false);
                 setShowSaveBar(false);
               }}
-              className={`rounded-2xl border px-2 py-2.5 text-[0.7rem] font-extrabold transition ${
+              className={`tc-card cursor-pointer !rounded-2xl px-2 py-2.5 text-[0.7rem] font-extrabold transition ${
                 showFormulaEditor
-                  ? 'border-purple-400/60 bg-purple-500/25 text-white'
-                  : 'border-white/10 bg-white/[0.04] text-white/75'
+                  ? '!border-purple-300/65 text-white shadow-[0_0_16px_rgba(139,92,246,0.4)]'
+                  : 'text-white/85 hover:text-white'
               }`}
             >
               ✏️ Формула
@@ -519,10 +519,10 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
                 setShowFormulaEditor(false);
                 setShowSaveBar(false);
               }}
-              className={`rounded-2xl border px-2 py-2.5 text-[0.7rem] font-extrabold transition ${
+              className={`tc-card cursor-pointer !rounded-2xl px-2 py-2.5 text-[0.7rem] font-extrabold transition ${
                 showThresholdsEditor
-                  ? 'border-purple-400/60 bg-purple-500/25 text-white'
-                  : 'border-white/10 bg-white/[0.04] text-white/75'
+                  ? '!border-purple-300/65 text-white shadow-[0_0_16px_rgba(139,92,246,0.4)]'
+                  : 'text-white/85 hover:text-white'
               }`}
             >
               🎯 Свої норми
@@ -534,10 +534,10 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
                 setShowFormulaEditor(false);
                 setShowThresholdsEditor(false);
               }}
-              className={`rounded-2xl border px-2 py-2.5 text-[0.7rem] font-extrabold transition ${
+              className={`tc-card cursor-pointer !rounded-2xl px-2 py-2.5 text-[0.7rem] font-extrabold transition ${
                 showSaveBar
-                  ? 'border-amber-400/60 bg-amber-500/20 text-amber-100'
-                  : 'border-white/10 bg-white/[0.04] text-white/75'
+                  ? '!border-amber-300/65 text-amber-100 shadow-[0_0_16px_rgba(245,158,11,0.35)]'
+                  : 'text-white/85 hover:text-white'
               }`}
             >
               💾 Пресет
@@ -671,7 +671,7 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
               return (
                 <div
                   key={field.key}
-                  className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5"
+                  className="tc-card !rounded-2xl p-3.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <label className="text-[0.78rem] font-bold text-white/85">

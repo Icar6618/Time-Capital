@@ -256,8 +256,7 @@ export function TimersModal({ onClose }: TimersModalProps) {
         )}
       </header>
 
-      {/* Top 3 Category Tabs (Timer mode only) */}
-      {clockMode === 'timer' && (
+      {/* Top 3 Category Tabs (tapping any tab switches to Timer mode & selects that category) */}
       <div className="relative z-20 shrink-0 px-4 pb-3 pt-0.5">
         <div className="grid grid-cols-3 rounded-full border border-white/10 bg-white/[0.04] p-1">
           {(
@@ -267,12 +266,15 @@ export function TimersModal({ onClose }: TimersModalProps) {
               { id: 'custom', label: 'Мої пресети' }
             ] as { id: TimerCategory; label: string }[]
           ).map((tab) => {
-            const active = category === tab.id;
+            const active = clockMode === 'timer' && category === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setCategory(tab.id)}
+                onClick={() => {
+                  setClockMode('timer');
+                  setCategory(tab.id);
+                }}
                 className={`cursor-pointer rounded-full py-2 text-[0.72rem] font-extrabold transition-all ${
                   active
                     ? 'border border-purple-300/55 bg-purple-600/40 text-white shadow-[0_0_16px_rgba(139,92,246,0.4)]'
@@ -285,7 +287,6 @@ export function TimersModal({ onClose }: TimersModalProps) {
           })}
         </div>
       </div>
-      )}
 
       {/* Scrollable Body */}
       <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-32">

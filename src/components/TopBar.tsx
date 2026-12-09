@@ -4,6 +4,10 @@ import {
   FRAME_CHANGED_EVENT,
   getEquippedFrame
 } from '../data/avatarFrames';
+import {
+  ACHIEVEMENT_UNLOCKED_EVENT,
+  getTotalUnclaimedCollectibles
+} from '../data/tieredAchievements';
 
 interface TopBarProps {
   streakDays: number;
@@ -29,13 +33,21 @@ export function TopBar({
   const [equippedFrame, setEquippedFrame] = useState<AvatarFrameDef | null>(() =>
     getEquippedFrame()
   );
+  const [unclaimedAchievements, setUnclaimedAchievements] = useState<number>(() =>
+    getTotalUnclaimedCollectibles()
+  );
 
   useEffect(() => {
-    const sync = () => setEquippedFrame(getEquippedFrame());
+    const sync = () => {
+      setEquippedFrame(getEquippedFrame());
+      setUnclaimedAchievements(getTotalUnclaimedCollectibles());
+    };
     window.addEventListener(FRAME_CHANGED_EVENT, sync);
+    window.addEventListener(ACHIEVEMENT_UNLOCKED_EVENT, sync);
     window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener(FRAME_CHANGED_EVENT, sync);
+      window.removeEventListener(ACHIEVEMENT_UNLOCKED_EVENT, sync);
       window.removeEventListener('storage', sync);
     };
   }, []);
@@ -82,7 +94,13 @@ export function TopBar({
               </svg>
             )}
           </div>
-          {equippedFrame?.badgeEmoji && (
+          {unclaimedAchievements > 0 && (
+            <span
+              aria-label="Доступне нове досягнення"
+              className="absolute -right-0.5 -top-0.5 z-20 h-3 w-3 rounded-full border-2 border-[#080412] bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]"
+            />
+          )}
+          {equippedFrame?.badgeEmoji && unclaimedAchievements === 0 && (
             <span className="absolute -right-1 -top-1 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-[#080412] bg-[#160b2c] text-[0.58rem] shadow">
               {equippedFrame.badgeEmoji}
             </span>

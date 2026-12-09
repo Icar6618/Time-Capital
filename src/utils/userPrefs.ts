@@ -83,7 +83,7 @@ export function playClickSound(overrideStyle?: ClickSoundStyle): void {
   const prefs = getUserPrefs();
   if (!prefs.soundEffects && !overrideStyle) return;
   const nowMs = Date.now();
-  if (!overrideStyle && nowMs - lastClickSoundAt < 180) return;
+  if (nowMs - lastClickSoundAt < 180) return;
   lastClickSoundAt = nowMs;
   const ctx = getAudioContext();
   if (!ctx) return;
