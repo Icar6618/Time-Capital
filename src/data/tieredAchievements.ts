@@ -162,7 +162,70 @@ export const DEFAULT_TIERED_BADGES: TieredBadge[] = [
   }
 ];
 
-export function loadTieredBadges(liveStreakDays?: number): TieredBadge[] {
+function readLiveBadgeMetrics(liveStreakDays?: number, liveTimeBalance?: number): Record<string, number> {
+  const metrics: Record<string, number> = {};
+  if (typeof liveStreakDays === 'number' && liveStreakDays > 0) {
+    metrics.weekend_hero = Math.floor(liveStreakDays / 7);
+  }
+  if (typeof liveTimeBalance === 'number' && liveTimeBalance > 0) {
+    metrics.time_investor = liveTimeBalance;
+  }
+  try {
+    const capsulesRaw = localStorage.getItem('tc3_time_capsules_v1');
+    if (capsulesRaw) {
+      const caps = JSON.parse(capsulesRaw);
+      if (Array.isArray(caps)) metrics.time_traveler = caps.length;
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    let completedTasks = 0;
+    let totalSlots = 0;
+    const schedRaw = localStorage.getItem('tc3_schedule_tasks_v1');
+    if (schedRaw) {
+      const arr = JSON.parse(schedRaw);
+      if (Array.isArray(arr)) {
+        totalSlots += arr.length;
+        completedTasks += arr.filter((t: { done?: boolean }) => t?.done).length;
+      }
+    }
+    const quickRaw = localStorage.getItem('tc3_quick_tasks_v1');
+    if (quickRaw) {
+      const arr = JSON.parse(quickRaw);
+      if (Array.isArray(arr)) {
+        completedTasks += arr.filter((t: { done?: boolean }) => t?.done).length;
+      }
+    }
+    const habitsRaw = localStorage.getItem('tc3_habits_v1');
+    if (habitsRaw) {
+      const arr = JSON.parse(habitsRaw);
+      if (Array.isArray(arr)) {
+        for (const h of arr) {
+          if (h?.kind === 'build' && Array.isArray(h.completedDates)) {
+            completedTasks += h.completedDates.length;
+          }
+        }
+      }
+    }
+    if (completedTasks > 0) metrics.productivity_machine = completedTasks;
+    if (totalSlots > 0) metrics.slot_architect = totalSlots;
+  } catch {
+    // ignore
+  }
+  try {
+    const ownedFramesRaw = localStorage.getItem('tc3_owned_frames_v1');
+    if (ownedFramesRaw) {
+      const arr = JSON.parse(ownedFramesRaw);
+      if (Array.isArray(arr)) metrics.style_collector = arr.length;
+    }
+  } catch {
+    // ignore
+  }
+  return metrics;
+}
+
+export function loadTieredBadges(liveStreakDays?: number, liveTimeBalance?: number): TieredBadge[] {
   let list = DEFAULT_TIERED_BADGES;
   try {
     const raw = localStorage.getItem(TIERED_BADGES_STORAGE_KEY);
@@ -179,17 +242,17 @@ export function loadTieredBadges(liveStreakDays?: number): TieredBadge[] {
   } catch {
     // ignore
   }
-  if (typeof liveStreakDays === 'number') {
-    list = list.map((b) =>
-      b.id === 'unbreakable'
-        ? {
-            ...b,
-            currentValue: Math.max(b.currentValue, liveStreakDays),
-            unlockedTier: b.tiers.filter((t) => Math.max(b.currentValue, liveStreakDays) >= t).length
-          }
-        : b
-    );
-  }
+  const liveMetrics = readLiveBadgeMetrics(liveStreakDays, liveTimeBalance);
+  list = list.map((b) => {
+    const liveVal = liveMetrics[b.id] ?? 0;
+    const nextVal = Math.max(b.currentValue, liveVal);
+    const nextTier = b.tiers.filter((t) => nextVal >= t).length;
+    return {
+      ...b,
+      currentValue: nextVal,
+      unlockedTier: Math.max(b.unlockedTier, nextTier)
+    };
+  });
   return list;
 }
 

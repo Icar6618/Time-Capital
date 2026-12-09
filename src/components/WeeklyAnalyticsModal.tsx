@@ -77,26 +77,83 @@ function readCompletedSkillsCount(): number {
   }
 }
 
-function readHabitsCompletionsByDate(): Record<string, number> {
-  const map: Record<string, number> = {};
+function readHabitsAnalytics(): {
+  byDate: Record<string, number>;
+  buildCount: number;
+  quitCount: number;
+  bestQuitDays: number;
+} {
+  const byDate: Record<string, number> = {};
+  let buildCount = 0;
+  let quitCount = 0;
+  let bestQuitDays = 0;
   try {
     const raw = localStorage.getItem('tc3_habits_v1');
-    if (!raw) return map;
+    if (!raw) return { byDate, buildCount, quitCount, bestQuitDays };
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return map;
+    if (!Array.isArray(parsed)) return { byDate, buildCount, quitCount, bestQuitDays };
+    const nowMs = Date.now();
     for (const h of parsed) {
-      if (h && h.kind === 'build' && Array.isArray(h.completedDates)) {
-        for (const dk of h.completedDates) {
-          if (typeof dk === 'string') {
-            map[dk] = (map[dk] || 0) + 1;
+      if (!h || typeof h !== 'object') continue;
+      if (h.kind === 'build') {
+        buildCount += 1;
+        if (Array.isArray(h.completedDates)) {
+          for (const dk of h.completedDates) {
+            if (typeof dk === 'string') {
+              byDate[dk] = (byDate[dk] || 0) + 1;
+            }
           }
+        }
+      } else if (h.kind === 'quit') {
+        quitCount += 1;
+        const startMs = h.quitStartAt ? new Date(h.quitStartAt).getTime() : NaN;
+        if (!Number.isNaN(startMs)) {
+          const days = Math.max(0, Math.floor((nowMs - startMs) / 86400000));
+          if (days > bestQuitDays) bestQuitDays = days;
         }
       }
     }
   } catch {
     // ignore
   }
-  return map;
+  return { byDate, buildCount, quitCount, bestQuitDays };
+}
+
+function readStrategy5x5Analytics(): {
+  hasStrategy: boolean;
+  goalsDone: number;
+  goalsTotal: number;
+  vision: string;
+} {
+  try {
+    const raw = localStorage.getItem('tc3_strategy_5x5_v1');
+    if (!raw) return { hasStrategy: false, goalsDone: 0, goalsTotal: 0, vision: '' };
+    const parsed = JSON.parse(raw);
+    const goals = Array.isArray(parsed?.backcasting?.oneYearGoals)
+      ? parsed.backcasting.oneYearGoals
+      : [];
+    const goalsDone = goals.filter((g: { completed?: boolean }) => Boolean(g?.completed)).length;
+    const vision = String(parsed?.future?.['5']?.what || parsed?.future?.['5']?.where || '').trim();
+    return {
+      hasStrategy: Boolean(parsed?.completedAt || vision || goals.length > 0),
+      goalsDone,
+      goalsTotal: goals.length,
+      vision
+    };
+  } catch {
+    return { hasStrategy: false, goalsDone: 0, goalsTotal: 0, vision: '' };
+  }
+}
+
+function readTimeCapsulesCount(): number {
+  try {
+    const raw = localStorage.getItem('tc3_time_capsules_v1');
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
 }
 
 export function WeeklyAnalyticsModal({
@@ -121,7 +178,10 @@ export function WeeklyAnalyticsModal({
       allTasks.push(t);
     }
 
-    const habitsByDate = readHabitsCompletionsByDate();
+    const habitsInfo = readHabitsAnalytics();
+    const habitsByDate = habitsInfo.byDate;
+    const strategyInfo = readStrategy5x5Analytics();
+    const capsulesCount = readTimeCapsulesCount();
 
     const days = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(today);
@@ -139,6 +199,7 @@ export function WeeklyAnalyticsModal({
         dayNum: d.getDate(),
         isToday: i === 6,
         total: dayTasks.length,
+        scheduledDone: doneTasks.length,
         done: doneTasks.length + habitsDone,
         habitsDone,
         focusMin,
@@ -150,15 +211,17 @@ export function WeeklyAnalyticsModal({
     const skillsDone = readCompletedSkillsCount();
     const totalHabitsDoneWeek = days.reduce((s, d) => s + d.habitsDone, 0);
 
-    const totalScheduledDone = days.reduce((s, d) => s + d.done, 0);
+    const totalScheduledOnlyDone = days.reduce((s, d) => s + d.scheduledDone, 0);
     const totalScheduledAll = days.reduce((s, d) => s + d.total, 0);
-    const totalTasksDone = totalScheduledDone + quickDone;
+    const totalTasksDone =
+      totalScheduledOnlyDone + totalHabitsDoneWeek + quickDone + strategyInfo.goalsDone;
     const totalFocusMin = days.reduce((s, d) => s + d.focusMin, 0) + quickDone * 10;
     const maxDone = Math.max(1, ...days.map((d) => d.done));
     const bestDay = [...days].sort((a, b) => b.done - a.done)[0];
+    const totalPlanned = totalScheduledAll + strategyInfo.goalsTotal;
     const completionRate =
-      totalScheduledAll > 0
-        ? Math.round((totalScheduledDone / totalScheduledAll) * 100)
+      totalPlanned > 0
+        ? Math.min(100, Math.round(((totalScheduledOnlyDone + strategyInfo.goalsDone) / totalPlanned) * 100))
         : totalTasksDone > 0
           ? 100
           : 0;
@@ -167,12 +230,17 @@ export function WeeklyAnalyticsModal({
       days,
       maxDone,
       totalTasksDone,
-      totalScheduledDone,
+      totalScheduledDone: totalScheduledOnlyDone,
       totalScheduledAll,
       totalFocusMin,
       quickDone,
       skillsDone,
       totalHabitsDoneWeek,
+      habitsBuildCount: habitsInfo.buildCount,
+      habitsQuitCount: habitsInfo.quitCount,
+      bestQuitDays: habitsInfo.bestQuitDays,
+      strategyInfo,
+      capsulesCount,
       bestDay,
       completionRate
     };
@@ -187,8 +255,10 @@ export function WeeklyAnalyticsModal({
 
   const mascotInsight =
     analytics.totalTasksDone > 0
-      ? `Чудовий ритм! Найпродуктивніший день тижня — ${analytics.bestDay.label} (${analytics.bestDay.done} задач). Тримай вогник і примножуй $TIME!`
-      : 'Тиждень тільки набирає обертів! Виконай першу задачу у Розкладі або Швидких задачах — і графік оживе.';
+      ? `Чудовий ритм! Найпродуктивніший день тижня — ${analytics.bestDay.label} (${analytics.bestDay.done} дій). Тримай вогник і примножуй $TIME!`
+      : analytics.strategyInfo.hasStrategy || analytics.habitsQuitCount > 0 || analytics.capsulesCount > 0
+        ? `Фундамент закладено! У тебе вже активні стратегічні модулі (${analytics.capsulesCount} капсул, ${analytics.habitsQuitCount} таймерів чистоти). Виконай першу задачу або звичку сьогодні!`
+        : 'Тиждень тільки набирає обертів! Виконай першу задачу у Розкладі, Швидких задачах або Трекері звичок — і графік оживе.';
 
   return (
     <motion.div
@@ -453,6 +523,29 @@ export function WeeklyAnalyticsModal({
               color: 'from-[#f97316] to-[#fbbf24]'
             },
             {
+              label: 'Стратегія 5×5 (цілі на рік)',
+              value: analytics.strategyInfo.goalsDone,
+              valueLabel: `${analytics.strategyInfo.goalsDone}/${analytics.strategyInfo.goalsTotal}`,
+              max: Math.max(3, analytics.strategyInfo.goalsTotal),
+              color: 'from-[#a855f7] to-[#ec4899]'
+            },
+            {
+              label: 'Відмова від звичок (рекорд дн.)',
+              value: analytics.bestQuitDays,
+              valueLabel:
+                analytics.habitsQuitCount > 0
+                  ? `${analytics.bestQuitDays} дн. (${analytics.habitsQuitCount})`
+                  : '0',
+              max: Math.max(30, analytics.bestQuitDays),
+              color: 'from-[#ef4444] to-[#f97316]'
+            },
+            {
+              label: 'Капсули часу (запечатано)',
+              value: analytics.capsulesCount,
+              max: Math.max(4, analytics.capsulesCount),
+              color: 'from-[#06b6d4] to-[#8b5cf6]'
+            },
+            {
               label: 'Пройдені виклики',
               value: analytics.skillsDone,
               max: Math.max(5, analytics.skillsDone),
@@ -464,7 +557,9 @@ export function WeeklyAnalyticsModal({
               <div key={row.label}>
                 <div className="mb-1 flex items-center justify-between text-[0.76rem]">
                   <span className="font-bold text-white/85">{row.label}</span>
-                  <span className="font-mono font-extrabold text-purple-200">{row.value}</span>
+                  <span className="font-mono font-extrabold text-purple-200">
+                    {'valueLabel' in row && row.valueLabel ? row.valueLabel : row.value}
+                  </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
                   <div

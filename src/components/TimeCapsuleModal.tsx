@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { addMemoriesToArchive } from '../utils/memoryArchive';
 import { FREE_LIMITS } from '../utils/freeLimits';
@@ -83,6 +83,73 @@ const SCENARIOS: CapsuleScenario[] = [
 ];
 
 const STORAGE_CUSTOM_MOODS_KEY = 'tc3_capsule_custom_moods_v1';
+const STORAGE_CAPSULES_KEY = 'tc3_time_capsules_v1';
+
+function loadStoredCapsules(): SealedCapsule[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_CAPSULES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const nowMs = Date.now();
+    return parsed
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .map((item, idx) => {
+        const rawScenario = String(item.scenarioId || 'year');
+        const scenarioId: CapsuleScenarioId =
+          rawScenario === 'sprint' || rawScenario === 'equator' || rawScenario === 'year' || rawScenario === 'horizon'
+            ? rawScenario
+            : 'year';
+        const scenarioMeta = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[2];
+
+        const createdIso =
+          typeof item.createdAt === 'number'
+            ? new Date(item.createdAt).toISOString()
+            : typeof item.createdAt === 'string' && item.createdAt
+              ? item.createdAt
+              : new Date().toISOString();
+
+        const unlockIso =
+          typeof item.unlockAt === 'number'
+            ? new Date(item.unlockAt).toISOString()
+            : typeof item.unlockAt === 'string' && item.unlockAt
+              ? item.unlockAt
+              : new Date(nowMs + scenarioMeta.days * 86400000).toISOString();
+
+        const diffDays = Math.max(0, Math.ceil((new Date(unlockIso).getTime() - nowMs) / 86400000));
+
+        const titlePrefix = typeof item.title === 'string' && item.title.trim() ? `${item.title.trim()}\n\n` : '';
+        const rawMessage = typeof item.message === 'string' ? item.message : '';
+        const message =
+          titlePrefix && !rawMessage.startsWith(titlePrefix.trim()) ? `${titlePrefix}${rawMessage}` : rawMessage;
+
+        return {
+          id: typeof item.id === 'string' && item.id ? item.id : `cap-migrated-${idx}`,
+          scenarioId,
+          scenarioTitle:
+            typeof item.scenarioTitle === 'string' && item.scenarioTitle
+              ? item.scenarioTitle
+              : scenarioMeta.title,
+          dotColor:
+            typeof item.dotColor === 'string' && item.dotColor ? item.dotColor : scenarioMeta.dotColor,
+          moodWord:
+            typeof item.moodWord === 'string' && item.moodWord
+              ? item.moodWord
+              : typeof item.mood === 'string' && item.mood
+                ? item.mood
+                : 'Фокус',
+          message,
+          photoUrl: typeof item.photoUrl === 'string' ? item.photoUrl : null,
+          hasVoice: Boolean(item.hasVoice),
+          createdAt: createdIso,
+          unlockAt: unlockIso,
+          daysLeft: diffDays
+        };
+      });
+  } catch {
+    return [];
+  }
+}
 
 const DEFAULT_MOOD_WORDS = [
   'Надія',
@@ -105,7 +172,15 @@ function formatDateUk(iso: string): string {
 
 export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
   const [activeTab, setActiveTab] = useState<'list' | 'create'>('list');
-  const [capsules, setCapsules] = useState<SealedCapsule[]>([]);
+  const [capsules, setCapsules] = useState<SealedCapsule[]>(loadStoredCapsules);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_CAPSULES_KEY, JSON.stringify(capsules));
+    } catch {
+      // ignore storage errors
+    }
+  }, [capsules]);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmDeleteMedia, setConfirmDeleteMedia] = useState<
     | { kind: 'photo' }

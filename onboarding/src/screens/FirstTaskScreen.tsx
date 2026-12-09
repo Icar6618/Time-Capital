@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { ModuleGuideOverlay } from '../../../src/components/ModuleGuideOverlay';
 import { playAppSound, triggerHaptic } from '../../../src/utils/userPrefs';
 
 interface FirstTaskScreenProps {
@@ -65,6 +66,12 @@ export function FirstTaskScreen({ onCompleteTask }: FirstTaskScreenProps) {
     setTimePickerTarget(null);
   };
   const [isDone, setIsDone] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setShowGuide(true), 250);
+    return () => window.clearTimeout(t);
+  }, []);
 
   const finalIcon = customIcon.trim() || icon;
   const canCreate = title.trim().length >= 2;
@@ -335,8 +342,11 @@ export function FirstTaskScreen({ onCompleteTask }: FirstTaskScreenProps) {
 
       <button
         type="button"
-        disabled={!canCreate}
-        onClick={() => setPhase('execute')}
+        disabled={!canCreate && !showGuide}
+        onClick={() => {
+          if (!title.trim()) setTitle('Мій перший фокус-блок');
+          setPhase('execute');
+        }}
         className="tc-btn-primary shrink-0 disabled:cursor-not-allowed disabled:opacity-45"
       >
         Створити завдання
@@ -454,6 +464,19 @@ export function FirstTaskScreen({ onCompleteTask }: FirstTaskScreenProps) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {showGuide && (
+        <ModuleGuideOverlay
+          activeModule="first-task"
+          forceShow
+          onClaimReward={() => {
+            setShowGuide(false);
+          }}
+          onDismiss={() => {
+            setShowGuide(false);
+          }}
+        />
+      )}
     </div>
   );
 }

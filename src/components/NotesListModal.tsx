@@ -31,6 +31,7 @@ interface NotesListModalProps {
   onSetHiddenNotes: (ids: string[], hidden: boolean) => void;
   onMoveNotesToTag: (ids: string[], targetTag: string) => void;
   onClose: () => void;
+  hideBackButton?: boolean;
 }
 
 const UK_MONTHS = [
@@ -144,7 +145,8 @@ export function NotesListModal({
   onSetPinnedNotes,
   onSetHiddenNotes,
   onMoveNotesToTag,
-  onClose
+  onClose,
+  hideBackButton = false
 }: NotesListModalProps) {
   const [bottomSection, setBottomSection] = useState<'notes' | 'tasks'>('notes');
   const [selectedTag, setSelectedTag] = useState<string>('Усі');
@@ -506,6 +508,9 @@ export function NotesListModal({
           </>
         ) : (
           <>
+            {hideBackButton ? (
+              <span className="h-9 w-9" />
+            ) : (
             <button
               type="button"
               onClick={onClose}
@@ -525,6 +530,7 @@ export function NotesListModal({
                 <polyline points="15 18 9 12 15 6" />
               </svg>
             </button>
+            )}
 
             <div className="flex items-center gap-2">
               <button

@@ -258,7 +258,7 @@ export function HabitTrackerModal({ onClose, onHabitCompleted }: HabitTrackerMod
       className="fixed inset-0 z-50 mx-auto flex w-full max-w-[412px] flex-col overflow-hidden bg-transparent"
     >
       {/* Header */}
-      <header className="tc-card flex shrink-0 items-center justify-between !rounded-b-[24px] !rounded-t-none !border-t-0 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
+      <header className="flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
         <button
           type="button"
           onClick={() => {

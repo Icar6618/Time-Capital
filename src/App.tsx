@@ -2234,19 +2234,13 @@ export default function App() {
               else if (route === 'settings') setIsSettingsOpen(true);
             }}
             onResetAll={() => {
-              setLevel(1);
-              setXp(0);
-              setStreakDays(1);
-              setTimeBalance(50);
-              setFreezes(2);
-              setFrozenDates([]);
-              setDayOffset(0);
-              setIsTodayCompleted(true);
-              setXp2xEndsAt(null);
-              localStorage.removeItem('tc3_onboarding_done');
-              setIsSecretAdminOpen(false);
-              setIsProfileOpen(false);
-              setIsOnboardingDone(false);
+              try {
+                localStorage.clear();
+                sessionStorage.clear();
+              } catch {
+                // ignore
+              }
+              window.location.reload();
             }}
             onClose={() => setIsSecretAdminOpen(false)}
           />

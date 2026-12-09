@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AVATAR_FRAMES,
   AvatarFrameDef,
@@ -140,6 +141,78 @@ interface ProfileModalProps {
   onOpenSecretAdmin?: () => void;
 }
 
+const SECRET_MILESTONES_STORAGE_KEY = 'tc3_claimed_secret_milestones_v1';
+
+interface SecretMilestoneSurprise {
+  key: string;
+  milestoneNum: number;
+  icon: string;
+  title: string;
+  rewardTime: number;
+  quote: string;
+  alreadyClaimed: boolean;
+}
+
+const SECRET_ARTIFACTS: Array<{ icon: string; title: string; baseReward: number; quote: string }> = [
+  {
+    icon: '🔮',
+    title: 'Іскра Хроноса',
+    baseReward: 75,
+    quote: '«Перші два кроки — найважчі. Тепер інерція працює на тебе, а не проти тебе.»'
+  },
+  {
+    icon: '🗝️',
+    title: 'Ключ Потоку',
+    baseReward: 120,
+    quote: '«Ті, хто дійшов до 4-го рівня, вже випередили 85% людей, які так і не почали.»'
+  },
+  {
+    icon: '⚡',
+    title: 'Кристал Фокусу',
+    baseReward: 180,
+    quote: '«Твій час — це єдина валюта, яку неможливо додрукувати. Ти інвестуєш її блискуче.»'
+  },
+  {
+    icon: '🌌',
+    title: 'Компас Масштабу',
+    baseReward: 250,
+    quote: '«Дисципліна, помножена на регулярність, перетворює звичайні дні на легенду.»'
+  },
+  {
+    icon: '👑',
+    title: 'Печатка Майстра',
+    baseReward: 350,
+    quote: '«Абсолютний контроль над ритмом. Хранитель Часу схиляє голову перед твоєю витримкою.»'
+  }
+];
+
+function loadClaimedSecretMilestones(): string[] {
+  try {
+    const raw = localStorage.getItem(SECRET_MILESTONES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function countUnclaimedSecrets(
+  prefix: 'vec' | 'badge',
+  id: string,
+  unlockedLevels: number,
+  claimed: string[]
+): number {
+  const totalMilestones = Math.floor(unlockedLevels / 2);
+  let unclaimed = 0;
+  for (let m = 1; m <= totalMilestones; m += 1) {
+    if (!claimed.includes(`${prefix}_${id}_m${m}`)) {
+      unclaimed += 1;
+    }
+  }
+  return unclaimed;
+}
+
 export function ProfileModal({
   name,
   nickname,
@@ -177,10 +250,41 @@ export function ProfileModal({
     window.addEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
     return () => window.removeEventListener(APP_LANG_CHANGED_EVENT, onLangChange);
   }, []);
-  const [previewCard, setPreviewCard] = useState<{
-    tier: CollectibleCardTier;
-    unlocked: boolean;
-  } | null>(null);
+  const [activeTieredBadge, setActiveTieredBadge] = useState<
+    ReturnType<typeof loadTieredBadges>[number] | null
+  >(null);
+  const [claimedSecrets, setClaimedSecrets] = useState<string[]>(loadClaimedSecretMilestones);
+  const [activeSecretModal, setActiveSecretModal] = useState<SecretMilestoneSurprise | null>(null);
+  const [isSecretCardZoomed, setIsSecretCardZoomed] = useState(false);
+
+  const openSecretMilestone = (secretKey: string, milestoneNum: number) => {
+    const artifact = SECRET_ARTIFACTS[(milestoneNum - 1) % SECRET_ARTIFACTS.length];
+    const alreadyClaimed = claimedSecrets.includes(secretKey);
+    if (!alreadyClaimed) {
+      const next = [...claimedSecrets, secretKey];
+      setClaimedSecrets(next);
+      try {
+        localStorage.setItem(SECRET_MILESTONES_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      onEarnTime?.(artifact.baseReward);
+      playAppSound('celebrate');
+      triggerHaptic('success');
+    } else {
+      playAppSound('tap');
+      triggerHaptic('light');
+    }
+    setActiveSecretModal({
+      key: secretKey,
+      milestoneNum,
+      icon: artifact.icon,
+      title: artifact.title,
+      rewardTime: artifact.baseReward,
+      quote: artifact.quote,
+      alreadyClaimed
+    });
+  };
   const [isChestOpen, setIsChestOpen] = useState(false);
   const [cropDraft, setCropDraft] = useState<{ src: string; mode: 'avatar' | 'banner' } | null>(
     null
@@ -637,9 +741,21 @@ export function ProfileModal({
           >
             <h3 className="flex items-center gap-2 text-[0.75rem] font-extrabold uppercase tracking-widest text-white/55">
               <span>Досягнення</span>
-              {getTotalUnclaimedCollectibles() > 0 && (
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.85)]" />
-              )}
+              {(() => {
+                const liveCounts = getCollectibleUnlockedCounts();
+                const hasUnclaimedVecSecrets = ACHIEVEMENTS_2_0.some(
+                  (a) =>
+                    countUnclaimedSecrets('vec', a.id, liveCounts[a.category] ?? 0, claimedSecrets) > 0
+                );
+                const hasUnclaimedBadgeSecrets = loadTieredBadges(streakDays, timeBalance).some(
+                  (b) => countUnclaimedSecrets('badge', b.id, b.unlockedTier, claimedSecrets) > 0
+                );
+                return getTotalUnclaimedCollectibles() > 0 ||
+                  hasUnclaimedVecSecrets ||
+                  hasUnclaimedBadgeSecrets ? (
+                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.85)]" />
+                ) : null;
+              })()}
             </h3>
             <span className="flex items-center text-white/40 transition-colors group-hover:text-white/75">
               <svg
@@ -674,17 +790,34 @@ export function ProfileModal({
                 unlocked: unlockedCount > 0,
                 progressText: `${unlockedCount}/${totalCards}`
               };
+              const unclaimedSecrets = countUnclaimedSecrets(
+                'vec',
+                rawAch.id,
+                unlockedCount,
+                claimedSecrets
+              );
+              const hasCardDot =
+                getUnclaimedCollectibleReward(rawAch.category).unclaimedCount > 0 ||
+                unclaimedSecrets > 0;
               return (
               <button
                 key={ach.id}
                 type="button"
-                onClick={() => setIsAchievementsOpen(true)}
-                className={`tc-card flex w-[96px] shrink-0 cursor-pointer flex-col items-center justify-between !rounded-[22px] p-2.5 text-center transition-all hover:scale-[1.02] ${
-                  ach.unlocked
-                    ? '!border-purple-300/55 shadow-[0_0_20px_rgba(139,92,246,0.3)]'
-                    : 'opacity-85'
+                onClick={() => {
+                  setActiveAwardVector(ach);
+                  setIsAchievementsOpen(true);
+                }}
+                className={`tc-card relative flex w-[96px] shrink-0 cursor-pointer flex-col items-center justify-between !rounded-[22px] p-2.5 text-center transition-all hover:scale-[1.02] ${
+                  hasCardDot
+                    ? '!border-amber-300/60 shadow-[0_0_20px_rgba(251,191,36,0.28)]'
+                    : ach.unlocked
+                      ? '!border-purple-300/55 shadow-[0_0_20px_rgba(139,92,246,0.3)]'
+                      : 'opacity-85'
                 }`}
               >
+                {hasCardDot && (
+                  <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border border-[#080412] bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+                )}
                 <AchievementEmblemSvg id={ach.id} unlocked={ach.unlocked} />
                 <span className="mt-1.5 line-clamp-2 text-[0.62rem] font-bold leading-tight text-white">
                   {ach.title}
@@ -716,6 +849,8 @@ export function ProfileModal({
                 onClick={() => {
                   if (activeAwardVector) {
                     setActiveAwardVector(null);
+                  } else if (activeTieredBadge) {
+                    setActiveTieredBadge(null);
                   } else {
                     setIsAchievementsOpen(false);
                   }
@@ -737,9 +872,13 @@ export function ProfileModal({
                 </svg>
               </button>
               <h2 className="truncate px-2 text-[1.02rem] font-extrabold tracking-tight text-white">
-                {activeAwardVector ? activeAwardVector.title : 'Досягнення'}
+                {activeAwardVector
+                  ? activeAwardVector.title
+                  : activeTieredBadge
+                    ? activeTieredBadge.title
+                    : 'Досягнення'}
               </h2>
-              {activeAwardVector ? (
+              {activeAwardVector || activeTieredBadge ? (
                 <span className="h-9 w-9" />
               ) : (
                 <span className="w-9 text-right font-mono text-[0.75rem] font-bold text-purple-300">
@@ -748,7 +887,7 @@ export function ProfileModal({
                     const unlockedVectors = ACHIEVEMENTS_2_0.filter(
                       (a) => (liveCounts[a.category] ?? 0) > 0
                     ).length;
-                    const unlockedBadges = loadTieredBadges(streakDays).filter(
+                    const unlockedBadges = loadTieredBadges(streakDays, timeBalance).filter(
                       (b) => b.unlockedTier > 0
                     ).length;
                     return `${unlockedVectors + unlockedBadges}/${ACHIEVEMENTS_2_0.length + 9}`;
@@ -757,7 +896,7 @@ export function ProfileModal({
               )}
             </header>
 
-            {!activeAwardVector ? (
+            {!activeAwardVector && !activeTieredBadge ? (
               <div className="flex-1 space-y-5 overflow-y-auto px-4 pb-8 pt-3">
                 <div className="space-y-2.5">
                     {ACHIEVEMENTS_2_0.map((rawAch) => {
@@ -772,29 +911,45 @@ export function ProfileModal({
                       };
                       const { unclaimedCount, rewardTime: unclaimedReward } =
                         getUnclaimedCollectibleReward(rawAch.category);
+                      const unclaimedSecrets = countUnclaimedSecrets(
+                        'vec',
+                        rawAch.id,
+                        unlockedCount,
+                        claimedSecrets
+                      );
+                      const hasDot = unclaimedCount > 0 || unclaimedSecrets > 0;
                       return (
                       <div
                         key={ach.id}
                         onClick={() => setActiveAwardVector(ach)}
                         className={`tc-card relative flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-colors ${
-                          ach.unlocked
-                            ? 'border-purple-400/50 bg-purple-600/15 hover:bg-purple-600/25'
-                            : 'hover:bg-white/[0.05]'
+                          unclaimedSecrets > 0
+                            ? 'border-amber-300/55 bg-purple-600/20 shadow-[0_0_18px_rgba(251,191,36,0.16)] hover:bg-purple-600/25'
+                            : ach.unlocked
+                              ? 'border-purple-400/50 bg-purple-600/15 hover:bg-purple-600/25'
+                              : 'hover:bg-white/[0.05]'
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <div className="relative">
                             <AchievementEmblemSvg id={ach.id} unlocked={ach.unlocked} />
-                            {unclaimedCount > 0 && (
+                            {hasDot && (
                               <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-[#080412] bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
                             )}
                           </div>
                           <div className="min-w-0">
                             <p className="truncate text-[0.9rem] font-extrabold text-white">{ach.title}</p>
                             <p className="truncate text-[0.72rem] text-white/55">{ach.subtitle}</p>
-                            <p className="mt-0.5 font-mono text-[0.68rem] text-purple-200/80">
-                              Карток: {ach.unlockedCount}/{totalCards}
-                            </p>
+                            <div className="mt-0.5 flex items-center gap-2">
+                              <p className="font-mono text-[0.68rem] text-purple-200/80">
+                                Рівнів: {ach.unlockedCount}/{totalCards}
+                              </p>
+                              {unclaimedSecrets > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/45 bg-amber-400/15 px-1.5 py-0.5 text-[0.58rem] font-extrabold text-amber-200">
+                                  🎁 {unclaimedSecrets > 1 ? `Артефакти ×${unclaimedSecrets}` : 'Артефакт'}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                         {unclaimedCount > 0 ? (
@@ -820,19 +975,37 @@ export function ProfileModal({
                       </div>
                       );
                     })}
-                    {loadTieredBadges(streakDays).map((badge) => {
+                    {loadTieredBadges(streakDays, timeBalance).map((badge) => {
                       const unlocked = badge.unlockedTier > 0;
+                      const unclaimedSecrets = countUnclaimedSecrets(
+                        'badge',
+                        badge.id,
+                        badge.unlockedTier,
+                        claimedSecrets
+                      );
                       return (
                         <div
                           key={badge.id}
-                          className={`tc-card flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors ${
-                            unlocked
-                              ? 'border-purple-400/50 bg-purple-600/15 hover:bg-purple-600/25'
-                              : 'hover:bg-white/[0.05]'
+                          onClick={() => {
+                            playAppSound('tap');
+                            triggerHaptic('light');
+                            setActiveTieredBadge(badge);
+                          }}
+                          className={`tc-card flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-colors ${
+                            unclaimedSecrets > 0
+                              ? 'border-amber-300/55 bg-purple-600/20 shadow-[0_0_18px_rgba(251,191,36,0.16)] hover:bg-purple-600/25'
+                              : unlocked
+                                ? 'border-purple-400/50 bg-purple-600/15 hover:bg-purple-600/25'
+                                : 'hover:bg-white/[0.05]'
                           }`}
                         >
                           <div className="flex min-w-0 items-center gap-3">
-                            <AchievementEmblemSvg id={badge.id} unlocked={unlocked} />
+                            <div className="relative">
+                              <AchievementEmblemSvg id={badge.id} unlocked={unlocked} />
+                              {unclaimedSecrets > 0 && (
+                                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-[#080412] bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+                              )}
+                            </div>
                             <div className="min-w-0">
                               <p className="truncate text-[0.9rem] font-extrabold text-white">
                                 {badge.title}
@@ -840,9 +1013,16 @@ export function ProfileModal({
                               <p className="truncate text-[0.72rem] text-white/55">
                                 {badge.description}
                               </p>
-                              <p className="mt-0.5 font-mono text-[0.68rem] text-purple-200/80">
-                                Карток: {badge.unlockedTier}/{badge.tiers.length}
-                              </p>
+                              <div className="mt-0.5 flex items-center gap-2">
+                                <p className="font-mono text-[0.68rem] text-purple-200/80">
+                                  Рівнів: {badge.unlockedTier}/{badge.tiers.length}
+                                </p>
+                                {unclaimedSecrets > 0 && (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/45 bg-amber-400/15 px-1.5 py-0.5 text-[0.58rem] font-extrabold text-amber-200">
+                                    🎁 {unclaimedSecrets > 1 ? `Артефакти ×${unclaimedSecrets}` : 'Артефакт'}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
                           <span className="text-white/40">›</span>
@@ -851,132 +1031,445 @@ export function ProfileModal({
                     })}
                 </div>
               </div>
-            ) : (
-              <div className="flex-1 overflow-y-auto px-4 pb-8 pt-4">
-                <div className="grid grid-cols-2 gap-3">
-                  {(ALL_COLLECTIBLE_TIERS_BY_CATEGORY[activeAwardVector.category] || []).map(
-                    (tier, idx) => {
-                      const isUnlocked = idx < activeAwardVector.unlockedCount;
-                      const imgSrc = cardLang === 'en' ? tier.imageUrlEn : tier.imageUrlUk;
-                      const title = cardLang === 'en' ? tier.titleEn : tier.titleUk;
-                      const badge = cardLang === 'en' ? tier.badgeTextEn : tier.badgeTextUk;
+            ) : activeAwardVector ? (
+              <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-8 pt-4">
+                {(() => {
+                  const tiers = ALL_COLLECTIBLE_TIERS_BY_CATEGORY[activeAwardVector.category] || [];
+                  const pct =
+                    tiers.length > 0
+                      ? Math.round((activeAwardVector.unlockedCount / tiers.length) * 100)
+                      : 0;
+                  return (
+                    <>
+                      <div className="tc-card flex items-center gap-3.5 p-4">
+                        <AchievementEmblemSvg
+                          id={activeAwardVector.id}
+                          unlocked={activeAwardVector.unlocked}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[0.95rem] font-black text-white">
+                            {activeAwardVector.title}
+                          </p>
+                          <p className="text-[0.72rem] text-white/60">
+                            {activeAwardVector.subtitle}
+                          </p>
+                          <div className="mt-2 flex items-center justify-between font-mono text-[0.68rem] text-purple-200">
+                            <span>
+                              Відкрито рівнів: {activeAwardVector.unlockedCount}/{tiers.length}
+                            </span>
+                            <span>{pct}%</span>
+                          </div>
+                          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                            <div
+                              style={{ width: `${Math.max(pct, pct > 0 ? 6 : 0)}%` }}
+                              className="h-full rounded-full bg-gradient-to-r from-[#8b5cf6] to-[#ec4899]"
+                            />
+                          </div>
+                        </div>
+                      </div>
 
-                      return (
+                      <div className="space-y-2.5">
+                        {tiers.map((tier, idx) => {
+                          const isUnlocked = idx < activeAwardVector.unlockedCount;
+                          const title = cardLang === 'en' ? tier.titleEn : tier.titleUk;
+                          const badge = cardLang === 'en' ? tier.badgeTextEn : tier.badgeTextUk;
+                          const showSecretAfter = (idx + 1) % 2 === 0;
+                          const milestoneNum = Math.floor((idx + 1) / 2);
+                          const secretKey = `vec_${activeAwardVector.id}_m${milestoneNum}`;
+                          const secretUnlocked = activeAwardVector.unlockedCount >= idx + 1;
+                          const secretClaimed = claimedSecrets.includes(secretKey);
+
+                          return (
+                            <div key={tier.id} className="space-y-2.5">
+                              <div
+                                className={`tc-card flex items-center gap-3 p-3.5 transition ${
+                                  isUnlocked
+                                    ? 'border-purple-400/50 bg-purple-600/15'
+                                    : 'opacity-80'
+                                }`}
+                              >
+                                <div
+                                  className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-2xl border font-mono ${
+                                    isUnlocked
+                                      ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
+                                      : 'border-white/15 bg-white/[0.04] text-white/50'
+                                  }`}
+                                >
+                                  <span className="text-[0.72rem] font-black leading-none">
+                                    {tier.rankLabel}
+                                  </span>
+                                  <span className="mt-0.5 text-[0.52rem] font-bold uppercase opacity-75">
+                                    рів.
+                                  </span>
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <p className="truncate text-[0.86rem] font-extrabold text-white">
+                                      {title}
+                                    </p>
+                                    <span
+                                      className={`shrink-0 rounded-full px-2 py-0.5 text-[0.58rem] font-extrabold ${
+                                        isUnlocked
+                                          ? 'bg-emerald-500/20 text-emerald-300'
+                                          : 'bg-white/10 text-white/55'
+                                      }`}
+                                    >
+                                      {isUnlocked ? '✓ Відкрито' : '🔒 Закрито'}
+                                    </span>
+                                  </div>
+                                  <p className="mt-0.5 text-[0.7rem] text-white/60">
+                                    Умова: <span className="font-bold text-purple-200">{badge}</span>
+                                  </p>
+                                  <div className="mt-1 flex items-center gap-2 text-[0.64rem]">
+                                    <span className="font-mono font-bold text-amber-300">
+                                      +{tier.rewardTime} $TIME
+                                    </span>
+                                    <span className="text-white/25">•</span>
+                                    <span className="text-white/45">🖼️ Слот картки рівня {tier.rankLabel}</span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {showSecretAfter && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (!secretUnlocked) {
+                                      playAppSound('tap');
+                                      triggerHaptic('light');
+                                      return;
+                                    }
+                                    setIsSecretCardZoomed(false);
+                                    openSecretMilestone(secretKey, milestoneNum);
+                                  }}
+                                  className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition active:scale-[0.98] ${
+                                    secretUnlocked
+                                      ? secretClaimed
+                                        ? 'cursor-pointer border-purple-400/35 bg-purple-500/10 hover:bg-purple-500/20'
+                                        : 'cursor-pointer border-amber-300/60 bg-gradient-to-r from-amber-500/20 via-purple-600/25 to-fuchsia-500/20 shadow-[0_0_22px_rgba(251,191,36,0.22)] hover:brightness-110'
+                                      : 'cursor-not-allowed border-dashed border-white/15 bg-white/[0.02] opacity-70'
+                                  }`}
+                                >
+                                  <div className="flex min-w-0 items-center gap-3">
+                                    {secretUnlocked ? (
+                                      <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-300/50 bg-gradient-to-br from-amber-400/20 via-purple-500/25 to-fuchsia-500/20 text-lg shadow-[0_0_14px_rgba(251,191,36,0.28)]">
+                                        <span>
+                                          {SECRET_ARTIFACTS[(milestoneNum - 1) % SECRET_ARTIFACTS.length].icon}
+                                        </span>
+                                        <img
+                                          src={`./secret-boxes/${secretKey}.png`}
+                                          alt=""
+                                          onError={(e) => {
+                                            e.currentTarget.style.display = 'none';
+                                          }}
+                                          className="absolute inset-0 h-full w-full object-cover"
+                                        />
+                                        {!secretClaimed && (
+                                          <span className="absolute -right-0.5 -top-0.5 z-10 h-2.5 w-2.5 rounded-full border border-[#080412] bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/[0.08] font-mono text-lg font-black text-white/75 shadow-[0_0_16px_rgba(255,255,255,0.16)]">
+                                        ?
+                                      </div>
+                                    )}
+                                    <div className="min-w-0">
+                                      <p
+                                        className={`truncate text-[0.8rem] font-black ${
+                                          secretUnlocked ? 'text-amber-200' : 'text-white/55'
+                                        }`}
+                                      >
+                                        {secretUnlocked
+                                          ? secretClaimed
+                                            ? `Таємний артефакт #${milestoneNum} (отримано)`
+                                            : `Таємна кнопка #${milestoneNum} відкрита!`
+                                          : `Таємна кнопка #${milestoneNum}`}
+                                      </p>
+                                      <p className="truncate text-[0.66rem] text-white/50">
+                                        {secretUnlocked
+                                          ? secretClaimed
+                                            ? 'Натисни, щоб переглянути послання'
+                                            : 'Натисни, щоб отримати секретний сюрприз'
+                                          : `Дійди до рівня ${tier.rankLabel}, щоб відкрити`}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={`shrink-0 rounded-full px-2.5 py-1 text-[0.62rem] font-extrabold ${
+                                      secretUnlocked
+                                        ? secretClaimed
+                                          ? 'bg-purple-500/25 text-purple-200'
+                                          : 'bg-amber-400 text-black'
+                                        : 'bg-white/[0.06] text-white/40'
+                                    }`}
+                                  >
+                                    {secretUnlocked ? (secretClaimed ? 'Відкрити' : 'Сюрприз ✨') : '???'}
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            ) : activeTieredBadge ? (
+              <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-8 pt-4">
+                {(() => {
+                  const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+                  const total = activeTieredBadge.tiers.length;
+                  const pct =
+                    total > 0 ? Math.round((activeTieredBadge.unlockedTier / total) * 100) : 0;
+                  return (
+                    <>
+                      <div className="tc-card flex items-center gap-3.5 p-4">
+                        <AchievementEmblemSvg
+                          id={activeTieredBadge.id}
+                          unlocked={activeTieredBadge.unlockedTier > 0}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[0.95rem] font-black text-white">
+                            {activeTieredBadge.title}
+                          </p>
+                          <p className="text-[0.72rem] text-white/60">
+                            {activeTieredBadge.description}
+                          </p>
+                          <div className="mt-2 flex items-center justify-between font-mono text-[0.68rem] text-purple-200">
+                            <span>
+                              Відкрито рівнів: {activeTieredBadge.unlockedTier}/{total}
+                            </span>
+                            <span>Поточний прогрес: {activeTieredBadge.currentValue}</span>
+                          </div>
+                          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                            <div
+                              style={{ width: `${Math.max(pct, pct > 0 ? 6 : 0)}%` }}
+                              className="h-full rounded-full bg-gradient-to-r from-[#8b5cf6] to-[#ec4899]"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {activeTieredBadge.tiers.map((targetVal, idx) => {
+                          const isUnlocked = idx < activeTieredBadge.unlockedTier;
+                          const rankLabel = romans[idx] || String(idx + 1);
+                          const reward = activeTieredBadge.rewards[idx] ?? 0;
+                          const showSecretAfter = (idx + 1) % 2 === 0;
+                          const milestoneNum = Math.floor((idx + 1) / 2);
+                          const secretKey = `badge_${activeTieredBadge.id}_m${milestoneNum}`;
+                          const secretUnlocked = activeTieredBadge.unlockedTier >= idx + 1;
+                          const secretClaimed = claimedSecrets.includes(secretKey);
+
+                          return (
+                            <div key={`${activeTieredBadge.id}-tier-${idx}`} className="space-y-2.5">
+                              <div
+                                className={`tc-card flex items-center gap-3 p-3.5 transition ${
+                                  isUnlocked
+                                    ? 'border-purple-400/50 bg-purple-600/15'
+                                    : 'opacity-80'
+                                }`}
+                              >
+                                <div
+                                  className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-2xl border font-mono ${
+                                    isUnlocked
+                                      ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
+                                      : 'border-white/15 bg-white/[0.04] text-white/50'
+                                  }`}
+                                >
+                                  <span className="text-[0.72rem] font-black leading-none">
+                                    {rankLabel}
+                                  </span>
+                                  <span className="mt-0.5 text-[0.52rem] font-bold uppercase opacity-75">
+                                    рів.
+                                  </span>
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <p className="truncate text-[0.86rem] font-extrabold text-white">
+                                      Рівень {rankLabel}
+                                    </p>
+                                    <span
+                                      className={`shrink-0 rounded-full px-2 py-0.5 text-[0.58rem] font-extrabold ${
+                                        isUnlocked
+                                          ? 'bg-emerald-500/20 text-emerald-300'
+                                          : 'bg-white/10 text-white/55'
+                                      }`}
+                                    >
+                                      {isUnlocked ? '✓ Відкрито' : '🔒 Закрито'}
+                                    </span>
+                                  </div>
+                                  <p className="mt-0.5 text-[0.7rem] text-white/60">
+                                    Ціль:{' '}
+                                    <span className="font-mono font-bold text-purple-200">
+                                      {Math.min(activeTieredBadge.currentValue, targetVal)} / {targetVal}
+                                    </span>
+                                  </p>
+                                  <div className="mt-1 flex items-center gap-2 text-[0.64rem]">
+                                    <span className="font-mono font-bold text-amber-300">
+                                      +{reward} $TIME
+                                    </span>
+                                    <span className="text-white/25">•</span>
+                                    <span className="text-white/45">🖼️ Слот картки рівня {rankLabel}</span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {showSecretAfter && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (!secretUnlocked) {
+                                      playAppSound('tap');
+                                      triggerHaptic('light');
+                                      return;
+                                    }
+                                    setIsSecretCardZoomed(false);
+                                    openSecretMilestone(secretKey, milestoneNum);
+                                  }}
+                                  className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition active:scale-[0.98] ${
+                                    secretUnlocked
+                                      ? secretClaimed
+                                        ? 'cursor-pointer border-purple-400/35 bg-purple-500/10 hover:bg-purple-500/20'
+                                        : 'cursor-pointer border-amber-300/60 bg-gradient-to-r from-amber-500/20 via-purple-600/25 to-fuchsia-500/20 shadow-[0_0_22px_rgba(251,191,36,0.22)] hover:brightness-110'
+                                      : 'cursor-not-allowed border-dashed border-white/15 bg-white/[0.02] opacity-70'
+                                  }`}
+                                >
+                                  <div className="flex min-w-0 items-center gap-3">
+                                    {secretUnlocked ? (
+                                      <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-300/50 bg-gradient-to-br from-amber-400/20 via-purple-500/25 to-fuchsia-500/20 text-lg shadow-[0_0_14px_rgba(251,191,36,0.28)]">
+                                        <span>
+                                          {SECRET_ARTIFACTS[(milestoneNum - 1) % SECRET_ARTIFACTS.length].icon}
+                                        </span>
+                                        <img
+                                          src={`./secret-boxes/${secretKey}.png`}
+                                          alt=""
+                                          onError={(e) => {
+                                            e.currentTarget.style.display = 'none';
+                                          }}
+                                          className="absolute inset-0 h-full w-full object-cover"
+                                        />
+                                        {!secretClaimed && (
+                                          <span className="absolute -right-0.5 -top-0.5 z-10 h-2.5 w-2.5 rounded-full border border-[#080412] bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/[0.08] font-mono text-lg font-black text-white/75 shadow-[0_0_16px_rgba(255,255,255,0.16)]">
+                                        ?
+                                      </div>
+                                    )}
+                                    <div className="min-w-0">
+                                      <p
+                                        className={`truncate text-[0.8rem] font-black ${
+                                          secretUnlocked ? 'text-amber-200' : 'text-white/55'
+                                        }`}
+                                      >
+                                        {secretUnlocked
+                                          ? secretClaimed
+                                            ? `Таємний артефакт #${milestoneNum} (отримано)`
+                                            : `Таємна кнопка #${milestoneNum} відкрита!`
+                                          : `Таємна кнопка #${milestoneNum}`}
+                                      </p>
+                                      <p className="truncate text-[0.66rem] text-white/50">
+                                        {secretUnlocked
+                                          ? secretClaimed
+                                            ? 'Натисни, щоб переглянути послання'
+                                            : 'Натисни, щоб отримати секретний сюрприз'
+                                          : `Дійди до рівня ${rankLabel}, щоб відкрити`}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={`shrink-0 rounded-full px-2.5 py-1 text-[0.62rem] font-extrabold ${
+                                      secretUnlocked
+                                        ? secretClaimed
+                                          ? 'bg-purple-500/25 text-purple-200'
+                                          : 'bg-amber-400 text-black'
+                                        : 'bg-white/[0.06] text-white/40'
+                                    }`}
+                                  >
+                                    {secretUnlocked ? (secretClaimed ? 'Відкрити' : 'Сюрприз ✨') : '???'}
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            ) : null}
+
+            {/* Secret Milestone Surprise Modal */}
+            {typeof document !== 'undefined' &&
+              createPortal(
+                <AnimatePresence>
+                  {activeSecretModal && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      onClick={() => setActiveSecretModal(null)}
+                      className="fixed inset-0 z-[170] flex items-center justify-center bg-black/80 p-5 backdrop-blur-md"
+                    >
+                      <motion.div
+                        initial={{ scale: 0.88, opacity: 0, y: 16 }}
+                        animate={{ scale: 1, opacity: 1, y: 0 }}
+                        exit={{ scale: 0.9, opacity: 0, y: 12 }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="tc-card relative w-full max-w-[330px] overflow-hidden border-amber-300/50 bg-[#120826]/95 p-6 text-center shadow-[0_0_40px_rgba(168,85,247,0.45)]"
+                      >
                         <button
-                          key={tier.id}
                           type="button"
-                          onClick={() => setPreviewCard({ tier, unlocked: isUnlocked })}
-                          className={`group relative overflow-hidden rounded-2xl border text-left transition active:scale-[0.98] ${
-                            isUnlocked
-                              ? 'border-purple-400/55 bg-purple-950/35 shadow-[0_0_20px_rgba(168,85,247,0.28)]'
-                              : 'border-white/10 bg-white/[0.03]'
+                          onClick={() => setIsSecretCardZoomed((z) => !z)}
+                          className={`relative mx-auto flex aspect-[5/7] w-full cursor-pointer items-center justify-center overflow-hidden rounded-[24px] border border-amber-300/45 bg-[#0d0718] text-6xl shadow-[0_0_36px_rgba(251,191,36,0.38)] transition-all duration-200 ${
+                            isSecretCardZoomed ? 'max-w-[310px]' : 'max-w-[252px]'
                           }`}
                         >
-                          <div className="relative aspect-[3/4] w-full overflow-hidden bg-black/50">
-                            <img
-                              src={imgSrc}
-                              alt={title}
-                              loading="lazy"
-                              className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 ${
-                                isUnlocked ? '' : 'brightness-50 grayscale'
-                              }`}
-                            />
-                            <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[0.62rem] font-black text-purple-200 backdrop-blur-sm">
-                              {tier.rankLabel}
-                            </span>
-                            {!isUnlocked && (
-                              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/35">
-                                <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/70 text-lg">
-                                  🔒
-                                </span>
-                                <span className="mt-1.5 rounded-full bg-black/75 px-2 py-0.5 text-[0.62rem] font-bold text-white/80">
-                                  {badge}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                          <div className="p-2.5">
-                            <p className="truncate text-[0.78rem] font-extrabold text-white">
-                              {title}
-                            </p>
-                            <p className="mt-0.5 font-mono text-[0.66rem] font-bold text-amber-300">
-                              +{tier.rewardTime} $TIME
-                            </p>
-                          </div>
+                          <span>{activeSecretModal.icon}</span>
+                          <img
+                            src={`./secret-boxes/${activeSecretModal.key}.png`}
+                            alt={activeSecretModal.title}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                            className="absolute inset-0 h-full w-full scale-[1.03] object-cover"
+                          />
                         </button>
-                      );
-                    }
+                        <p className="mt-3 text-[0.68rem] font-extrabold uppercase tracking-widest text-amber-300">
+                          {activeSecretModal.icon} Таємний артефакт #{activeSecretModal.milestoneNum}
+                        </p>
+                        <h3 className="mt-1 text-[1.15rem] font-black text-white">
+                          {activeSecretModal.title}
+                        </h3>
+                        <p className="mt-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 text-[0.8rem] italic leading-relaxed text-purple-100/90">
+                          {activeSecretModal.quote}
+                        </p>
+                        <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-4 py-1.5 font-mono text-[0.82rem] font-black text-amber-200">
+                          {activeSecretModal.alreadyClaimed
+                            ? `✓ Бонус +${activeSecretModal.rewardTime} $TIME вже отримано`
+                            : `🎁 +${activeSecretModal.rewardTime} $TIME нараховано!`}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveSecretModal(null)}
+                          className="mt-5 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-[#7c3aed] to-[#a855f7] py-3 text-[0.85rem] font-extrabold text-white transition active:scale-95"
+                        >
+                          Круто! ✨
+                        </button>
+                      </motion.div>
+                    </motion.div>
                   )}
-                </div>
-              </div>
-            )}
-
-            {/* Full Card Lightbox Preview */}
-            <AnimatePresence>
-              {previewCard && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  onClick={() => setPreviewCard(null)}
-                  className="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 p-5 backdrop-blur-md"
-                >
-                  <motion.div
-                    initial={{ scale: 0.92, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.92, opacity: 0 }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-[330px] overflow-hidden rounded-3xl border border-purple-400/45 bg-[#120922] shadow-2xl"
-                  >
-                    <div className="relative aspect-[3/4] w-full bg-black">
-                      <img
-                        src={
-                          cardLang === 'en'
-                            ? previewCard.tier.imageUrlEn
-                            : previewCard.tier.imageUrlUk
-                        }
-                        alt={
-                          cardLang === 'en'
-                            ? previewCard.tier.titleEn
-                            : previewCard.tier.titleUk
-                        }
-                        className={`h-full w-full object-cover ${
-                          previewCard.unlocked ? '' : 'brightness-50 grayscale'
-                        }`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setPreviewCard(null)}
-                        className="absolute right-3 top-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/70 text-white"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                    <div className="space-y-1.5 p-4 text-center">
-                      <p className="text-[1rem] font-black text-white">
-                        {cardLang === 'en'
-                          ? previewCard.tier.titleEn
-                          : previewCard.tier.titleUk}
-                      </p>
-                      <p className="text-[0.76rem] text-white/65">
-                        {cardLang === 'en'
-                          ? previewCard.tier.subtitleEn
-                          : previewCard.tier.subtitleUk}
-                      </p>
-                      <p className="pt-1 font-mono text-[0.78rem] font-extrabold text-amber-300">
-                        {previewCard.unlocked
-                          ? `✓ Розблоковано · +${previewCard.tier.rewardTime} $TIME`
-                          : `🔒 Заблоковано · ${
-                              cardLang === 'en'
-                                ? previewCard.tier.badgeTextEn
-                                : previewCard.tier.badgeTextUk
-                            }`}
-                      </p>
-                    </div>
-                  </motion.div>
-                </motion.div>
+                </AnimatePresence>,
+                document.body
               )}
-            </AnimatePresence>
             <AnimatePresence>
         {isChestOpen && (
           <ChestRewardModal
