@@ -275,7 +275,7 @@ export function DailyRitualModal({
                 type="text"
                 value={mainGoal}
                 onChange={(e) => setMainGoal(e.target.value)}
-                placeholder="Напр.: Завершити презентацію / Пробігти 5 км..."
+                placeholder="Напр.: Завершив презентацію / Пробіг 5 км..."
                 className="w-full rounded-2xl border border-white/12 bg-black/45 px-3.5 py-3 text-[0.84rem] text-white placeholder:text-white/35 focus:border-purple-400/60 focus:outline-none"
               />
             </div>

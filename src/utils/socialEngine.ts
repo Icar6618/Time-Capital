@@ -352,12 +352,7 @@ export function saveSocialState(state: SocialState): void {
 }
 
 export function getUnreadSocialCount(state: SocialState): number {
-  const unreadFeed = state.feed.filter((e) => e.unread).length;
-  const waitingStreaks = state.friendStreaks.filter(
-    (s) => !s.userDoneToday && s.friendDoneToday
-  ).length;
-  const overtake = state.league.overtakeAlert ? 1 : 0;
-  return unreadFeed + waitingStreaks + overtake;
+  return state.feed.filter((e) => e.unread).length;
 }
 
 /** Module 1: Create 48h deep-link invite */

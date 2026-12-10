@@ -126,16 +126,17 @@ public class MainActivity extends BridgeActivity {
 
         View content = findViewById(android.R.id.content);
         if (content != null) {
-            content.setBackgroundColor(Color.parseColor("#000000"));
+            content.setBackgroundColor(Color.parseColor("#080312"));
             content.setPadding(0, 0, 0, 0);
             ViewCompat.setOnApplyWindowInsetsListener(content, (v, windowInsets) -> {
                 Insets bars = windowInsets.getInsets(
                         WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                 );
-                v.setPadding(0, 0, 0, 0);
+                // Keep top edge-to-edge under status bar, but pad bottom above Android Back/Home/Recents bar
+                v.setPadding(0, 0, 0, bars.bottom);
                 float density = getResources().getDisplayMetrics().density;
                 safeTopDp = Math.round(bars.top / Math.max(1f, density));
-                safeBottomDp = Math.round(bars.bottom / Math.max(1f, density));
+                safeBottomDp = 0;
                 injectSafeAreaVars();
                 if (getBridge() != null && getBridge().getWebView() != null) {
                     getBridge().getWebView().postDelayed(this::injectSafeAreaVars, 500);
