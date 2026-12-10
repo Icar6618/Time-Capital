@@ -502,6 +502,9 @@ export function recordSocialActivity(xpDelta: number, userName = 'Ти'): {
   state.league.previousRank = newRank;
 
   saveSocialState(state);
+  import('./supabaseClient')
+    .then((m) => m.markMyLiveFriendStreaksDoneToday())
+    .catch(() => {});
   return { state, newlyCompletedPairs, questJustCompleted };
 }
 

@@ -239,6 +239,7 @@ export default function App() {
   const [isSocialOpen, setIsSocialOpen] = useState(false);
   const [isRitualOpen, setIsRitualOpen] = useState(false);
   const [isWeeklyReviewOpen, setIsWeeklyReviewOpen] = useState(false);
+  const [weeklyReviewFromAnalytics, setWeeklyReviewFromAnalytics] = useState(false);
   const [isSprintGoalsOpen, setIsSprintGoalsOpen] = useState(false);
   const [isQuickAddMenuOpen, setIsQuickAddMenuOpen] = useState(false);
   const [sprintGoals, setSprintGoals] = useState<SprintGoal[]>(() => loadSprintGoals());
@@ -2580,6 +2581,7 @@ export default function App() {
             notesCount={notes.length}
             onOpenWeeklyReview={(tasksDone, focusMin) => {
               setWeeklyReviewStats({ tasksDone, focusMin });
+              setWeeklyReviewFromAnalytics(true);
               setIsWeeklyAnalyticsOpen(false);
               setIsWeeklyReviewOpen(true);
             }}
@@ -2609,7 +2611,13 @@ export default function App() {
                 ...prev
               ]);
             }}
-            onClose={() => setIsWeeklyReviewOpen(false)}
+            onClose={() => {
+              setIsWeeklyReviewOpen(false);
+              if (weeklyReviewFromAnalytics) {
+                setWeeklyReviewFromAnalytics(false);
+                setIsWeeklyAnalyticsOpen(true);
+              }
+            }}
           />
         )}
         {isSprintGoalsOpen && (
@@ -2696,6 +2704,9 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     acceptIncomingInvite(incomingInvite);
+                    import('./utils/supabaseClient')
+                      .then((m) => m.acceptCloudInvite(incomingInvite.inviteId))
+                      .catch(() => {});
                     setIncomingInvite(null);
                     setIsSocialOpen(true);
                     if (typeof window !== 'undefined') {

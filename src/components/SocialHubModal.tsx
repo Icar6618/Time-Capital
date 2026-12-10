@@ -20,10 +20,14 @@ import {
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
 import { AppIcon } from './AppIcon';
 import {
+  createCloudInvite,
+  fetchLiveFriendStreaks,
   fetchLiveLeagueCohort,
   getCurrentCloudUser,
   isSupabaseConfigured,
+  sendLiveFriendNudge,
   syncLiveArenaProfile,
+  type LiveFriendStreakRow,
   type LiveLeagueRow
 } from '../utils/supabaseClient';
 
@@ -67,6 +71,7 @@ export function SocialHubModal({
   const [leagueCeremony, setLeagueCeremony] = useState<LeagueTransitionResult | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [livePlayers, setLivePlayers] = useState<LiveLeagueRow[]>([]);
+  const [liveFriends, setLiveFriends] = useState<LiveFriendStreakRow[]>([]);
   const [cloudUserId, setCloudUserId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -89,9 +94,15 @@ export function SocialHubModal({
           streakDays: userStreak,
           leagueTier: social.league.leagueTier
         });
+        const [rows, friends] = await Promise.all([
+          fetchLiveLeagueCohort(social.league.leagueTier),
+          fetchLiveFriendStreaks()
+        ]);
+        if (!cancelled) {
+          setLivePlayers(rows);
+          setLiveFriends(friends);
+        }
       }
-      const rows = await fetchLiveLeagueCohort(social.league.leagueTier);
-      if (!cancelled) setLivePlayers(rows);
     })().catch(() => {});
     return () => {
       cancelled = true;
@@ -127,6 +138,12 @@ export function SocialHubModal({
     playAppSound('success');
     triggerHaptic('medium');
     const invite = createSocialInvite(userName, userStreak);
+    createCloudInvite({
+      inviteId: invite.inviteId,
+      senderName: invite.senderName,
+      senderStreak: invite.senderStreak,
+      expiresAt: invite.expiresAt
+    }).catch(() => {});
     const url = buildInviteUrl(invite);
     const shareText = `${userName || 'Твій друг'} кидає тобі виклик у TIME CAPITAL: тримаймо спільну серію разом! 🔥`;
 
@@ -282,6 +299,71 @@ export function SocialHubModal({
         {/* MODULE 1 & 2: FRIEND STREAKS + INVITE */}
         {activeTab === 'friends' && (
           <>
+            {liveFriends.length > 0 && (
+              <div className="space-y-2">
+                <p className="px-1 text-[0.66rem] font-extrabold uppercase tracking-wider text-emerald-300">
+                  ● Живі спільні відрізки ({liveFriends.length})
+                </p>
+                {liveFriends.map((lf) => {
+                  const bothDone = lf.myDoneToday && lf.friendDoneToday;
+                  const halfDone = lf.myDoneToday !== lf.friendDoneToday;
+                  const canNudge = lf.myDoneToday && !lf.friendDoneToday;
+                  return (
+                    <div key={lf.id} className="tc-card space-y-2 border-emerald-400/30 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-xl">{lf.friendAvatar}</span>
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <p className="text-[0.88rem] font-extrabold text-white">{lf.friendName}</p>
+                              <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[0.55rem] font-black text-emerald-300">
+                                LIVE
+                              </span>
+                            </div>
+                            <p className="text-[0.68rem] text-white/60">
+                              {bothDone
+                                ? 'Обидва виконали норму сьогодні!'
+                                : halfDone
+                                  ? lf.myDoneToday
+                                    ? 'Ти виконав — чекаємо друга'
+                                    : `${lf.friendName} вже виконав — твоя черга!`
+                                  : 'Сьогодні ще ніхто не почав'}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="rounded-xl border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 font-mono text-[0.8rem] font-black text-amber-200">
+                          {bothDone ? '🔥' : halfDone ? '🌗' : '⚪'} {lf.daysCount} дн.
+                        </span>
+                      </div>
+
+                      {lf.nudgedMeRecently && !lf.myDoneToday && (
+                        <div className="rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-1.5 text-[0.72rem] font-bold text-amber-100">
+                          👋 {lf.friendName} нагадує: час зажегти спільний вогник!
+                        </div>
+                      )}
+
+                      {canNudge && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await sendLiveFriendNudge(lf.id);
+                            if (ok) {
+                              playAppSound('success');
+                              triggerHaptic('light');
+                              showToast(`Нагадування надіслано ${lf.friendName} ✓`);
+                            }
+                          }}
+                          className="w-full cursor-pointer rounded-xl border border-purple-400/35 bg-purple-600/20 py-2 text-[0.74rem] font-extrabold text-purple-100 hover:bg-purple-600/35"
+                        >
+                          Нагадати другу
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="tc-card space-y-2.5 p-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -571,21 +653,6 @@ export function SocialHubModal({
                     🚨 {social.league.overtakeAlert}
                   </div>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const res = resolveWeeklyLeagueCycle(userName, userXp);
-                    if (res.rewardTime > 0) onEarnTime(res.rewardTime);
-                    playAppSound(res.outcome === 'promoted' ? 'success' : 'tap');
-                    triggerHaptic('medium');
-                    setSocial(res.state);
-                    setLeagueCeremony(res);
-                  }}
-                  className="w-full cursor-pointer rounded-xl border border-purple-400/35 bg-purple-600/20 py-2 text-[0.74rem] font-extrabold text-purple-100 transition-colors hover:bg-purple-600/35"
-                >
-                  🏆 Підсумувати тиждень (тест переходу)
-                </button>
               </div>
 
               <div className="tc-card divide-y divide-white/6 overflow-hidden">

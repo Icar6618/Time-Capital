@@ -616,6 +616,7 @@ export function ScheduleView({
             );
           })
         )}
+        <div className="h-24 shrink-0" />
       </div>
 
       {/* Bottom Add Task Button (fixed right above BottomNav) */}

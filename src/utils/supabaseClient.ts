@@ -163,3 +163,164 @@ export async function fetchLiveLeagueCohort(leagueTier: number): Promise<LiveLea
   if (error || !data) return [];
   return data as LiveLeagueRow[];
 }
+
+export interface LiveFriendStreakRow {
+  id: string;
+  friendId: string;
+  friendName: string;
+  friendAvatar: string;
+  daysCount: number;
+  myDoneToday: boolean;
+  friendDoneToday: boolean;
+  lastNudgeAt: number | null;
+  nudgedMeRecently: boolean;
+}
+
+function todayIsoDate(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export async function createCloudInvite(params: {
+  inviteId: string;
+  senderName: string;
+  senderStreak: number;
+  expiresAt: number;
+}): Promise<void> {
+  const sb = getSupabase();
+  if (!sb) return;
+  const user = await getCurrentCloudUser();
+  if (!user) return;
+  await sb.from('arena_invites').upsert({
+    invite_id: params.inviteId,
+    sender_id: user.id,
+    sender_name: params.senderName || 'Гравець',
+    sender_streak: params.senderStreak,
+    expires_at: new Date(params.expiresAt).toISOString()
+  });
+}
+
+export async function acceptCloudInvite(inviteId: string): Promise<boolean> {
+  const sb = getSupabase();
+  if (!sb) return false;
+  const user = await getCurrentCloudUser();
+  if (!user) return false;
+
+  const { data: inv } = await sb
+    .from('arena_invites')
+    .select('invite_id, sender_id, accepted_by')
+    .eq('invite_id', inviteId)
+    .maybeSingle();
+
+  if (!inv || !inv.sender_id || inv.sender_id === user.id) return false;
+
+  await sb
+    .from('arena_invites')
+    .update({ accepted_by: user.id })
+    .eq('invite_id', inviteId);
+
+  const [uA, uB] = inv.sender_id < user.id ? [inv.sender_id, user.id] : [user.id, inv.sender_id];
+  await sb.from('friend_streaks').upsert(
+    { user_a: uA, user_b: uB, days_count: 0 },
+    { onConflict: 'user_a,user_b' }
+  );
+  return true;
+}
+
+export async function fetchLiveFriendStreaks(): Promise<LiveFriendStreakRow[]> {
+  const sb = getSupabase();
+  if (!sb) return [];
+  const user = await getCurrentCloudUser();
+  if (!user) return [];
+
+  const { data: rows, error } = await sb
+    .from('friend_streaks')
+    .select('id, user_a, user_b, days_count, last_done_a, last_done_b, last_nudge_at, last_nudge_by')
+    .or(`user_a.eq.${user.id},user_b.eq.${user.id}`);
+
+  if (error || !rows || rows.length === 0) return [];
+
+  const friendIds = rows.map((r) => (r.user_a === user.id ? r.user_b : r.user_a));
+  const { data: profs } = await sb
+    .from('profiles')
+    .select('id, display_name, avatar')
+    .in('id', friendIds);
+
+  const profMap = new Map<string, { display_name: string; avatar: string }>();
+  for (const p of profs || []) {
+    profMap.set(p.id, { display_name: p.display_name, avatar: p.avatar });
+  }
+
+  const today = todayIsoDate();
+  const twelveHrsAgo = Date.now() - 12 * 60 * 60 * 1000;
+
+  return rows.map((r) => {
+    const isA = r.user_a === user.id;
+    const friendId = isA ? r.user_b : r.user_a;
+    const prof = profMap.get(friendId);
+    const myDoneToday = (isA ? r.last_done_a : r.last_done_b) === today;
+    const friendDoneToday = (isA ? r.last_done_b : r.last_done_a) === today;
+    const nudgeMs = r.last_nudge_at ? new Date(r.last_nudge_at).getTime() : null;
+    const nudgedMeRecently = Boolean(
+      nudgeMs && nudgeMs > twelveHrsAgo && r.last_nudge_by && r.last_nudge_by !== user.id
+    );
+    return {
+      id: r.id,
+      friendId,
+      friendName: prof?.display_name || 'Друг',
+      friendAvatar: prof?.avatar || '🔥',
+      daysCount: r.days_count || 0,
+      myDoneToday,
+      friendDoneToday,
+      lastNudgeAt: nudgeMs,
+      nudgedMeRecently
+    };
+  });
+}
+
+export async function markMyLiveFriendStreaksDoneToday(): Promise<void> {
+  const sb = getSupabase();
+  if (!sb) return;
+  const user = await getCurrentCloudUser();
+  if (!user) return;
+
+  const today = todayIsoDate();
+  const { data: rows } = await sb
+    .from('friend_streaks')
+    .select('id, user_a, user_b, days_count, last_done_a, last_done_b')
+    .or(`user_a.eq.${user.id},user_b.eq.${user.id}`);
+
+  for (const r of rows || []) {
+    const isA = r.user_a === user.id;
+    const alreadyDone = (isA ? r.last_done_a : r.last_done_b) === today;
+    if (alreadyDone) continue;
+    const otherDone = (isA ? r.last_done_b : r.last_done_a) === today;
+    const nextDays = otherDone ? (r.days_count || 0) + 1 : r.days_count || 0;
+    await sb
+      .from('friend_streaks')
+      .update(
+        isA
+          ? { last_done_a: today, days_count: nextDays }
+          : { last_done_b: today, days_count: nextDays }
+      )
+      .eq('id', r.id);
+  }
+}
+
+export async function sendLiveFriendNudge(streakId: string): Promise<boolean> {
+  const sb = getSupabase();
+  if (!sb) return false;
+  const user = await getCurrentCloudUser();
+  if (!user) return false;
+
+  const { error } = await sb
+    .from('friend_streaks')
+    .update({
+      last_nudge_at: new Date().toISOString(),
+      last_nudge_by: user.id
+    })
+    .eq('id', streakId);
+
+  return !error;
+}
+
