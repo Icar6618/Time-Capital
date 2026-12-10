@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppIcon } from './AppIcon';
 import { motion } from 'framer-motion';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
 import {
@@ -311,7 +312,7 @@ export function TimeStoreModal({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-[120] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      className="fixed inset-0 z-[120] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -349,8 +350,9 @@ export function TimeStoreModal({
             : 'Магазин $TIME'}
         </h1>
 
-        <div className="shrink-0 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[0.72rem] font-black text-amber-300">
-          🪙 {timeBalance}
+        <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[0.72rem] font-black text-amber-300">
+          <AppIcon id="shop" size="xs" className="!rounded-full" />
+          {timeBalance}
         </div>
       </header>
 
@@ -384,8 +386,12 @@ export function TimeStoreModal({
                     className="tc-card flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-colors hover:border-purple-400/45 hover:bg-white/[0.06] active:scale-[0.99]"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-purple-400/25 bg-purple-500/15 text-[1.25rem]">
-                        {cat.icon}
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-purple-400/25 bg-purple-500/15 text-[1.25rem]">
+                        {cat.id === 'slots' || cat.id === 'frames' || cat.id === 'themes' ? (
+                          <AppIcon id={cat.id} size="md" className="!h-full !w-full !rounded-2xl" />
+                        ) : (
+                          cat.icon
+                        )}
                       </span>
                       <div className="min-w-0">
                         <p className="truncate text-[0.9rem] font-extrabold text-white">

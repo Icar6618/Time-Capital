@@ -450,7 +450,7 @@ export function NotesListModal({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       {/* Ambient TIME CAPITAL glow */}
       <div className="pointer-events-none absolute left-1/2 top-10 h-64 w-64 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
@@ -590,7 +590,7 @@ export function NotesListModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[160] mx-auto flex max-w-[412px] flex-col !bg-[#0a0516]/92 text-white backdrop-blur-2xl"
+            className="fixed inset-0 z-[160] mx-auto flex max-w-[412px] flex-col bg-gradient-to-b from-[#230e4d] via-[#13062c] to-[#0b0419] text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-12 h-60 w-60 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -866,7 +866,7 @@ export function NotesListModal({
                   : 'text-white/60 hover:text-white'
               }`}
             >
-              📝 Нотатки
+              Нотатки
             </button>
             <button
               type="button"
@@ -877,7 +877,7 @@ export function NotesListModal({
                   : 'text-white/60 hover:text-white'
               }`}
             >
-              ✅ Швидкі задачі
+              Швидкі задачі
             </button>
           </div>
         )}

@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useAppTranslation } from '../i18n/translations';
 import { BOTTOM_NAV_CHANGED_EVENT, getBottomNavSlots, type NavSlotId } from '../utils/bottomNavConfig';
+import { APP_ICON_MAP, AppIcon } from './AppIcon';
+import {
+  getFeaturedModuleIds,
+  getShowAllModules,
+  getUserPrimaryGoal,
+  setShowAllModules
+} from '../utils/progressiveDisclosure';
 
 interface MoreItem {
   id: string;
@@ -30,6 +37,12 @@ const MORE_SECTIONS: MoreSection[] = [
         title: 'Магазин $TIME',
         subtitle: 'Реклама за винагороду та розблокування слотів',
         icon: '🪙'
+      },
+      {
+        id: 'social',
+        title: 'Арена',
+        subtitle: 'Спільні стрики, кооп-квест, ліга та стрічка',
+        icon: '⚔️'
       }
     ]
   },
@@ -97,6 +110,8 @@ export function MoreView({ xp, itemBadges, onOpenItem }: MoreViewProps) {
   const { t, lang } = useAppTranslation();
   const isUk = lang === 'uk';
   const [navSlots, setNavSlots] = useState<NavSlotId[]>(() => getBottomNavSlots());
+  const [showAll, setShowAll] = useState<boolean>(() => getShowAllModules() || xp >= 1000);
+  const featuredIds = getFeaturedModuleIds(getUserPrimaryGoal());
 
   useEffect(() => {
     const onSlots = () => setNavSlots(getBottomNavSlots());
@@ -199,14 +214,20 @@ export function MoreView({ xp, itemBadges, onOpenItem }: MoreViewProps) {
 
   return (
     <div className="flex flex-col gap-4 pb-2">
-      {sections.map((section) => (
-        <div key={section.title} className="space-y-2">
-          <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-widest text-white/55">
-            {section.title}
-          </h2>
+      <div className="space-y-5 px-4 pb-28 pt-2">
+        {sections.map((section) => {
+          const visibleItems = showAll
+            ? section.items
+            : section.items.filter((it) => featuredIds.includes(it.id));
+          if (visibleItems.length === 0) return null;
+          return (
+            <div key={section.title} className="space-y-2">
+              <h2 className="px-1 text-[0.72rem] font-extrabold uppercase tracking-widest text-white/55">
+                {section.title}
+              </h2>
 
-          <div className="space-y-2.5">
-            {section.items.map((item) => {
+              <div className="space-y-2.5">
+                {visibleItems.map((item) => {
               const isLocked = item.requiredXp !== undefined && xp < item.requiredXp;
               return (
                 <button
@@ -220,8 +241,12 @@ export function MoreView({ xp, itemBadges, onOpenItem }: MoreViewProps) {
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-purple-400/35 bg-purple-600/20 text-lg shadow-[0_0_18px_rgba(139,92,246,0.22)]">
-                      <span>{item.icon}</span>
+                    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-purple-400/35 bg-purple-600/20 text-lg shadow-[0_0_18px_rgba(139,92,246,0.22)]">
+                      {APP_ICON_MAP[item.id as keyof typeof APP_ICON_MAP] ? (
+                        <AppIcon id={item.id} size="md" className="!h-full !w-full !rounded-full" />
+                      ) : (
+                        <span>{item.icon}</span>
+                      )}
                       {isLocked && (
                         <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-amber-400/60 bg-[#140c24] text-[0.6rem]">
                           🔒
@@ -266,10 +291,25 @@ export function MoreView({ xp, itemBadges, onOpenItem }: MoreViewProps) {
                   </div>
                 </button>
               );
-            })}
-          </div>
-        </div>
-      ))}
+                })}
+              </div>
+            </div>
+          );
+        })}
+
+        {!showAll && (
+          <button
+            type="button"
+            onClick={() => {
+              setShowAll(true);
+              setShowAllModules(true);
+            }}
+            className="w-full cursor-pointer rounded-2xl border border-dashed border-purple-400/40 bg-purple-500/10 py-3.5 text-center text-[0.78rem] font-extrabold text-purple-200 transition-colors hover:bg-purple-500/20"
+          >
+            🔓 Відкрити всі інші модулі (або автоматично на 3 рівні)
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -594,22 +594,18 @@ export function TravelGearModal({
       initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 18 }}
-      className="fixed inset-0 z-[80] mx-auto flex max-w-[430px] flex-col bg-[#06030d] text-white shadow-[0_0_60px_rgba(0,0,0,0.9)]"
-      style={{
-        backgroundImage:
-          'radial-gradient(ellipse at top, rgba(124, 58, 237, 0.24) 0%, rgba(6, 3, 13, 0) 58%)'
-      }}
+      className="fixed inset-0 z-[80] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       {/* Top Header */}
-      <div className="flex items-center justify-between border-b border-white/10 bg-[#090414]/85 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] backdrop-blur-xl">
+      <div className="flex items-center justify-between border-b border-white/10 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
         <button
           type="button"
           onClick={onClose}
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/80 hover:border-purple-400/50 hover:text-white active:scale-95"
+          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/90 hover:bg-white/[0.12] active:scale-95"
         >
           <svg
-            width="17"
-            height="17"
+            width="18"
+            height="18"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -621,12 +617,9 @@ export function TravelGearModal({
           </svg>
         </button>
         <div className="min-w-0 flex-1 px-3 text-center">
-          <h1 className="truncate text-[1.02rem] font-black tracking-tight text-white">
-            🧳 {isUk ? 'Мій Багаж' : 'Travel Gear'}
+          <h1 className="truncate text-[1.06rem] font-black tracking-tight text-white">
+            {isUk ? 'Мій Багаж' : 'Travel Gear'}
           </h1>
-          <p className="truncate text-[0.68rem] text-white/50">
-            {isUk ? 'База речей та збір у подорож' : 'Gear inventory & trip packing'}
-          </p>
         </div>
         <button
           type="button"
@@ -648,13 +641,6 @@ export function TravelGearModal({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[0.68rem] font-bold uppercase tracking-wider text-purple-300/80">
-                <span>
-                  {state.activeTrip.transportType === 'plane'
-                    ? '✈️'
-                    : state.activeTrip.transportType === 'train'
-                      ? '🚂'
-                      : '🚗'}
-                </span>
                 <span>{isUk ? 'Активна поїздка' : 'Active Trip'}</span>
                 {state.activeTrip.departureDate && (
                   <span className="font-mono text-white/55">• {state.activeTrip.departureDate}</span>
@@ -679,7 +665,7 @@ export function TravelGearModal({
               }}
               className="shrink-0 cursor-pointer rounded-xl border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-[0.72rem] font-bold text-white/85 active:scale-95"
             >
-              ✏️ {isUk ? 'Поїздка' : 'Trip'}
+              {isUk ? 'Поїздка' : 'Trip'}
             </button>
           </div>
 
@@ -717,7 +703,7 @@ export function TravelGearModal({
               onClick={handleAddPackingToSchedule}
               className="cursor-pointer rounded-xl border border-purple-400/25 bg-purple-500/15 px-2.5 py-1.5 text-[0.7rem] font-bold text-purple-200 active:scale-95"
             >
-              📅 {isUk ? 'У розклад' : 'To Schedule'}
+              {isUk ? 'У розклад' : 'To Schedule'}
             </button>
             {onOpenTimers && (
               <button
@@ -728,7 +714,7 @@ export function TravelGearModal({
                 }}
                 className="cursor-pointer rounded-xl border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-[0.7rem] font-bold text-white/80 active:scale-95"
               >
-                ⏱ {isUk ? 'Таймер (30 хв)' : 'Timer (30m)'}
+                {isUk ? 'Таймер (30 хв)' : 'Timer (30m)'}
               </button>
             )}
             {onOpenCookVsBuy && (
@@ -740,7 +726,7 @@ export function TravelGearModal({
                 }}
                 className="cursor-pointer rounded-xl border border-amber-400/25 bg-amber-500/10 px-2.5 py-1.5 text-[0.7rem] font-bold text-amber-200 active:scale-95"
               >
-                🥪 {isUk ? 'Їжа в дорогу' : 'Road Snacks'}
+                {isUk ? 'Їжа в дорогу' : 'Road Snacks'}
               </button>
             )}
             <button
@@ -748,14 +734,14 @@ export function TravelGearModal({
               onClick={handleResetReturnTrip}
               className="cursor-pointer rounded-xl border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-[0.7rem] font-bold text-white/80 active:scale-95"
             >
-              🔄 {isUk ? 'Зворотний шлях' : 'Return Reset'}
+              {isUk ? 'Зворотний шлях' : 'Return Reset'}
             </button>
             <button
               type="button"
               onClick={handleShareChecklist}
               className="cursor-pointer rounded-xl border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-[0.7rem] font-bold text-white/80 active:scale-95"
             >
-              📋 {isUk ? 'Копіювати' : 'Copy List'}
+              {isUk ? 'Копіювати' : 'Copy List'}
             </button>
           </div>
         </div>
@@ -1023,14 +1009,10 @@ export function TravelGearModal({
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className="fixed inset-0 z-[150] mx-auto flex max-w-[430px] flex-col bg-[#06030d] text-white shadow-[0_0_60px_rgba(0,0,0,0.9)]"
-            style={{
-              backgroundImage:
-                'radial-gradient(ellipse at top, rgba(124, 58, 237, 0.22) 0%, rgba(6, 3, 13, 0) 55%)'
-            }}
+            className="fixed inset-0 z-[150] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2e1065] via-[#170736] to-[#0a0318] text-white"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/10 bg-[#090414]/85 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] backdrop-blur-xl">
+            <div className="flex items-center justify-between border-b border-white/10 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
               <button
                 type="button"
                 onClick={() => setIsItemModalOpen(false)}
@@ -1348,8 +1330,8 @@ export function TravelGearModal({
               </div>
             </div>
 
-            {/* Bottom Footer: CANCEL / SAVE (cleared above BottomNav) */}
-            <div className="grid grid-cols-2 gap-3 bg-transparent px-4 pb-[92px] pt-3">
+            {/* Bottom Footer: CANCEL / SAVE */}
+            <div className="grid grid-cols-2 gap-3 bg-transparent px-4 pb-[max(env(safe-area-inset-bottom,0px),18px)] pt-3">
               <button
                 type="button"
                 onClick={() => setIsItemModalOpen(false)}

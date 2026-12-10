@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   applyMotionPreference,
@@ -14,28 +14,29 @@ import { BottomNav, MainTabId } from './components/BottomNav';
 import { DayBalanceCard } from './components/DayBalanceCard';
 import { ScheduleView } from './components/ScheduleView';
 import { MoreView } from './components/MoreView';
-import { ChallengesView } from './components/ChallengesView';
-import { ProfileModal } from './components/ProfileModal';
-import { SettingsModal } from './components/SettingsModal';
+const ChallengesView = lazy(() => import('./components/ChallengesView').then((m) => ({ default: m.ChallengesView })));
+const ProfileModal = lazy(() => import('./components/ProfileModal').then((m) => ({ default: m.ProfileModal })));
+const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
 import { CompleteProfileModal } from './components/CompleteProfileModal';
 import { StreakDetailsModal } from './components/StreakDetailsModal';
 import { StreakScreen } from '../onboarding/src/screens/StreakScreen';
 import { NoteTagItem, QuickNoteItem, QuickNoteModal } from './components/QuickNoteModal';
 import { NotesListModal, QuickTodoTask } from './components/NotesListModal';
-import { LifeCalendarModal } from './components/LifeCalendarModal';
 import {
   FinancialFlowModal,
   FinancialStream,
   HomeTimeValueWidgetConfig,
   TimeValuePeriod
 } from './components/FinancialFlowModal';
-import { TimeCapsuleModal } from './components/TimeCapsuleModal';
-import { HistoryAlbumModal } from './components/HistoryAlbumModal';
-import { StartupCalculatorsModal } from './components/StartupCalculatorsModal';
-import { TimeStoreModal } from './components/TimeStoreModal';
-import { CookVsBuyModal } from './components/CookVsBuyModal';
-import { RecipeCookVsBuyPayload, RecipeVaultModal } from './components/RecipeVaultModal';
-import { TravelGearModal } from './components/TravelGearModal';
+import type { RecipeCookVsBuyPayload } from './components/RecipeVaultModal';
+const LifeCalendarModal = lazy(() => import('./components/LifeCalendarModal').then((m) => ({ default: m.LifeCalendarModal })));
+const TimeCapsuleModal = lazy(() => import('./components/TimeCapsuleModal').then((m) => ({ default: m.TimeCapsuleModal })));
+const HistoryAlbumModal = lazy(() => import('./components/HistoryAlbumModal').then((m) => ({ default: m.HistoryAlbumModal })));
+const StartupCalculatorsModal = lazy(() => import('./components/StartupCalculatorsModal').then((m) => ({ default: m.StartupCalculatorsModal })));
+const TimeStoreModal = lazy(() => import('./components/TimeStoreModal').then((m) => ({ default: m.TimeStoreModal })));
+const CookVsBuyModal = lazy(() => import('./components/CookVsBuyModal').then((m) => ({ default: m.CookVsBuyModal })));
+const RecipeVaultModal = lazy(() => import('./components/RecipeVaultModal').then((m) => ({ default: m.RecipeVaultModal })));
+const TravelGearModal = lazy(() => import('./components/TravelGearModal').then((m) => ({ default: m.TravelGearModal })));
 import { LanguagePickerScreen } from './components/LanguagePickerScreen';
 import { isAppLanguageChosen } from './utils/appLanguage';
 import { useAppTranslation } from './i18n/translations';
@@ -52,9 +53,46 @@ import {
 } from './data/tieredAchievements';
 import { AchievementToast } from './components/AchievementToast';
 import { ModuleGuideOverlay, type GuideModuleId } from './components/ModuleGuideOverlay';
-import { WeeklyAnalyticsModal } from './components/WeeklyAnalyticsModal';
-import { Strategy5x5Modal } from './components/Strategy5x5Modal';
-import { HabitTrackerModal, type HabitItem } from './components/HabitTrackerModal';
+const WeeklyAnalyticsModal = lazy(() => import('./components/WeeklyAnalyticsModal').then((m) => ({ default: m.WeeklyAnalyticsModal })));
+import { ModalLoadingFallback } from './components/LoadingSkeleton';
+import { AppIcon } from './components/AppIcon';
+const SocialHubModal = lazy(() => import('./components/SocialHubModal').then((m) => ({ default: m.SocialHubModal })));
+const DailyRitualModal = lazy(() => import('./components/DailyRitualModal').then((m) => ({ default: m.DailyRitualModal })));
+const WeeklyReviewModal = lazy(() => import('./components/WeeklyReviewModal').then((m) => ({ default: m.WeeklyReviewModal })));
+const SprintGoalsModal = lazy(() => import('./components/SprintGoalsModal').then((m) => ({ default: m.SprintGoalsModal })));
+import { getCurrentWeekReview, isSundayToday } from './utils/weeklyReview';
+import { getLiveMascotState } from './utils/mascotMood';
+import { getMascotSrc } from './utils/mascot';
+import { syncAndroidHomeWidget } from './utils/androidWidgetBridge';
+import {
+  getDaysLeft,
+  getGoalProgress,
+  loadSprintGoals,
+  SPRINT_GOALS_CHANGED_EVENT,
+  type SprintGoal
+} from './utils/sprintGoals';
+import {
+  getTodayRitual,
+  RITUAL_CHANGED_EVENT,
+  type DailyRitualDay
+} from './utils/dailyRitual';
+import {
+  acceptIncomingInvite,
+  getUnreadSocialCount,
+  loadSocialState,
+  parseIncomingInviteFromUrl,
+  recordSocialActivity,
+  SOCIAL_CHANGED_EVENT,
+  type SocialInvite
+} from './utils/socialEngine';
+import {
+  getTodayInsight,
+  isTodayInsightDone,
+  markTodayInsightDone
+} from './utils/dailyInsight';
+const Strategy5x5Modal = lazy(() => import('./components/Strategy5x5Modal').then((m) => ({ default: m.Strategy5x5Modal })));
+const HabitTrackerModal = lazy(() => import('./components/HabitTrackerModal').then((m) => ({ default: m.HabitTrackerModal })));
+import type { HabitItem } from './components/HabitTrackerModal';
 import {
   scheduleTaskNotification,
   syncNotificationScheduleFromStorage,
@@ -70,7 +108,8 @@ import {
   readAppThemeSettings,
   type AppThemeSettings
 } from './utils/appTheme';
-import OnboardingApp, { OnboardingResult } from '../onboarding/src/App';
+import type { OnboardingResult } from '../onboarding/src/App';
+const OnboardingApp = lazy(() => import('../onboarding/src/App'));
 
 const TAB_TITLES: Record<MainTabId, string> = {
   home: 'Головна',
@@ -197,6 +236,58 @@ export default function App() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isStreakOpen, setIsStreakOpen] = useState(false);
   const [isWeeklyAnalyticsOpen, setIsWeeklyAnalyticsOpen] = useState(false);
+  const [isSocialOpen, setIsSocialOpen] = useState(false);
+  const [isRitualOpen, setIsRitualOpen] = useState(false);
+  const [isWeeklyReviewOpen, setIsWeeklyReviewOpen] = useState(false);
+  const [isSprintGoalsOpen, setIsSprintGoalsOpen] = useState(false);
+  const [isQuickAddMenuOpen, setIsQuickAddMenuOpen] = useState(false);
+  const [sprintGoals, setSprintGoals] = useState<SprintGoal[]>(() => loadSprintGoals());
+  const [weeklyReviewStats, setWeeklyReviewStats] = useState({ tasksDone: 0, focusMin: 0 });
+  const [showSundayBanner, setShowSundayBanner] = useState<boolean>(
+    () => isSundayToday() && !getCurrentWeekReview()
+  );
+  const [todayRitual, setTodayRitual] = useState<DailyRitualDay>(() => getTodayRitual());
+  const [todayInsight] = useState(() => getTodayInsight());
+  const [insightDone, setInsightDone] = useState<boolean>(() => isTodayInsightDone());
+  const [insightExpanded, setInsightExpanded] = useState<boolean>(false);
+
+  useEffect(() => {
+    const syncRitual = () => setTodayRitual(getTodayRitual());
+    window.addEventListener(RITUAL_CHANGED_EVENT, syncRitual);
+    return () => window.removeEventListener(RITUAL_CHANGED_EVENT, syncRitual);
+  }, []);
+
+  useEffect(() => {
+    const syncGoals = () => setSprintGoals(loadSprintGoals());
+    window.addEventListener(SPRINT_GOALS_CHANGED_EVENT, syncGoals);
+    return () => window.removeEventListener(SPRINT_GOALS_CHANGED_EVENT, syncGoals);
+  }, []);
+
+  // Smart background prefetch of popular lazy modals for 0ms instant open
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      import('./components/SocialHubModal').catch(() => {});
+      import('./components/HabitTrackerModal').catch(() => {});
+      import('./components/NotesListModal').catch(() => {});
+      import('./components/TimersModal').catch(() => {});
+      import('./components/WeeklyAnalyticsModal').catch(() => {});
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const [incomingInvite, setIncomingInvite] = useState<SocialInvite | null>(() =>
+    parseIncomingInviteFromUrl()
+  );
+  const [socialUnreadCount, setSocialUnreadCount] = useState<number>(() =>
+    getUnreadSocialCount(loadSocialState())
+  );
+
+  useEffect(() => {
+    const syncSocial = () => {
+      setSocialUnreadCount(getUnreadSocialCount(loadSocialState()));
+    };
+    window.addEventListener(SOCIAL_CHANGED_EVENT, syncSocial);
+    return () => window.removeEventListener(SOCIAL_CHANGED_EVENT, syncSocial);
+  }, []);
   const [isStrategy5x5Open, setIsStrategy5x5Open] = useState(false);
   const [isHabitsOpen, setIsHabitsOpen] = useState(false);
   const [isHabitsPinnedHome, setIsHabitsPinnedHome] = useState<boolean>(
@@ -491,6 +582,15 @@ export default function App() {
   }, [notes, financeStreams, homeTimeWidget.currencySymbol]);
 
   const [timeBalance, setTimeBalance] = useState(50);
+
+  useEffect(() => {
+    syncAndroidHomeWidget({
+      streakDays,
+      mainGoal: todayRitual.morning?.mainGoal || '',
+      energy: todayRitual.morning?.energy ?? 0,
+      timeBalance
+    });
+  }, [streakDays, todayRitual, timeBalance]);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -789,6 +889,11 @@ export default function App() {
     isStreakOpen ||
     streakCelebrationDay !== null ||
     isWeeklyAnalyticsOpen ||
+    isSocialOpen ||
+    isRitualOpen ||
+    isWeeklyReviewOpen ||
+    isSprintGoalsOpen ||
+    isRitualOpen ||
     isStrategy5x5Open ||
     isHabitsOpen ||
     isNotesListOpen ||
@@ -822,6 +927,11 @@ export default function App() {
       if (isProfileOpen) return setIsProfileOpen(false);
       if (isStreakOpen) return setIsStreakOpen(false);
       if (isWeeklyAnalyticsOpen) return setIsWeeklyAnalyticsOpen(false);
+      if (isSocialOpen) return setIsSocialOpen(false);
+      if (isRitualOpen) return setIsRitualOpen(false);
+      if (isWeeklyReviewOpen) return setIsWeeklyReviewOpen(false);
+      if (isSprintGoalsOpen) return setIsSprintGoalsOpen(false);
+      if (isRitualOpen) return setIsRitualOpen(false);
       if (isStrategy5x5Open) return setIsStrategy5x5Open(false);
       if (isHabitsOpen) return setIsHabitsOpen(false);
       if (isNotesListOpen) return setIsNotesListOpen(false);
@@ -890,8 +1000,9 @@ export default function App() {
 
   if (!isOnboardingDone) {
     return (
-      <OnboardingApp
-        onFinishOnboarding={(res: OnboardingResult) => {
+      <Suspense fallback={null}>
+        <OnboardingApp
+          onFinishOnboarding={(res: OnboardingResult) => {
           if (res.firstName.trim()) setFirstName(res.firstName.trim());
           if (res.lastName.trim()) setLastName(res.lastName.trim());
           if (res.nickname.trim()) setNickname(res.nickname.trim().replace(/^@+/, ''));
@@ -913,6 +1024,7 @@ export default function App() {
           setIsOnboardingDone(true);
         }}
       />
+      </Suspense>
     );
   }
 
@@ -952,6 +1064,7 @@ export default function App() {
         </div>
       )}
       <div className="pointer-events-none absolute left-1/2 top-1/4 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-600/20 blur-3xl" />
+      <Suspense fallback={<ModalLoadingFallback />}>
 
       {activeTab === 'home' && !hasAnyModalOpen && (
         <TopBar
@@ -962,8 +1075,89 @@ export default function App() {
           onProfileClick={() => setIsProfileOpen(true)}
           onStreakClick={() => setIsStreakOpen(true)}
           onStatsClick={() => setIsWeeklyAnalyticsOpen(true)}
-          onQuickNoteClick={() => setIsQuickNoteOpen(true)}
+          onSocialClick={() => setIsSocialOpen(true)}
+          socialUnreadCount={socialUnreadCount}
+          onQuickNoteClick={() => {
+            playAppSound('tap');
+            setIsQuickAddMenuOpen((v) => !v);
+          }}
         />
+      )}
+
+      {isQuickAddMenuOpen && (
+        <div
+          className="fixed inset-0 z-[140] mx-auto flex max-w-[430px] items-center justify-center bg-[#080412]/70 p-5 backdrop-blur-md"
+          onClick={() => setIsQuickAddMenuOpen(false)}
+        >
+          <div
+            className="tc-card w-full space-y-3 border border-purple-400/35 bg-gradient-to-b from-[#231042]/90 via-[#150929]/92 to-[#0e061d]/95 p-4 shadow-[0_20px_60px_rgba(124,58,237,0.35)] backdrop-blur-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-1">
+              <p className="text-[0.76rem] font-extrabold uppercase tracking-widest text-white">
+                Швидке додавання
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsQuickAddMenuOpen(false)}
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-[0.78rem] text-white/70 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {[
+                {
+                  iconId: 'schedule',
+                  title: 'Записати задачу',
+                  subtitle: 'Додати подію у Розклад',
+                  action: () => setActiveTab('schedule')
+                },
+                {
+                  iconId: 'finance',
+                  title: 'Додати витрату або дохід',
+                  subtitle: 'Фінансовий потік',
+                  action: () => setIsFinanceOpen(true)
+                },
+                {
+                  iconId: 'notes',
+                  title: 'Швидка нотатка',
+                  subtitle: 'Зберегти ідею чи думку',
+                  action: () => setIsQuickNoteOpen(true)
+                },
+                {
+                  iconId: 'timers',
+                  title: 'Запустити таймер',
+                  subtitle: 'Фокус-сесія або секундомір',
+                  action: () => setIsTimersOpen(true)
+                }
+              ].map((item) => (
+                <button
+                  key={item.title}
+                  type="button"
+                  onClick={() => {
+                    playAppSound('tap');
+                    setIsQuickAddMenuOpen(false);
+                    item.action();
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-purple-400/25 bg-white/[0.05] px-3.5 py-3 text-left transition-all hover:border-purple-400/50 hover:bg-purple-500/15 active:scale-[0.98]"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-purple-400/35 bg-purple-600/20 shadow-[0_0_14px_rgba(139,92,246,0.22)]">
+                      <AppIcon id={item.iconId} size="md" className="!h-full !w-full !rounded-full" />
+                    </div>
+                    <div>
+                      <p className="text-[0.86rem] font-extrabold text-white">{item.title}</p>
+                      <p className="text-[0.68rem] text-white/55">{item.subtitle}</p>
+                    </div>
+                  </div>
+                  <span className="text-base font-bold text-purple-300/70">›</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       <section
@@ -1010,6 +1204,275 @@ export default function App() {
             )}
 
             {wrapHomeWidget('countdown', <DayBalanceCard />)}
+
+            {/* Daily Ritual (Morning -> Evening, 60 sec/day) */}
+            {/* Live Reactive Mascot Companion */}
+            {(() => {
+              const liveMascot = getLiveMascotState(streakDays);
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playAppSound('tap');
+                    setIsRitualOpen(true);
+                  }}
+                  className={`flex w-full cursor-pointer items-center gap-3 rounded-[22px] border bg-gradient-to-r p-3 text-left transition-transform active:scale-[0.99] ${liveMascot.glowClass} ${liveMascot.borderClass}`}
+                >
+                  <div className="relative h-12 w-12 shrink-0">
+                    <img
+                      src={getMascotSrc(liveMascot.mascotKey)}
+                      alt="Mascot"
+                      className="h-12 w-12 rounded-2xl border border-white/20 object-cover shadow-md"
+                    />
+                    <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-white/25 bg-[#160b29] text-[0.72rem]">
+                      {liveMascot.emoji}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[0.6rem] font-extrabold uppercase tracking-wider text-purple-200">
+                        Твій супутник • {liveMascot.badge}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 text-[0.76rem] font-semibold leading-snug text-white/90">
+                      {liveMascot.message}
+                    </p>
+                  </div>
+                </button>
+              );
+            })()}
+
+            {showSundayBanner && (
+              <button
+                type="button"
+                onClick={() => {
+                  playAppSound('tap');
+                  const doneTasks = scheduledQuestTasks.filter((t) => t.done);
+                  setWeeklyReviewStats({
+                    tasksDone: doneTasks.length,
+                    focusMin: doneTasks.reduce((s, t) => s + (t.durationMin || 30), 0)
+                  });
+                  setIsWeeklyReviewOpen(true);
+                }}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[22px] border border-amber-400/40 bg-gradient-to-r from-purple-600/35 via-fuchsia-600/25 to-amber-500/25 p-3.5 text-left transition-transform active:scale-[0.99]"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-400/40 bg-amber-500/20 text-xl">
+                    🏆
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[0.62rem] font-extrabold uppercase tracking-wider text-amber-300">
+                      Недільний підсумок тижня • 60 сек
+                    </p>
+                    <p className="truncate text-[0.86rem] font-extrabold text-white">
+                      Закрий тиждень і створи Share Card
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full border border-amber-400/40 bg-amber-500/20 px-2.5 py-1 text-[0.66rem] font-extrabold text-amber-200">
+                  +50 XP
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                playAppSound('tap');
+                setIsRitualOpen(true);
+              }}
+              className="tc-card flex w-full cursor-pointer items-center justify-between gap-3 p-3.5 text-left transition-colors hover:border-purple-400/50 active:scale-[0.99]"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-purple-400/35 bg-purple-600/20 text-xl">
+                  {todayRitual.morning && todayRitual.evening
+                    ? '✨'
+                    : todayRitual.morning
+                      ? '🌙'
+                      : '☀️'}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[0.65rem] font-extrabold uppercase tracking-wider text-purple-300">
+                    {todayRitual.morning && todayRitual.evening
+                      ? 'Ритуал дня завершено ✓'
+                      : todayRitual.morning
+                        ? 'Головна перемога дня'
+                        : 'Ранковий ритуал • 30 сек'}
+                  </p>
+                  <p className="truncate text-[0.88rem] font-extrabold text-white">
+                    {todayRitual.morning
+                      ? todayRitual.morning.mainGoal
+                      : 'Задай 1 головну ціль і рівень енергії'}
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full border border-purple-400/35 bg-purple-500/20 px-2.5 py-1 text-[0.68rem] font-extrabold text-purple-100">
+                {todayRitual.morning && todayRitual.evening
+                  ? 'Підсумок'
+                  : todayRitual.morning
+                    ? 'Вечір →'
+                    : 'Старт →'}
+              </span>
+            </button>
+
+            {/* Micro-Insight of the Day */}
+            <div className="tc-card overflow-hidden p-3.5 transition-colors">
+              <button
+                type="button"
+                onClick={() => {
+                  playAppSound('tap');
+                  setInsightExpanded((prev) => !prev);
+                }}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 text-left"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-400/30 bg-amber-500/15 text-lg">
+                    {todayInsight.emoji}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[0.62rem] font-extrabold uppercase tracking-wider text-amber-300">
+                      Мікро-інсайт дня • {todayInsight.category}
+                    </p>
+                    <p className="truncate text-[0.86rem] font-extrabold text-white">
+                      {todayInsight.title}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full border px-2.5 py-1 text-[0.66rem] font-extrabold ${
+                    insightDone
+                      ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
+                      : 'border-amber-400/35 bg-amber-500/15 text-amber-200'
+                  }`}
+                >
+                  {insightDone ? '✓ +15 XP' : insightExpanded ? 'Згорнути' : '+15 XP'}
+                </span>
+              </button>
+
+              {insightExpanded && (
+                <div className="mt-3 space-y-2.5 border-t border-white/10 pt-3">
+                  <p className="text-[0.78rem] leading-relaxed text-white/85">
+                    {todayInsight.body}
+                  </p>
+                  <div className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2">
+                    <p className="text-[0.64rem] font-extrabold uppercase tracking-wider text-amber-300">
+                      ⚡ Міні-дія на сьогодні
+                    </p>
+                    <p className="mt-0.5 text-[0.76rem] font-semibold text-amber-50">
+                      {todayInsight.action}
+                    </p>
+                    <div className="mt-2 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playAppSound('tap');
+                          setIsTimersOpen(true);
+                        }}
+                        className="cursor-pointer rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[0.66rem] font-extrabold text-sky-200 hover:bg-sky-500/25"
+                      >
+                        ⏱️ Таймер
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const d = new Date();
+                          const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                          setScheduledQuestTasks((prev) => [
+                            {
+                              id: `insight_${Date.now()}`,
+                              dateKey,
+                              title: `💡 ${todayInsight.title}: ${todayInsight.action}`,
+                              startTime: '12:00',
+                              durationMin: 15,
+                              done: false
+                            },
+                            ...prev
+                          ]);
+                          playAppSound('success');
+                          setActiveTab('schedule');
+                        }}
+                        className="cursor-pointer rounded-lg border border-purple-400/35 bg-purple-500/15 px-2.5 py-1 text-[0.66rem] font-extrabold text-purple-200 hover:bg-purple-500/25"
+                      >
+                        📅 У Розклад
+                      </button>
+                    </div>
+                  </div>
+                  {!insightDone ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        markTodayInsightDone();
+                        setInsightDone(true);
+                        setXp((prev) => prev + 15);
+                        recordSocialActivity(15);
+                        playAppSound('success');
+                        triggerHaptic('medium');
+                      }}
+                      className="w-full cursor-pointer rounded-xl bg-gradient-to-r from-amber-500 to-purple-600 py-2.5 text-[0.78rem] font-extrabold text-white shadow-lg transition-transform active:scale-[0.98]"
+                    >
+                      Виконав дію · Забрати +15 XP
+                    </button>
+                  ) : (
+                    <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 py-2 text-center text-[0.74rem] font-extrabold text-emerald-200">
+                      ✓ Інсайт дня зараховано (+15 XP)
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 30/90-Day Sprint Goal Card */}
+            {(() => {
+              const topGoal = sprintGoals[0];
+              const prog = topGoal ? getGoalProgress(topGoal) : null;
+              const nextMilestone = topGoal?.milestones.find((m) => !m.done);
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playAppSound('tap');
+                    setIsSprintGoalsOpen(true);
+                  }}
+                  className="tc-card w-full cursor-pointer space-y-2.5 p-3.5 text-left transition-colors hover:border-purple-400/50 active:scale-[0.99]"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/15 text-lg">
+                        🎯
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[0.62rem] font-extrabold uppercase tracking-wider text-emerald-300">
+                          {topGoal
+                            ? `Ціль на ${topGoal.horizonDays} днів • ${getDaysLeft(topGoal.targetDate)} дн. залиш.`
+                            : 'Цілі на 30 / 90 днів'}
+                        </p>
+                        <p className="truncate text-[0.86rem] font-extrabold text-white">
+                          {topGoal ? topGoal.title : 'Задай головну ціль на 1–3 місяці'}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[0.66rem] font-extrabold text-emerald-200">
+                      {prog ? `${prog.pct}%` : 'Створити →'}
+                    </span>
+                  </div>
+                  {topGoal && prog && (
+                    <div className="space-y-1.5">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          style={{ width: `${Math.max(4, prog.pct)}%` }}
+                          className="h-full rounded-full bg-gradient-to-r from-purple-500 to-emerald-400"
+                        />
+                      </div>
+                      {nextMilestone && (
+                        <p className="truncate text-[0.7rem] text-white/65">
+                          Наступний крок: <span className="font-semibold text-white/90">{nextMilestone.title}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </button>
+              );
+            })()}
 
             {homeTimeWidget.enabled && wrapHomeWidget('timeValue', (
               <div className="tc-card space-y-3 p-4">
@@ -1266,8 +1729,8 @@ export default function App() {
             {wrapHomeWidget('quests', (
             <div className="tc-card space-y-3 p-4">
               <div className="flex items-center justify-between">
-                <p className="text-[0.68rem] font-extrabold uppercase tracking-widest text-purple-300">
-                  {t.dailyQuestsTitle}
+                <p className="text-[0.68rem] font-extrabold uppercase tracking-widest text-white">
+                  {t.dailyQuestsTitle.replace(/^[^\p{L}\p{N}]+/u, '')}
                 </p>
                 <span className="font-mono text-[0.68rem] font-bold text-amber-300">
                   +{todayXpEarned} {t.xpTodaySuffix}
@@ -1357,10 +1820,11 @@ export default function App() {
                   }`}
                 >
                   <div>
-                    <p className="text-[0.68rem] font-extrabold">{t.earlyBird}</p>
+                    <p className="text-[0.68rem] font-extrabold">
+                      {t.earlyBird.replace(/^[^\p{L}\p{N}]+/u, '')}
+                    </p>
                     <p className="text-[0.6rem] opacity-75">{t.earlyBirdSub}</p>
                   </div>
-                  <span className="text-sm">💼</span>
                 </button>
                 <button
                   type="button"
@@ -1375,10 +1839,11 @@ export default function App() {
                   }`}
                 >
                   <div>
-                    <p className="text-[0.68rem] font-extrabold">{t.nightOwl}</p>
+                    <p className="text-[0.68rem] font-extrabold">
+                      {t.nightOwl.replace(/^[^\p{L}\p{N}]+/u, '')}
+                    </p>
                     <p className="text-[0.6rem] opacity-75">{t.nightOwlSub}</p>
                   </div>
-                  <span className="text-sm">💼</span>
                 </button>
               </div>
             </div>
@@ -1616,6 +2081,10 @@ export default function App() {
               if (moreItemBadges[id]) {
                 setMoreItemBadges((prev) => ({ ...prev, [id]: 0 }));
               }
+              if (id === 'social') {
+                setIsSocialOpen(true);
+                return;
+              }
               if (id === 'home' || id === 'schedule' || id === 'ai' || id === 'missions') {
                 navigateTab(id);
                 return;
@@ -1661,6 +2130,11 @@ export default function App() {
         !isStreakOpen &&
         streakCelebrationDay === null &&
         !isWeeklyAnalyticsOpen &&
+        !isSocialOpen &&
+        !isRitualOpen &&
+        !isWeeklyReviewOpen &&
+        !isSprintGoalsOpen &&
+        !isRitualOpen &&
         !isStrategy5x5Open &&
         !isHabitsOpen &&
         !isHistoryOpen &&
@@ -2104,8 +2578,149 @@ export default function App() {
             timeBalance={timeBalance}
             scheduledTasks={scheduledQuestTasks}
             notesCount={notes.length}
+            onOpenWeeklyReview={(tasksDone, focusMin) => {
+              setWeeklyReviewStats({ tasksDone, focusMin });
+              setIsWeeklyAnalyticsOpen(false);
+              setIsWeeklyReviewOpen(true);
+            }}
             onClose={() => setIsWeeklyAnalyticsOpen(false)}
           />
+        )}
+        {isWeeklyReviewOpen && (
+          <WeeklyReviewModal
+            streakDays={streakDays}
+            tasksDoneWeek={weeklyReviewStats.tasksDone}
+            focusMinWeek={weeklyReviewStats.focusMin}
+            onReward={(xpDelta, timeDelta) => {
+              setXp((prev) => prev + xpDelta);
+              setTimeBalance((prev) => prev + timeDelta);
+              setShowSundayBanner(false);
+            }}
+            onScheduleNextWeekFocus={(title, dateKey) => {
+              setScheduledQuestTasks((prev) => [
+                {
+                  id: `week_focus_${Date.now()}`,
+                  dateKey,
+                  title,
+                  startTime: '09:30',
+                  durationMin: 60,
+                  done: false
+                },
+                ...prev
+              ]);
+            }}
+            onClose={() => setIsWeeklyReviewOpen(false)}
+          />
+        )}
+        {isSprintGoalsOpen && (
+          <SprintGoalsModal
+            onReward={(xpDelta, timeDelta) => {
+              setXp((prev) => prev + xpDelta);
+              setTimeBalance((prev) => prev + timeDelta);
+            }}
+            onOpenTimers={() => {
+              setIsSprintGoalsOpen(false);
+              setIsTimersOpen(true);
+            }}
+            onAddMilestoneToSchedule={(title, dateKey) => {
+              setScheduledQuestTasks((prev) => [
+                {
+                  id: `sprint_ms_${Date.now()}`,
+                  dateKey,
+                  title,
+                  startTime: '11:00',
+                  durationMin: 45,
+                  done: false
+                },
+                ...prev
+              ]);
+            }}
+            onClose={() => setIsSprintGoalsOpen(false)}
+          />
+        )}
+        {isSocialOpen && (
+          <SocialHubModal
+            userName={fullName}
+            userStreak={streakDays}
+            userXp={xp}
+            timeBalance={timeBalance}
+            onSpendTime={(amt) => setTimeBalance((b) => Math.max(0, b - amt))}
+            onEarnTime={(amt) => setTimeBalance((b) => b + amt)}
+            onStartFocusSession={() => {
+              setIsSocialOpen(false);
+              setIsTimersOpen(true);
+            }}
+            onClose={() => setIsSocialOpen(false)}
+          />
+        )}
+        {isRitualOpen && (
+          <DailyRitualModal
+            onReward={(xpDelta, timeDelta) => {
+              setXp((prev) => prev + xpDelta);
+              setTimeBalance((prev) => prev + timeDelta);
+            }}
+            onAddTaskToSchedule={(title, dateKey) => {
+              setScheduledQuestTasks((prev) => [
+                {
+                  id: `ritual_mit_${Date.now()}`,
+                  dateKey,
+                  title,
+                  startTime: '10:00',
+                  durationMin: 60,
+                  done: false,
+                  category: 'Фокус',
+                  emoji: '🎯'
+                },
+                ...prev
+              ]);
+            }}
+            onClose={() => setIsRitualOpen(false)}
+          />
+        )}
+        {incomingInvite && (
+          <div className="fixed inset-0 z-[180] mx-auto flex max-w-[430px] items-center justify-center bg-black/75 p-5 backdrop-blur-sm">
+            <div className="tc-card w-full space-y-4 border border-purple-400/45 p-5 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-purple-400/40 bg-purple-600/25 text-3xl">
+                🔥
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-[1.05rem] font-black text-white">
+                  {incomingInvite.senderName} пропонує запустити спільний стрик!
+                </h2>
+                <p className="text-[0.76rem] text-white/65">
+                  Серія друга: {incomingInvite.senderStreak} дн. • Запрошення діє 48 год.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    acceptIncomingInvite(incomingInvite);
+                    setIncomingInvite(null);
+                    setIsSocialOpen(true);
+                    if (typeof window !== 'undefined') {
+                      window.history.replaceState({}, '', window.location.pathname);
+                    }
+                  }}
+                  className="tc-btn-primary py-3 text-[0.86rem]"
+                >
+                  Прийняти виклик 🔥
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIncomingInvite(null);
+                    if (typeof window !== 'undefined') {
+                      window.history.replaceState({}, '', window.location.pathname);
+                    }
+                  }}
+                  className="w-full cursor-pointer py-2 text-[0.76rem] font-bold text-white/50 hover:text-white/80"
+                >
+                  Пізніше
+                </button>
+              </div>
+            </div>
+          </div>
         )}
         {isStreakOpen && (
           <StreakDetailsModal
@@ -2391,6 +3006,7 @@ export default function App() {
       <AchievementToast
         onRewardTime={(amount) => setTimeBalance((prev) => prev + amount)}
       />
+      </Suspense>
     </main>
     </MotionConfig>
   );

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ProfileEditModal } from './ProfileEditModal';
+import { CloudSyncCard } from './CloudSyncCard';
 import { LanguagePickerScreen } from './LanguagePickerScreen';
 import { getAppLanguage, getLanguageMeta, type SupportedLangCode } from '../utils/appLanguage';
 import {
@@ -192,6 +193,9 @@ interface DetailedNotifPrefs {
   reminderTime: string;
   freezeActivated: ChannelToggle;
   streakSaver: ChannelToggle;
+  morningRitual: ChannelToggle;
+  streakRisk: ChannelToggle;
+  eveningRitual: ChannelToggle;
   weeklyProgress: ChannelToggle;
   newFriend: ChannelToggle;
   friendActivity: ChannelToggle;
@@ -207,6 +211,9 @@ const DEFAULT_NOTIF_PREFS: DetailedNotifPrefs = {
   reminderTime: '17:00',
   freezeActivated: { push: true, email: true },
   streakSaver: { push: true },
+  morningRitual: { push: true },
+  streakRisk: { push: true },
+  eveningRitual: { push: true },
   weeklyProgress: { email: true },
   newFriend: { push: true, email: true },
   friendActivity: { push: true, email: true },
@@ -506,7 +513,7 @@ export function SettingsModal({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-[60] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      className="fixed inset-0 z-[60] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -714,7 +721,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -727,6 +734,7 @@ export function SettingsModal({
             </header>
 
             <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-4">
+              <CloudSyncCard />
               {/* 6-9 months data retention notice */}
               <div className="tc-card space-y-1.5 border-amber-400/30 bg-amber-950/20 p-4">
                 <p className="text-[0.76rem] font-extrabold text-amber-200">
@@ -807,7 +815,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -860,7 +868,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
           >
             <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
               <BackChevronButton onClick={() => setIsThemeOpen(false)} />
@@ -1125,7 +1133,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -1466,7 +1474,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-60 w-60 -translate-x-1/2 rounded-full bg-purple-600/25 blur-3xl" />
 
@@ -1621,7 +1629,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -1779,6 +1787,56 @@ export function SettingsModal({
                     </div>
                   </div>
 
+                  {/* Smart Ritual Reminders (3 toggles) */}
+                  <div className="mt-4">
+                    <p className="mb-2 px-1 text-[0.68rem] font-extrabold uppercase tracking-wider text-purple-300">
+                      Розумні нагадування ритуалів
+                    </p>
+                    <div className="tc-card divide-y divide-white/8 overflow-hidden">
+                      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                        <div>
+                          <p className="text-[0.86rem] font-bold text-white/90">
+                            ☀️ Ранковий ритуал
+                          </p>
+                          <p className="text-[0.7rem] text-white/50">Щодня о 08:30 • сон, енергія, ціль</p>
+                        </div>
+                        <ChannelIconBtn
+                          type="push"
+                          active={Boolean(notifPrefs.morningRitual?.push)}
+                          onClick={() => toggleNotifChannel('morningRitual', 'push')}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                        <div>
+                          <p className="text-[0.86rem] font-bold text-white/90">
+                            🔥 Ризик втрати стріку
+                          </p>
+                          <p className="text-[0.7rem] text-white/50">Щодня о 20:00 • захист серії</p>
+                        </div>
+                        <ChannelIconBtn
+                          type="push"
+                          active={Boolean(notifPrefs.streakRisk?.push)}
+                          onClick={() => toggleNotifChannel('streakRisk', 'push')}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                        <div>
+                          <p className="text-[0.86rem] font-bold text-white/90">
+                            🌙 Вечірній підсумок
+                          </p>
+                          <p className="text-[0.7rem] text-white/50">Щодня о 21:30 • перемога та урок</p>
+                        </div>
+                        <ChannelIconBtn
+                          type="push"
+                          active={Boolean(notifPrefs.eveningRitual?.push)}
+                          onClick={() => toggleNotifChannel('eveningRitual', 'push')}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -1902,7 +1960,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -2051,11 +2109,7 @@ export function SettingsModal({
             initial={{ opacity: 0, x: 24 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
-            className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] flex-col bg-[#06030d] text-white"
-            style={{
-              backgroundImage:
-                'radial-gradient(ellipse at top, rgba(124, 58, 237, 0.22) 0%, rgba(6, 3, 13, 0) 55%)'
-            }}
+            className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
           >
             <div className="flex items-center justify-between border-b border-white/10 bg-[#090414]/85 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] backdrop-blur-xl">
               <button

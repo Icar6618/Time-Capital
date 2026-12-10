@@ -5,11 +5,17 @@ export interface NativeNotificationPrefs {
   autoReminders?: boolean;
   reminderTime?: string; // "HH:MM"
   streakSaver?: { push?: boolean };
+  morningRitual?: { push?: boolean }; // 08:30
+  streakRisk?: { push?: boolean };    // 20:00
+  eveningRitual?: { push?: boolean }; // 21:30
 }
 
 const NOTIF_STORAGE_KEY = 'tc3_notification_prefs_v2';
 const FOCUS_REMINDER_ID = 9101;
 const STREAK_SAVER_ID = 9102;
+const MORNING_RITUAL_ID = 9103;
+const STREAK_RISK_ID = 9104;
+const EVENING_RITUAL_ID = 9105;
 const TEST_NOTIFICATION_ID = 9199;
 
 interface TimeCapitalNotifBridge {
@@ -154,6 +160,69 @@ export function syncNotificationSchedule(prefs: NativeNotificationPrefs): void {
     );
   } else {
     bridge.cancelLocalReminder(STREAK_SAVER_ID);
+  }
+
+  // 3. Morning Ritual (08:30)
+  if (prefs.morningRitual?.push !== false) {
+    bridge.scheduleLocalReminder(
+      MORNING_RITUAL_ID,
+      computeNextTriggerMs(8, 30),
+      lang === 'ja'
+        ? '☀️ 朝のルーティン（30秒）'
+        : lang === 'en'
+          ? '☀️ Morning Ritual (30 sec)'
+          : '☀️ Ранковий ритуал (30 сек)',
+      lang === 'ja'
+        ? '睡眠・エネルギーを記録して、今日の最優先目標を1つ決めましょう！'
+        : lang === 'en'
+          ? 'Log your sleep & energy and set your 1 Main Goal for today!'
+          : 'Відміть сон, енергію та задай 1 головну ціль на сьогодні (+20 XP).',
+      'home'
+    );
+  } else {
+    bridge.cancelLocalReminder(MORNING_RITUAL_ID);
+  }
+
+  // 4. Streak Risk Warning (20:00)
+  if (prefs.streakRisk?.push !== false) {
+    bridge.scheduleLocalReminder(
+      STREAK_RISK_ID,
+      computeNextTriggerMs(20, 0),
+      lang === 'ja'
+        ? '🔥 連続記録のピンチ！'
+        : lang === 'en'
+          ? '🔥 Streak at risk!'
+          : '🔥 Ризик втрати стріку!',
+      lang === 'ja'
+        ? '残り4時間です。1つアクションを完了して連続記録を守りましょう。'
+        : lang === 'en'
+          ? '4 hours left today. Complete 1 quick action to protect your streak.'
+          : 'До кінця дня 4 години — виконай 1 швидку дію, щоб не втратити серію.',
+      'home'
+    );
+  } else {
+    bridge.cancelLocalReminder(STREAK_RISK_ID);
+  }
+
+  // 5. Evening Wrap-up Ritual (21:30)
+  if (prefs.eveningRitual?.push !== false) {
+    bridge.scheduleLocalReminder(
+      EVENING_RITUAL_ID,
+      computeNextTriggerMs(21, 30),
+      lang === 'ja'
+        ? '🌙 夜の振り返り（30秒）'
+        : lang === 'en'
+          ? '🌙 Evening Wrap-up (30 sec)'
+          : '🌙 Вечірній підсумок дня (30 сек)',
+      lang === 'ja'
+        ? '今日の小さな勝利と学びを記録して +25 XP を獲得しましょう。'
+        : lang === 'en'
+          ? 'Log 1 win and 1 lesson from today to earn +25 XP.'
+          : 'Зафіксуй 1 перемогу дня та головний інсайт (+25 XP · +15 $TIME).',
+      'home'
+    );
+  } else {
+    bridge.cancelLocalReminder(EVENING_RITUAL_ID);
   }
 }
 

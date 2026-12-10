@@ -204,11 +204,7 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 18 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white shadow-[0_0_60px_rgba(0,0,0,0.9)]"
-      style={{
-        backgroundImage:
-          'radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.24) 0%, rgba(8, 4, 18, 0) 48%)'
-      }}
+      className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       {/* Top Bar (Notes style) */}
       <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-[max(env(safe-area-inset-top,0px),42px)]">

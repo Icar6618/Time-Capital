@@ -22,3 +22,4 @@ yarn-error.log*
 pnpm-debug.log*
 
 TIME-CAPITAL-3.0.apk
+.env

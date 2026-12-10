@@ -448,7 +448,7 @@ export function LifeCalendarModal({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       {/* Ambient Purple Glow */}
       <div className="pointer-events-none absolute left-1/2 top-12 h-64 w-64 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
@@ -633,27 +633,6 @@ export function LifeCalendarModal({
       {/* Main Content Area */}
       {activeTab === 'life' && (
         <div className="relative z-10 flex-1 space-y-3.5 overflow-y-auto px-4 pb-6 pt-1">
-          {/* Quote + CTA Card */}
-          <div className="rounded-[26px] border border-purple-400/35 bg-gradient-to-b from-[#2b1256]/85 via-[#1c0b3b]/90 to-[#120726]/95 p-4 shadow-[0_12px_36px_rgba(88,28,135,0.3)]">
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-purple-300/40 bg-purple-500/30 text-lg shadow-[0_0_18px_rgba(168,85,247,0.4)]">
-                ⏳
-              </span>
-              <p className="text-[0.8rem] leading-[1.48] text-purple-50/90">
-                «Памʼятай про час: минуле вже не повернути, а кожен новий квадрат — це
-                безцінна можливість наповнити життя змістом, капіталом та радістю.»
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="mt-4 w-full cursor-pointer rounded-full border border-purple-300/50 bg-gradient-to-r from-[#9d6bff] via-[#8b5cf6] to-[#7c3aed] py-3 text-[0.84rem] font-extrabold text-white shadow-[0_8px_24px_rgba(139,92,246,0.45)] transition-transform hover:brightness-105 active:scale-[0.99]"
-            >
-              Планувати сьогоднішній день
-            </button>
-          </div>
-
           {/* Birth Date & Target Date Card (Custom Styled Liquid Glass Trigger) */}
           <div className="tc-card grid grid-cols-2 gap-3 p-3.5">
             <div className="space-y-1.5">
@@ -748,6 +727,27 @@ export function LifeCalendarModal({
                 {lifeStats.remainingPct}%
               </p>
             </div>
+          </div>
+
+          {/* Quote + CTA Card */}
+          <div className="rounded-[26px] border border-purple-400/35 bg-gradient-to-b from-[#2b1256]/85 via-[#1c0b3b]/90 to-[#120726]/95 p-4 shadow-[0_12px_36px_rgba(88,28,135,0.3)]">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-purple-300/40 bg-purple-500/30 text-lg shadow-[0_0_18px_rgba(168,85,247,0.4)]">
+                ⏳
+              </span>
+              <p className="text-[0.8rem] leading-[1.48] text-purple-50/90">
+                «Памʼятай про час: минуле вже не повернути, а кожен новий квадрат — це
+                безцінна можливість наповнити життя змістом, капіталом та радістю.»
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="mt-4 w-full cursor-pointer rounded-full border border-purple-300/50 bg-gradient-to-r from-[#9d6bff] via-[#8b5cf6] to-[#7c3aed] py-3 text-[0.84rem] font-extrabold text-white shadow-[0_8px_24px_rgba(139,92,246,0.45)] transition-transform hover:brightness-105 active:scale-[0.99]"
+            >
+              Планувати сьогоднішній день
+            </button>
           </div>
 
           {/* Матриця тижнів Main Card */}

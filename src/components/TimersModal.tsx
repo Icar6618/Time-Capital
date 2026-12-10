@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { incrementTieredBadge } from '../data/tieredAchievements';
+import { recordSocialActivity } from '../utils/socialEngine';
 
 type TimerCategory = 'focus' | 'home' | 'custom';
 type ClockMode = 'timer' | 'stopwatch';
@@ -132,6 +133,7 @@ export function TimersModal({ onClose, initialSeconds, initialLabel }: TimersMod
           setIsTimerRunning(false);
           showToast('Таймер завершено 🔔');
           incrementTieredBadge('focus_sniper', 1);
+          recordSocialActivity(35);
           try {
             const prevSec = Number(localStorage.getItem('tc3_total_focus_seconds_v1') || '0');
             const nextSec = prevSec + Math.max(60, totalSeconds);
@@ -220,7 +222,7 @@ export function TimersModal({ onClose, initialSeconds, initialLabel }: TimersMod
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       {/* Ambient Purple Glow */}
       <div className="pointer-events-none absolute left-1/2 top-10 h-64 w-64 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />

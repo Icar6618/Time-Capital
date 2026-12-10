@@ -110,6 +110,7 @@ body {
   );
   -webkit-backdrop-filter: blur(8px) saturate(145%);
   backdrop-filter: blur(8px) saturate(145%);
+  contain: layout style;
   box-shadow:
     inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
     inset 0 0 12px rgba(168, 85, 247, 0.11),
@@ -305,4 +306,42 @@ html[data-reduce-motion="1"] *::after {
   100% {
     transform: translateX(220%) skewX(-20deg);
   }
+}
+
+/* Custom unified UI icons (replaces system emojis identically across Windows, Android & iOS) */
+img.tc-ui-icon {
+  display: inline-block !important;
+  width: 1.25em !important;
+  height: 1.25em !important;
+  min-width: 1.25em !important;
+  min-height: 1.25em !important;
+  max-width: 1.25em !important;
+  max-height: 1.25em !important;
+  vertical-align: -0.22em !important;
+  border-radius: 0.3em !important;
+  object-fit: cover !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  flex-shrink: 0 !important;
+}
+
+/* Smooth liquid-glass skeleton shimmer */
+@keyframes tcShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.tc-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 25%,
+    rgba(168, 85, 247, 0.18) 50%,
+    rgba(255, 255, 255, 0.05) 75%
+  );
+  background-size: 200% 100%;
+  animation: tcShimmer 1.5s ease-in-out infinite;
 }

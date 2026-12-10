@@ -10,6 +10,7 @@ import { localizeRecipe } from '../data/officialRecipesEn';
 import { getMascotSrc } from '../utils/mascot';
 import { APP_LANG_CHANGED_EVENT, getAppLanguage, type SupportedLangCode } from '../utils/appLanguage';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
+import { AppIcon } from './AppIcon';
 
 export interface RecipeCookVsBuyPayload {
   title: string;
@@ -314,7 +315,7 @@ export function RecipeVaultModal({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-[55] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      className="fixed inset-0 z-[55] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       <div className="pointer-events-none absolute left-1/2 top-12 h-60 w-60 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -344,12 +345,13 @@ export function RecipeVaultModal({
           </svg>
         </button>
 
-        <h1 className="truncate text-[1.02rem] font-extrabold tracking-tight text-white">
-          📖 Книга Рецептів
+        <h1 className="truncate text-[1.06rem] font-black tracking-tight text-white">
+          Книга Рецептів
         </h1>
 
-        <div className="shrink-0 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[0.72rem] font-black text-amber-300">
-          🪙 {timeBalance}
+        <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[0.72rem] font-black text-amber-300">
+          <AppIcon id="shop" size="xs" className="!rounded-full" />
+          {timeBalance}
         </div>
       </header>
 
@@ -403,7 +405,7 @@ export function RecipeVaultModal({
                 : 'text-white/55 hover:text-white'
             }`}
           >
-            🏪 Усі ({OFFICIAL_RECIPES.length})
+            Усі ({OFFICIAL_RECIPES.length})
           </button>
           <button
             type="button"
@@ -418,7 +420,7 @@ export function RecipeVaultModal({
                 : 'text-white/55 hover:text-white'
             }`}
           >
-            🔓 Відкриті ({unlockedOfficialRecipes.length})
+            Відкриті ({unlockedOfficialRecipes.length})
           </button>
           <button
             type="button"
@@ -432,7 +434,7 @@ export function RecipeVaultModal({
                 : 'text-white/55 hover:text-white'
             }`}
           >
-            👨‍🍳 Мої ({userRecipes.length})
+            Мої ({userRecipes.length})
           </button>
         </div>
 

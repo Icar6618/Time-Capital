@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { UnifiedModalHeader } from './UnifiedModalHeader';
 import { motion } from 'framer-motion';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
 import type { RecipeCookVsBuyPayload } from './RecipeVaultModal';
@@ -287,38 +288,27 @@ export function CookVsBuyModal({ onClose, onDishSaved, initialRecipe }: CookVsBu
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {/* Header */}
-      <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Назад"
-          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/90 hover:bg-white/[0.1] active:scale-95"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
-
-        <h1 className="truncate text-center text-[1rem] font-extrabold tracking-tight text-white">
-          🍳 Готувати vs Купити
-        </h1>
-
-        <button
-          type="button"
-          onClick={() =>
-            setCurrency((c) => (c === '₴' ? '$' : c === '$' ? '€' : '₴'))
-          }
-          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-purple-400/45 bg-purple-500/20 font-mono text-[0.82rem] font-black text-purple-200 active:scale-95"
-          title="Змінити валюту"
-        >
-          {currency}
-        </button>
-      </header>
+      <UnifiedModalHeader
+        title="Готувати vs Купити"
+        onBack={onClose}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() =>
+              setCurrency((c) => (c === '₴' ? '$' : c === '$' ? '€' : '₴'))
+            }
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-purple-400/45 bg-purple-500/20 font-mono text-[0.82rem] font-black text-purple-200 active:scale-95"
+            title="Змінити валюту"
+          >
+            {currency}
+          </button>
+        }
+      />
 
       <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-32 pt-4">
         {/* Dish Header: Name, Photo, Recipe Accordion */}

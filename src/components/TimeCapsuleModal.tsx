@@ -4,6 +4,7 @@ import { addMemoriesToArchive } from '../utils/memoryArchive';
 import { FREE_LIMITS } from '../utils/freeLimits';
 import { incrementTieredBadge } from '../data/tieredAchievements';
 import { offloadMediaToDb } from '../utils/mediaStorage';
+import { UnifiedModalHeader } from './UnifiedModalHeader';
 
 type CapsuleScenarioId = 'sprint' | 'equator' | 'year' | 'horizon';
 
@@ -380,43 +381,13 @@ export function TimeCapsuleModal({ onClose }: TimeCapsuleModalProps) {
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       {/* Ambient Purple Glow */}
       <div className="pointer-events-none absolute left-1/2 top-10 h-64 w-64 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
       {/* Header */}
-      <header className="relative z-20 flex shrink-0 items-center gap-3 px-4 pb-2.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Назад"
-          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/85 transition-colors hover:border-purple-400/50 hover:text-white"
-        >
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
-
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-1.5 text-[1.15rem] font-extrabold tracking-tight text-white">
-            <span>Капсула часу</span>
-            <span className="text-purple-300">⏳</span>
-          </h1>
-          <p className="truncate text-[0.69rem] text-white/50">
-            Напиши, запечатай, відпусти та забудь до моменту відкриття
-          </p>
-        </div>
-      </header>
+      <UnifiedModalHeader title="Капсула часу" onBack={onClose} />
 
       {/* Segmented Switcher: Мої капсули (N) | + Створити нову */}
       <div className="relative z-20 shrink-0 px-4 pb-3 pt-1">

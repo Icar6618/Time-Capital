@@ -45,56 +45,56 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
         titleEn: '1. Open "Home & Kitchen"',
         hintUk: 'Натисни на підсвічену вкладку «Побут і кухня» зверху.',
         hintEn: 'Tap the highlighted "Home & Kitchen" tab at the top.',
-        matchPattern: /побут і кухня|home & kitchen/i
+        matchPattern: /побут і кухня|home & kitchen|生活・キッチン/i
       },
       {
         titleUk: '2. Перейди у «Мої пресети»',
         titleEn: '2. Open "My Presets"',
         hintUk: 'Натисни на підсвічену вкладку «Мої пресети» зверху.',
         hintEn: 'Tap the highlighted "My Presets" tab at the top.',
-        matchPattern: /мої пресети|my presets/i
+        matchPattern: /мої пресети|my presets|マイプリセット/i
       },
       {
         titleUk: '3. Повернись у «Фокус і робота»',
         titleEn: '3. Return to "Focus & Work"',
         hintUk: 'Натисни на підсвічену вкладку «Фокус і робота».',
         hintEn: 'Tap the highlighted "Focus & Work" tab.',
-        matchPattern: /фокус і робота|focus & work/i
+        matchPattern: /фокус і робота|focus & work|集中・仕事/i
       },
       {
         titleUk: '4. Запусти таймер',
         titleEn: '4. Start the timer',
         hintUk: 'Натисни на підсвічену кнопку «Старт».',
         hintEn: 'Tap the highlighted "Start" button.',
-        matchPattern: /старт|start/i
+        matchPattern: /старт|start|スタート/i
       },
       {
         titleUk: '5. Постав на паузу',
         titleEn: '5. Pause the timer',
         hintUk: 'Натисни на підсвічену кнопку «Пауза».',
         hintEn: 'Tap the highlighted "Pause" button.',
-        matchPattern: /пауза|pause/i
+        matchPattern: /пауза|pause|一時停止/i
       },
       {
         titleUk: '6. Скинь відлік',
         titleEn: '6. Reset the timer',
         hintUk: 'Натисни на підсвічену кнопку «Скинути».',
         hintEn: 'Tap the highlighted "Reset" button.',
-        matchPattern: /скинути|reset/i
+        matchPattern: /скинути|reset|リセット/i
       },
       {
         titleUk: '7. Перемкни на Секундомір',
         titleEn: '7. Switch to Stopwatch',
         hintUk: 'Натисни на підсвічену кнопку «Секундомір».',
         hintEn: 'Tap the highlighted "Stopwatch" button.',
-        matchPattern: /секундомір|stopwatch/i
+        matchPattern: /секундомір|stopwatch|ストップウォッチ/i
       },
       {
         titleUk: '8. Створи власний пресет',
         titleEn: '8. Create a custom preset',
         hintUk: 'Натисни на підсвічену кнопку «+» у правому верхньому куті.',
         hintEn: 'Tap the highlighted "+" button in the top-right corner.',
-        matchPattern: /створити власний пресет|create.*preset/i
+        matchPattern: /створити власний пресет|create.*preset|カスタムプリセット/i
       }
     ]
   },
@@ -280,35 +280,35 @@ const MODULE_GUIDES: Record<GuideModuleId, GuideDef> = {
         titleEn: '4. Filter Active streams',
         hintUk: 'Натисни на підсвічену вкладку «Активні» у блоці потоків.',
         hintEn: 'Tap the highlighted "Active" filter tab.',
-        matchPattern: /активні|active/i
+        matchPattern: /активні|active|稼働中/i
       },
       {
         titleUk: '5. Покажи всі потоки',
         titleEn: '5. Show all streams',
         hintUk: 'Натисни на підсвічену вкладку «Всі».',
         hintEn: 'Tap the highlighted "All" filter tab.',
-        matchPattern: /(^|\s)всі(\s|$)|(^|\s)all(\s|$)/i
+        matchPattern: /(^|\s)всі(\s|$)|(^|\s)all(\s|$)|すべて|それらすべて/i
       },
       {
         titleUk: '6. Відкрий створення потоку',
         titleEn: '6. Open Create Stream',
         hintUk: 'Натисни на підсвічену кнопку «+ Додати» або «Новий потік».',
         hintEn: 'Tap the highlighted "+ Add" button.',
-        matchPattern: /додати|новий потік|\+|add/i
+        matchPattern: /додати|новий потік|\+|add|追加/i
       },
       {
         titleUk: '7. Спробуй тип «Витрата / Дохід»',
         titleEn: '7. Toggle Expense / Income',
         hintUk: 'Натисни на підсвічену кнопку типу потоку всередині форми.',
         hintEn: 'Tap the highlighted stream type button.',
-        matchPattern: /витрат|burn|дохід|income/i
+        matchPattern: /витрат|burn|дохід|income|支出|収入/i
       },
       {
         titleUk: '8. Обери статус потоку',
         titleEn: '8. Pick stream status',
         hintUk: 'Натисни на підсвічену кнопку статусу («Активний» або «У розробці»).',
         hintEn: 'Tap the highlighted status button.',
-        matchPattern: /активний|у розробці|в процесі|active|dev/i
+        matchPattern: /активний|у розробці|в процесі|active|dev|稼働中|準備中/i
       }
     ]
   },

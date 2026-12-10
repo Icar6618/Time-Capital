@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { UnifiedModalHeader } from './UnifiedModalHeader';
 import { motion } from 'framer-motion';
 import {
   deleteMemoryFromArchive,
@@ -96,41 +97,12 @@ export function HistoryAlbumModal({ onClose, onOpenSource }: HistoryAlbumModalPr
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       <div className="pointer-events-none absolute left-1/2 top-10 h-64 w-64 -translate-x-1/2 rounded-full bg-amber-500/12 blur-3xl" />
 
       {/* Header */}
-      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/10 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Назад"
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-white/80 hover:border-purple-400/50 hover:text-white"
-        >
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
-
-        <div className="text-center">
-          <h1 className="text-[1.04rem] font-extrabold tracking-tight text-white">
-            📖 Історія життя
-          </h1>
-          <p className="text-[0.64rem] text-amber-200/75">Альбом твоїх спогадів</p>
-        </div>
-
-        <span className="w-9" />
-      </header>
+      <UnifiedModalHeader title="Історія життя" onBack={onClose} />
 
       {/* Scrollable Album Body */}
       <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-10 pt-4">

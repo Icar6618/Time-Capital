@@ -3,6 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import { AddTaskModal } from './AddTaskModal';
 import { ScheduleTemplatesModal } from './ScheduleTemplatesModal';
 import { incrementTieredBadge } from '../data/tieredAchievements';
+import { recordSocialActivity } from '../utils/socialEngine';
 
 export interface ScheduleTask {
   id: string;
@@ -160,6 +161,7 @@ export function ScheduleView({
       try {
         const now = new Date();
         const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        recordSocialActivity(25);
         if (now.getHours() < 9) {
           const rawEarly = localStorage.getItem('tc3_early_start_dates_v1');
           const earlyDates: string[] = rawEarly ? JSON.parse(rawEarly) : [];
@@ -195,14 +197,14 @@ export function ScheduleView({
           type="button"
           className="cursor-pointer rounded-xl border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 py-2 text-[0.76rem] font-extrabold text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
         >
-          📅 Розклад тижня
+          Розклад тижня
         </button>
         <button
           type="button"
           onClick={onOpenLifeCalendar}
           className="cursor-pointer rounded-xl py-2 text-[0.76rem] font-extrabold text-white/60 transition-colors hover:bg-white/[0.04] hover:text-white"
         >
-          ⏳ Календар життя
+          Календар життя
         </button>
       </div>
 
@@ -223,7 +225,6 @@ export function ScheduleView({
             onClick={() => setIsTemplatesOpen(true)}
             className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-3.5 text-[0.76rem] font-bold text-white/90 transition-colors hover:border-purple-400/50 hover:text-white active:scale-95"
           >
-            <span>⚡</span>
             <span>Шаблони</span>
           </button>
         </div>

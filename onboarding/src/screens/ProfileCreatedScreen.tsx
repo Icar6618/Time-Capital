@@ -1,5 +1,12 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { AppLanguage, TRANSLATIONS } from '../i18n';
+import {
+  getUserPrimaryGoal,
+  PRIMARY_GOALS,
+  setUserPrimaryGoal,
+  type UserPrimaryGoal
+} from '../../../src/utils/progressiveDisclosure';
 
 interface ProfileCreatedScreenProps {
   lang: AppLanguage;
@@ -8,6 +15,7 @@ interface ProfileCreatedScreenProps {
 
 export function ProfileCreatedScreen({ lang, onContinue }: ProfileCreatedScreenProps) {
   const t = TRANSLATIONS[lang].profileCreatedStep;
+  const [selectedGoal, setSelectedGoal] = useState<UserPrimaryGoal>(() => getUserPrimaryGoal());
 
   return (
     <section className="relative z-10 flex flex-1 min-h-0 flex-col justify-between px-5 pb-2 pt-4">
@@ -67,11 +75,62 @@ export function ProfileCreatedScreen({ lang, onContinue }: ProfileCreatedScreenP
           initial={{ opacity: 0, y: 12, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.35 }}
-          className="tc-card w-full max-w-xs p-5 shadow-[0_12px_36px_rgba(124,58,237,0.28)]"
+          className="tc-card w-full max-w-xs space-y-4 p-5 shadow-[0_12px_36px_rgba(124,58,237,0.28)]"
         >
           <h1 className="text-[1.18rem] font-extrabold leading-snug tracking-tight text-white">
             {t.title}
           </h1>
+
+          <div className="space-y-2 border-t border-white/10 pt-3">
+            <p className="text-[0.68rem] font-extrabold uppercase tracking-wider text-purple-300">
+              {lang === 'en'
+                ? '🎯 Pick your main focus'
+                : lang === 'ja'
+                  ? '🎯 メインの目標を選択'
+                  : '🎯 Обери свою головну мету'}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {PRIMARY_GOALS.map((g) => {
+                const active = selectedGoal === g.id;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedGoal(g.id);
+                      setUserPrimaryGoal(g.id);
+                    }}
+                    className={`cursor-pointer rounded-xl border px-2 py-2.5 text-center transition-all ${
+                      active
+                        ? 'border-purple-400 bg-purple-600/35 text-white shadow-[0_0_12px_rgba(168,85,247,0.35)]'
+                        : 'border-white/10 bg-black/25 text-white/70 hover:border-white/25'
+                    }`}
+                  >
+                    <span className="block text-lg leading-none">{g.emoji}</span>
+                    <span className="mt-1 block text-[0.72rem] font-extrabold">{g.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {(() => {
+              const activeGoal = PRIMARY_GOALS.find((g) => g.id === selectedGoal) ?? PRIMARY_GOALS[0];
+              return (
+                <div className="space-y-1.5 rounded-xl border border-purple-400/25 bg-purple-500/10 px-3 py-2 text-left">
+                  <p className="text-[0.68rem] font-bold text-purple-100">
+                    {activeGoal.emoji} {activeGoal.label}: <span className="font-normal text-white/80">{activeGoal.subtitle}</span>
+                  </p>
+                  <p className="text-[0.64rem] leading-snug text-white/65">
+                    {lang === 'en'
+                      ? '💡 You never lose any modules — all extra tools stay in the «More» tab and can be unlocked anytime in 1 tap (or automatically at Level 3).'
+                      : lang === 'ja'
+                        ? '💡 他のモジュールが消えることはありません。「その他」タブからいつでも1タップで全機能を開放できます（レベル3で自動開放）。'
+                        : '💡 Ти не втрачаєш жодної функції: усі додаткові модулі зберігаються у вкладці «Ще» і відкриваються в 1 клік у будь-який момент (або автоматично на 3 рівні).'}
+                  </p>
+                </div>
+              );
+            })()}
+          </div>
         </motion.div>
       </div>
 

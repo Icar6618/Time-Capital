@@ -17,6 +17,8 @@ interface TopBarProps {
   onProfileClick?: () => void;
   onStreakClick?: () => void;
   onStatsClick?: () => void;
+  onSocialClick?: () => void;
+  socialUnreadCount?: number;
   onQuickNoteClick?: () => void;
 }
 
@@ -28,6 +30,8 @@ export function TopBar({
   onProfileClick,
   onStreakClick,
   onStatsClick,
+  onSocialClick,
+  socialUnreadCount = 0,
   onQuickNoteClick
 }: TopBarProps) {
   const [equippedFrame, setEquippedFrame] = useState<AvatarFrameDef | null>(() =>
@@ -173,6 +177,37 @@ export function TopBar({
             <line x1="6" x2="6" y1="20" y2="14" />
           </svg>
         </button>
+
+        {/* 4.5. Social Hub */}
+        {onSocialClick && (
+          <button
+            type="button"
+            onClick={onSocialClick}
+            aria-label="Соціальний хаб"
+            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white/85 transition-colors hover:border-purple-400/50 hover:text-white active:scale-95"
+          >
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            {socialUnreadCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#080412] bg-rose-500 px-1 font-mono text-[0.58rem] font-black text-white">
+                {socialUnreadCount > 9 ? '9+' : socialUnreadCount}
+              </span>
+            )}
+          </button>
+        )}
 
         {/* 5. Quick Note (+) */}
         <button

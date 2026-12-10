@@ -458,7 +458,7 @@ export function FinancialFlowModal({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-[#080412] text-white"
+      className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
     >
       {/* Ambient Purple Glow */}
       <div className="pointer-events-none absolute left-1/2 top-10 h-64 w-64 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
@@ -611,10 +611,6 @@ export function FinancialFlowModal({
         {/* Empty State: Quick Start by Role OR Streams List */}
         {streams.length === 0 ? (
           <div className="tc-card space-y-3.5 p-4 text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/35 bg-purple-500/15 px-3 py-1 text-[0.7rem] font-extrabold text-purple-200">
-              <span>✨</span>
-              <span>Швидкий старт за роллю</span>
-            </span>
 
             <div>
               <h3 className="text-[1rem] font-extrabold text-white">

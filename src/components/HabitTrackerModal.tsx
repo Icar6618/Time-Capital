@@ -312,7 +312,7 @@ export function HabitTrackerModal({ onClose, onHabitCompleted }: HabitTrackerMod
                 : 'text-white/60 hover:text-white'
             }`}
           >
-            ✅ Хороші ({habits.filter((h) => h.kind === 'build').length})
+            Хороші ({habits.filter((h) => h.kind === 'build').length})
           </button>
           <button
             type="button"
@@ -323,7 +323,7 @@ export function HabitTrackerModal({ onClose, onHabitCompleted }: HabitTrackerMod
                 : 'text-white/60 hover:text-white'
             }`}
           >
-            🛡️ Відмова ({habits.filter((h) => h.kind === 'quit').length})
+            Відмова ({habits.filter((h) => h.kind === 'quit').length})
           </button>
         </div>
 
@@ -578,14 +578,14 @@ export function HabitTrackerModal({ onClose, onHabitCompleted }: HabitTrackerMod
               isPinnedHome ? '!border-emerald-400/55 text-emerald-200' : 'text-purple-200'
             }`}
           >
-            {isPinnedHome ? '✓ На Головній' : '📌 На Головну'}
+            {isPinnedHome ? '✓ На Головній' : 'На Головну'}
           </button>
           <button
             type="button"
             onClick={handleExportCsv}
             className="tc-card cursor-pointer !rounded-2xl py-3 text-[0.74rem] font-extrabold text-white/85 active:scale-95"
           >
-            📊 Експорт CSV
+            Експорт CSV
           </button>
         </div>
       </div>

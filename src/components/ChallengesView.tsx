@@ -790,7 +790,7 @@ export function ChallengesView({
               : 'text-white/55 hover:text-white'
           }`}
         >
-          🌳 Дерево навичок
+          Дерево навичок
         </button>
         <button
           type="button"
@@ -801,7 +801,7 @@ export function ChallengesView({
               : 'text-white/55 hover:text-white'
           }`}
         >
-          📋 Список ({stats.done}/{stats.total})
+          Список ({stats.done}/{stats.total})
         </button>
       </div>
       </div>

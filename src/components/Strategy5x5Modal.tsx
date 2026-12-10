@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { getMascotSrc } from '../utils/mascot';
 import { TestRewardedAdModal } from './TestRewardedAdModal';
+import { UnifiedModalHeader } from './UnifiedModalHeader';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
 
 export interface YearSnapshot {
@@ -558,38 +559,22 @@ export function Strategy5x5Modal({
       className="fixed inset-0 z-50 mx-auto flex w-full max-w-[412px] flex-col overflow-hidden bg-transparent"
     >
       {/* Header */}
-      <header className="flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)]">
-        <button
-          type="button"
-          onClick={() => {
-            playAppSound('tap');
-            onClose();
-          }}
-          aria-label="Назад"
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white/85 active:scale-95"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
-
-        <div className="text-center">
-          <h1 className="text-[1rem] font-black tracking-tight text-white">
-            🧭 Стратегія 5×5
-          </h1>
-          <p className="text-[0.68rem] font-semibold text-purple-200/70">
-            Ретроспектива та зворотне планування
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setPhase(phase === 'dashboard' ? 'intro' : 'dashboard')}
-          className="cursor-pointer rounded-full border border-purple-400/35 bg-purple-500/15 px-2.5 py-1 text-[0.68rem] font-bold text-purple-200"
-        >
-          {phase === 'dashboard' ? 'Інтро' : 'Карта'}
-        </button>
-      </header>
+      <UnifiedModalHeader
+        title="Стратегія 5×5"
+        onBack={() => {
+          playAppSound('tap');
+          onClose();
+        }}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => setPhase(phase === 'dashboard' ? 'intro' : 'dashboard')}
+            className="cursor-pointer rounded-full border border-purple-400/35 bg-purple-500/15 px-2.5 py-1 text-[0.68rem] font-bold text-purple-200"
+          >
+            {phase === 'dashboard' ? 'Інтро' : 'Карта'}
+          </button>
+        }
+      />
 
       {/* Main Scrollable Content */}
       <div className="flex-1 overflow-y-auto px-4 pb-10 pt-4">

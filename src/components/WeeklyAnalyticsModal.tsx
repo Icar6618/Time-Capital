@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { getMascotSrc } from '../utils/mascot';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
+import { getLast7DaysRituals } from '../utils/dailyRitual';
 
 export interface WeeklyAnalyticsTaskItem {
   id: string;
@@ -16,6 +17,7 @@ interface WeeklyAnalyticsModalProps {
   timeBalance: number;
   scheduledTasks: WeeklyAnalyticsTaskItem[];
   notesCount: number;
+  onOpenWeeklyReview?: (tasksDoneWeek: number, focusMinWeek: number) => void;
   onClose: () => void;
 }
 
@@ -161,10 +163,94 @@ export function WeeklyAnalyticsModal({
   timeBalance,
   scheduledTasks,
   notesCount,
+  onOpenWeeklyReview,
   onClose
 }: WeeklyAnalyticsModalProps) {
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(6); // today
   const [showMascotCard, setShowMascotCard] = useState<boolean>(true);
+
+  const energyStats = useMemo(() => {
+    const rituals = getLast7DaysRituals();
+    const MOOD_EMOJI: Record<number, string> = { 1: '😣', 2: '😕', 3: '🙂', 4: '😄', 5: '🤩' };
+    const DAY_FULL_UK: Record<string, string> = {
+      Пн: 'понеділок',
+      Вт: 'вівторок',
+      Ср: 'середу',
+      Чт: 'четвер',
+      Пт: 'пʼятницю',
+      Сб: 'суботу',
+      Нд: 'неділю'
+    };
+
+    const items = rituals.map((r) => {
+      const [y, m, d] = r.dateKey.split('-').map(Number);
+      const dt = new Date(y, (m || 1) - 1, d || 1);
+      const label = DAY_LABELS_UK[dt.getDay()];
+      return {
+        dateKey: r.dateKey,
+        label,
+        fullLabel: DAY_FULL_UK[label] || label,
+        energy: r.morning?.energy ?? 0,
+        sleepHours: r.morning?.sleepHours ?? 0,
+        mood: r.morning?.mood ?? 0,
+        moodEmoji: r.morning?.mood ? MOOD_EMOJI[r.morning.mood] || '🙂' : '—',
+        mitDone: Boolean(r.evening?.mainGoalDone)
+      };
+    });
+
+    const withEnergy = items.filter((x) => x.energy > 0);
+    const withSleep = items.filter((x) => x.sleepHours > 0);
+    const withMood = items.filter((x) => x.mood > 0);
+
+    const avgEnergy = withEnergy.length
+      ? withEnergy.reduce((s, x) => s + x.energy, 0) / withEnergy.length
+      : 0;
+    const avgSleep = withSleep.length
+      ? withSleep.reduce((s, x) => s + x.sleepHours, 0) / withSleep.length
+      : 0;
+    const avgMood = withMood.length
+      ? withMood.reduce((s, x) => s + x.mood, 0) / withMood.length
+      : 0;
+
+    const bestEnergyDay = withEnergy.length
+      ? [...withEnergy].sort((a, b) => b.energy - a.energy)[0]
+      : null;
+    const lowestEnergyDay = withEnergy.length
+      ? [...withEnergy].sort((a, b) => a.energy - b.energy)[0]
+      : null;
+
+    const insights: string[] = [];
+    if (withEnergy.length === 0) {
+      insights.push('Заповни ранковий чек-ін (сон, енергія, настрій) у «Ритуалі дня», щоб бачити персональні інсайти.');
+    } else {
+      if (bestEnergyDay) {
+        insights.push(
+          `Пік твоєї енергії — у ${bestEnergyDay.fullLabel} (${bestEnergyDay.energy}/5). Плануй найважливіші задачі саме на такі дні.`
+        );
+      }
+      if (lowestEnergyDay && lowestEnergyDay.energy <= 2) {
+        insights.push(
+          `У ${lowestEnergyDay.fullLabel} енергія впала до ${lowestEnergyDay.energy}/5 — зменш навантаження на 30% і додай відпочинок.`
+        );
+      }
+      if (avgSleep > 0) {
+        if (avgSleep >= 7) {
+          insights.push(`Середній сон ${avgSleep.toFixed(1)} год — це підтримує стабільний фокус і настрій.`);
+        } else {
+          insights.push(`Середній сон ${avgSleep.toFixed(1)} год (< 7 год) — недосип зазвичай знижує результат на 25–30%.`);
+        }
+      }
+    }
+
+    return {
+      items,
+      checkedInCount: withEnergy.length,
+      avgEnergy,
+      avgSleep,
+      avgMood,
+      insights
+    };
+  }, []);
 
   const analytics = useMemo(() => {
     const today = new Date();
@@ -571,6 +657,96 @@ export function WeeklyAnalyticsModal({
             );
           })}
         </div>
+
+        {/* Energy & Mood <-> Result */}
+        <div className="mt-4 rounded-[24px] border border-white/15 bg-white/[0.04] p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h3 className="text-[0.9rem] font-extrabold text-white">⚡ Енергія і Настрій ↔ Результат</h3>
+              <p className="text-[0.68rem] text-white/55">
+                Чек-інів за 7 днів: {energyStats.checkedInCount}/7
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-[0.72rem] font-bold">
+              <span className="rounded-full border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-amber-200">
+                ⚡ {energyStats.avgEnergy ? energyStats.avgEnergy.toFixed(1) : '—'}/5
+              </span>
+              <span className="rounded-full border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-1 text-indigo-200">
+                😴 {energyStats.avgSleep ? `${energyStats.avgSleep.toFixed(1)}г` : '—'}
+              </span>
+            </div>
+          </div>
+
+          {/* 7-day energy bars + mood */}
+          <div className="mb-3 grid grid-cols-7 gap-1.5">
+            {energyStats.items.map((item) => {
+              const barH = item.energy > 0 ? Math.max(18, Math.round((item.energy / 5) * 44)) : 6;
+              const barColor =
+                item.energy >= 4
+                  ? 'from-emerald-400 to-teal-300'
+                  : item.energy === 3
+                    ? 'from-amber-400 to-yellow-300'
+                    : item.energy > 0
+                      ? 'from-rose-500 to-orange-400'
+                      : 'from-white/15 to-white/10';
+              return (
+                <div
+                  key={item.dateKey}
+                  className="flex flex-col items-center rounded-xl border border-white/10 bg-black/25 px-1 py-2"
+                >
+                  <span className="text-[0.82rem] leading-none">{item.moodEmoji}</span>
+                  <div className="my-1.5 flex h-[44px] w-2.5 items-end overflow-hidden rounded-full bg-white/10">
+                    <div
+                      style={{ height: `${barH}px` }}
+                      className={`w-full rounded-full bg-gradient-to-t ${barColor}`}
+                    />
+                  </div>
+                  <span className="text-[0.62rem] font-bold text-white/65">{item.label}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Insights */}
+          <div className="space-y-1.5">
+            {energyStats.insights.map((text, idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-purple-400/20 bg-purple-500/10 px-3 py-2 text-[0.74rem] leading-snug text-purple-100"
+              >
+                💡 {text}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Weekly Review + Share Card CTA */}
+        {onOpenWeeklyReview && (
+          <button
+            type="button"
+            onClick={() => {
+              playAppSound('tap');
+              triggerHaptic('light');
+              onOpenWeeklyReview(analytics.totalTasksDone, analytics.totalFocusMin);
+            }}
+            className="mt-4 flex w-full cursor-pointer items-center justify-between rounded-[24px] border border-amber-400/35 bg-gradient-to-r from-purple-600/30 via-fuchsia-600/25 to-amber-500/25 p-4 text-left transition-transform active:scale-[0.99]"
+          >
+            <div>
+              <p className="text-[0.65rem] font-extrabold uppercase tracking-wider text-amber-300">
+                ✨ Недільний ритуал • 60 сек
+              </p>
+              <p className="mt-0.5 text-[0.9rem] font-extrabold text-white">
+                Підсумок тижня + Share Card
+              </p>
+              <p className="text-[0.7rem] text-white/65">
+                Згенеруй картку прогресу для Telegram / Stories (+50 XP)
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-[0.72rem] font-extrabold text-amber-200">
+              Відкрити →
+            </span>
+          </button>
+        )}
       </div>
     </motion.div>
   );
