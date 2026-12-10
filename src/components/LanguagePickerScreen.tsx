@@ -25,9 +25,6 @@ export function LanguagePickerScreen({
   const [selected, setSelected] = useState<SupportedLangCode>(() =>
     mode === 'startup' ? 'en' : getAppLanguage()
   );
-  const [search, setSearch] = useState('');
-
-  const q = search.trim().toLowerCase();
 
   const handleSelect = (code: SupportedLangCode) => {
     if (!AVAILABLE_LANGS.has(code)) return;
@@ -53,7 +50,7 @@ export function LanguagePickerScreen({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: mode === 'settings' ? 24 : 0 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-[75] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
+      className="fixed inset-0 z-[75] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2a0e57] via-[#13062b] to-[#080312] text-white"
     >
       <div className="pointer-events-none absolute left-1/2 top-12 h-60 w-60 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -90,39 +87,23 @@ export function LanguagePickerScreen({
         <span className="w-9" />
       </header>
 
-      {/* Subtitle + Search */}
-      <div className="relative z-10 space-y-2.5 px-4 pt-3">
-        {mode === 'startup' && (
+      {/* Subtitle */}
+      {mode === 'startup' && (
+        <div className="relative z-10 px-4 pt-3">
           <p className="text-center text-[0.78rem] text-white/65">
-            <strong className="text-white">3 languages available</strong> (English, Ukrainian, Japanese).
-            Other languages are locked and coming soon.
+            Select your app language: <strong className="text-white">English</strong>,{' '}
+            <strong className="text-white">Українська</strong>, or{' '}
+            <strong className="text-white">日本語</strong>.
           </p>
-        )}
-
-        <div className="flex items-center gap-2 rounded-2xl border border-white/12 bg-black/45 px-3 py-2 focus-within:border-purple-400/60">
-          <span className="text-xs text-white/45">🔍</span>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={mode === 'startup' ? 'Search language...' : 'Пошук мови / Search...'}
-            className="w-full bg-transparent text-[0.8rem] text-white placeholder:text-white/35 focus:outline-none"
-          />
         </div>
-      </div>
+      )}
 
-      {/* Regional Language List */}
+      {/* Regional Language List (only active languages shown; others archived in appLanguage.ts) */}
       <div className="relative z-10 flex-1 space-y-4 overflow-y-auto px-4 pb-6 pt-3">
         {LANGUAGE_REGIONS.map((region) => {
           const langs = region.codes
-            .map((c) => ALL_LANGUAGES.find((l) => l.code === c)!)
-            .filter(
-              (l) =>
-                !q ||
-                l.nativeName.toLowerCase().includes(q) ||
-                l.englishName.toLowerCase().includes(q) ||
-                l.code.includes(q)
-            );
+            .filter((c) => AVAILABLE_LANGS.has(c))
+            .map((c) => ALL_LANGUAGES.find((l) => l.code === c)!);
           if (langs.length === 0) return null;
 
           return (

@@ -309,6 +309,11 @@ export default function App() {
   }, []);
   const DEFAULT_HOME_WIDGETS = [
     'countdown',
+    'mascot',
+    'sundayReview',
+    'dailyRitual',
+    'microInsight',
+    'sprintGoals',
     'timeValue',
     'strategy5x5',
     'habits',
@@ -323,7 +328,13 @@ export default function App() {
       const raw = localStorage.getItem('tc3_home_widget_order_v1');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const merged = [...parsed];
+          for (const defId of DEFAULT_HOME_WIDGETS) {
+            if (!merged.includes(defId)) merged.push(defId);
+          }
+          return merged;
+        }
       }
     } catch {
       // ignore
@@ -1208,7 +1219,7 @@ export default function App() {
 
             {/* Daily Ritual (Morning -> Evening, 60 sec/day) */}
             {/* Live Reactive Mascot Companion */}
-            {(() => {
+            {wrapHomeWidget('mascot', (() => {
               const liveMascot = getLiveMascotState(streakDays);
               return (
                 <button
@@ -1241,9 +1252,9 @@ export default function App() {
                   </div>
                 </button>
               );
-            })()}
+            })())}
 
-            {showSundayBanner && (
+            {showSundayBanner && wrapHomeWidget('sundayReview', (
               <button
                 type="button"
                 onClick={() => {
@@ -1274,8 +1285,9 @@ export default function App() {
                   +50 XP
                 </span>
               </button>
-            )}
+            ))}
 
+            {wrapHomeWidget('dailyRitual', (
             <button
               type="button"
               onClick={() => {
@@ -1315,8 +1327,10 @@ export default function App() {
                     : 'Старт →'}
               </span>
             </button>
+            ))}
 
             {/* Micro-Insight of the Day */}
+            {wrapHomeWidget('microInsight', (
             <div className="tc-card overflow-hidden p-3.5 transition-colors">
               <button
                 type="button"
@@ -1421,9 +1435,10 @@ export default function App() {
                 </div>
               )}
             </div>
+            ))}
 
             {/* 30/90-Day Sprint Goal Card */}
-            {(() => {
+            {wrapHomeWidget('sprintGoals', (() => {
               const topGoal = sprintGoals[0];
               const prog = topGoal ? getGoalProgress(topGoal) : null;
               const nextMilestone = topGoal?.milestones.find((m) => !m.done);
@@ -1473,7 +1488,7 @@ export default function App() {
                   )}
                 </button>
               );
-            })()}
+            })())}
 
             {homeTimeWidget.enabled && wrapHomeWidget('timeValue', (
               <div className="tc-card space-y-3 p-4">

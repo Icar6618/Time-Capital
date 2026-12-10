@@ -294,13 +294,23 @@ export function DailyRitualModal({
               </label>
             )}
 
-            <button
-              type="button"
-              onClick={handleSaveMorning}
-              className="tc-btn-primary py-3.5 text-[0.84rem]"
-            >
-              {today.morning ? 'Оновити ранковий фокус ✓' : 'Зафіксувати ранок (+20 XP · +10 $TIME)'}
-            </button>
+            {(() => {
+              const morningLocked = new Date().getHours() >= 9 && !today.morning;
+              return (
+                <button
+                  type="button"
+                  disabled={morningLocked}
+                  onClick={handleSaveMorning}
+                  className="tc-btn-primary py-3.5 text-[0.84rem] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {morningLocked
+                    ? '🔒 Зафіксувати ранок можна лише до 09:00'
+                    : today.morning
+                      ? 'Оновити ранковий фокус ✓'
+                      : 'Зафіксувати ранок (+20 XP · +10 $TIME)'}
+                </button>
+              );
+            })()}
           </div>
         )}
 
@@ -398,13 +408,23 @@ export function DailyRitualModal({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleSaveEvening}
-              className="tc-btn-primary py-3.5 text-[0.84rem]"
-            >
-              {today.evening ? 'Оновити вечірній підсумок ✓' : 'Завершити день (+25 XP · +15 $TIME)'}
-            </button>
+            {(() => {
+              const eveningLocked = new Date().getHours() < 22 && !today.evening;
+              return (
+                <button
+                  type="button"
+                  disabled={eveningLocked}
+                  onClick={handleSaveEvening}
+                  className="tc-btn-primary py-3.5 text-[0.84rem] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {eveningLocked
+                    ? '🔒 Завершити вечір можна лише після 22:00'
+                    : today.evening
+                      ? 'Оновити вечірній підсумок ✓'
+                      : 'Завершити день (+25 XP · +15 $TIME)'}
+                </button>
+              );
+            })()}
           </div>
         )}
 

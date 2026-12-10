@@ -189,13 +189,14 @@ body {
 }
 
 @keyframes tc-jiggle {
-  0% { transform: rotate(-0.7deg); }
-  50% { transform: rotate(0.7deg); }
-  100% { transform: rotate(-0.7deg); }
+  0% { transform: rotate(-1.35deg) translateX(-1px); }
+  50% { transform: rotate(1.35deg) translateX(1px); }
+  100% { transform: rotate(-1.35deg) translateX(-1px); }
 }
 
 .tc-jiggle {
-  animation: tc-jiggle 0.24s ease-in-out infinite;
+  animation: tc-jiggle 0.22s ease-in-out infinite;
+  will-change: transform;
 }
 
 /* Big brand wordmark */
@@ -279,13 +280,14 @@ body {
 }
 
 @keyframes tc-jiggle {
-  0% { transform: rotate(-0.7deg); }
-  50% { transform: rotate(0.7deg); }
-  100% { transform: rotate(-0.7deg); }
+  0% { transform: rotate(-1.35deg) translateX(-1px); }
+  50% { transform: rotate(1.35deg) translateX(1px); }
+  100% { transform: rotate(-1.35deg) translateX(-1px); }
 }
 
 .tc-jiggle {
-  animation: tc-jiggle 0.24s ease-in-out infinite;
+  animation: tc-jiggle 0.22s ease-in-out infinite;
+  will-change: transform;
 }
 
 

@@ -8,6 +8,13 @@
     android:orientation="vertical"
     android:padding="12dp">
 
+    <ImageView
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_marginBottom="4dp"
+        android:src="@mipmap/ic_launcher_round"
+        android:contentDescription="TIME CAPITAL" />
+
     <TextView
         android:id="@+id/widget_icon"
         android:layout_width="wrap_content"

@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { BackButton } from '../components/BackButton';
 import { AppLanguage, TRANSLATIONS } from '../i18n';
+import { getMascotSrc } from '../../../src/utils/mascot';
 
 interface AuthChoiceScreenProps {
   lang: AppLanguage;
@@ -27,6 +28,19 @@ export function AuthChoiceScreen({ lang, onBack, onLogin, onStartRegistration }:
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         className="flex flex-1 flex-col justify-center gap-7 px-6"
       >
+        <div className="flex justify-center">
+          <div className="relative">
+            <div className="pointer-events-none absolute -inset-3 rounded-full bg-purple-500/30 blur-2xl" />
+            <motion.img
+              src={getMascotSrc('hello', lang)}
+              alt="TIME CAPITAL Mascot"
+              animate={{ y: [0, -6, 0] }}
+              transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+              className="relative h-32 w-32 rounded-[28px] border border-purple-400/40 object-cover shadow-[0_14px_38px_rgba(124,58,237,0.42)]"
+            />
+          </div>
+        </div>
+
         <div className="space-y-5">
           <h2 className="text-center text-[1.35rem] font-extrabold leading-tight text-white">
             {t.hasAccountTitle}

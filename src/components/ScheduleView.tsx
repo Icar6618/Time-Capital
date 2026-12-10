@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+const LifeCalendarModal = lazy(() =>
+  import('./LifeCalendarModal').then((m) => ({ default: m.LifeCalendarModal }))
+);
 import { AnimatePresence } from 'framer-motion';
 import { AddTaskModal } from './AddTaskModal';
 import { ScheduleTemplatesModal } from './ScheduleTemplatesModal';
@@ -52,6 +55,7 @@ export function ScheduleView({
 }: ScheduleViewProps) {
   const todayMonIndex = (new Date().getDay() + 6) % 7;
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'year'>('week');
+  const [topSection, setTopSection] = useState<'schedule' | 'lifeCalendar'>('schedule');
   const [weekOffset, setWeekOffset] = useState<number>(0);
   const [selectedDay, setSelectedDay] = useState<number>(todayMonIndex);
   const [customDateKey, setCustomDateKey] = useState<string | null>(null);
@@ -195,18 +199,39 @@ export function ScheduleView({
       <div className="grid shrink-0 grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-1">
         <button
           type="button"
-          className="cursor-pointer rounded-xl border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 py-2 text-[0.76rem] font-extrabold text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
+          onClick={() => setTopSection('schedule')}
+          className={`cursor-pointer rounded-xl py-2 text-[0.76rem] font-extrabold transition-all ${
+            topSection === 'schedule'
+              ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
+              : 'text-white/60 hover:bg-white/[0.04] hover:text-white'
+          }`}
         >
           Розклад тижня
         </button>
         <button
           type="button"
-          onClick={onOpenLifeCalendar}
-          className="cursor-pointer rounded-xl py-2 text-[0.76rem] font-extrabold text-white/60 transition-colors hover:bg-white/[0.04] hover:text-white"
+          onClick={() => setTopSection('lifeCalendar')}
+          className={`cursor-pointer rounded-xl py-2 text-[0.76rem] font-extrabold transition-all ${
+            topSection === 'lifeCalendar'
+              ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]'
+              : 'text-white/60 hover:bg-white/[0.04] hover:text-white'
+          }`}
         >
           Календар життя
         </button>
       </div>
+
+      {topSection === 'lifeCalendar' ? (
+        <Suspense fallback={<div className="py-12 text-center text-sm text-white/50">Завантаження...</div>}>
+          <LifeCalendarModal
+            embedded
+            scheduledDateKeys={tasks.map((t) => t.dateKey)}
+            onOpenWeekSchedule={() => setTopSection('schedule')}
+            onClose={() => setTopSection('schedule')}
+          />
+        </Suspense>
+      ) : (
+        <>
 
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between gap-2">
@@ -717,6 +742,8 @@ export function ScheduleView({
           />
         )}
       </AnimatePresence>
+        </>
+      )}
     </div>
   );
 }

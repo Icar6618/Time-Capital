@@ -73,6 +73,14 @@ export function SocialHubModal({
   const [livePlayers, setLivePlayers] = useState<LiveLeagueRow[]>([]);
   const [liveFriends, setLiveFriends] = useState<LiveFriendStreakRow[]>([]);
   const [cloudUserId, setCloudUserId] = useState<string | null>(null);
+  const [contactsSynced, setContactsSynced] = useState<boolean>(() => {
+    try {
+      const v = localStorage.getItem('tc3_linked_contacts_v1');
+      return v === 'true' || v === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     setSocial(loadSocialState(userName, userXp));
@@ -299,6 +307,36 @@ export function SocialHubModal({
         {/* MODULE 1 & 2: FRIEND STREAKS + INVITE */}
         {activeTab === 'friends' && (
           <>
+            {!contactsSynced && (
+              <div className="tc-card flex items-center justify-between gap-3 border-purple-400/35 bg-purple-500/12 p-3.5">
+                <div className="min-w-0">
+                  <p className="text-[0.82rem] font-extrabold text-white">
+                    Синхронізуй контакти
+                  </p>
+                  <p className="mt-0.5 text-[0.7rem] text-white/65">
+                    Знайди знайомих, які вже користуються TIME CAPITAL
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      localStorage.setItem('tc3_linked_contacts_v1', 'true');
+                    } catch {
+                      // ignore
+                    }
+                    setContactsSynced(true);
+                    playAppSound('success');
+                    triggerHaptic('medium');
+                    showToast('Контакти синхронізовано ✓');
+                  }}
+                  className="shrink-0 cursor-pointer rounded-xl bg-purple-600 px-3 py-2 text-[0.72rem] font-extrabold text-white shadow-[0_0_14px_rgba(147,51,234,0.4)] transition active:scale-95"
+                >
+                  Синхронізувати
+                </button>
+              </div>
+            )}
+
             {liveFriends.length > 0 && (
               <div className="space-y-2">
                 <p className="px-1 text-[0.66rem] font-extrabold uppercase tracking-wider text-emerald-300">
@@ -639,7 +677,7 @@ export function SocialHubModal({
                         )}
                       </div>
                       <p className="text-[0.7rem] text-white/55">
-                        Топ-7 переходять вище • 26–30 зона вильоту
+                        7 днів • Топ-3 переходять вище • 26–30 зона вильоту
                       </p>
                     </div>
                   </div>
@@ -680,7 +718,7 @@ export function SocialHubModal({
                   return merged;
                 })().map((p, idx) => {
                   const rank = idx + 1;
-                  const isPromo = rank <= 7;
+                  const isPromo = rank <= 3;
                   const isDemo = rank >= 26;
                   const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
 
@@ -688,10 +726,10 @@ export function SocialHubModal({
                     <div key={p.id}>
                       {rank === 1 && (
                         <div className="bg-emerald-500/12 px-3.5 py-1 text-[0.62rem] font-extrabold uppercase tracking-wider text-emerald-300">
-                          ▲ Зона підвищення (Топ-7)
+                          ▲ Зона підвищення (Топ-3)
                         </div>
                       )}
-                      {rank === 8 && (
+                      {rank === 4 && (
                         <div className="bg-white/[0.04] px-3.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-white/45">
                           — Нейтральна зона —
                         </div>

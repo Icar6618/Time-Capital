@@ -729,20 +729,20 @@ export function WeeklyAnalyticsModal({
               triggerHaptic('light');
               onOpenWeeklyReview(analytics.totalTasksDone, analytics.totalFocusMin);
             }}
-            className="mt-4 flex w-full cursor-pointer items-center justify-between rounded-[24px] border border-amber-400/35 bg-gradient-to-r from-purple-600/30 via-fuchsia-600/25 to-amber-500/25 p-4 text-left transition-transform active:scale-[0.99]"
+            className="tc-card mt-4 flex w-full cursor-pointer items-center justify-between gap-3 p-4 text-left transition-colors hover:border-purple-400/50 active:scale-[0.99]"
           >
             <div>
-              <p className="text-[0.65rem] font-extrabold uppercase tracking-wider text-amber-300">
-                ✨ Недільний ритуал • 60 сек
+              <p className="text-[0.65rem] font-extrabold uppercase tracking-wider text-purple-300">
+                Недільний ритуал • 60 сек
               </p>
               <p className="mt-0.5 text-[0.9rem] font-extrabold text-white">
                 Підсумок тижня + Share Card
               </p>
-              <p className="text-[0.7rem] text-white/65">
+              <p className="text-[0.7rem] text-white/60">
                 Згенеруй картку прогресу для Telegram / Stories (+50 XP)
               </p>
             </div>
-            <span className="shrink-0 rounded-full border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-[0.72rem] font-extrabold text-amber-200">
+            <span className="shrink-0 rounded-full border border-purple-400/40 bg-purple-500/20 px-3 py-1.5 text-[0.72rem] font-extrabold text-purple-100">
               Відкрити →
             </span>
           </button>

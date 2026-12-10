@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ProfileEditModal } from './ProfileEditModal';
 import { CloudSyncCard } from './CloudSyncCard';
+import { LegalModal, type LegalTab } from './LegalModal';
 import { LanguagePickerScreen } from './LanguagePickerScreen';
 import { getAppLanguage, getLanguageMeta, type SupportedLangCode } from '../utils/appLanguage';
 import {
@@ -363,6 +364,8 @@ export function SettingsModal({
   };
   const [isPlansOpen, setIsPlansOpen] = useState(false);
   const [isBackupOpen, setIsBackupOpen] = useState(false);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
+  const [isTimePickerOpen, setIsTimePickerOpen] = useState(false);
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   const [isBottomNavOpen, setIsBottomNavOpen] = useState(false);
   const [navSlots, setNavSlots] = useState<NavSlotId[]>(() => getBottomNavSlots());
@@ -513,7 +516,7 @@ export function SettingsModal({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-[60] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
+      className="fixed inset-0 z-[60] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2a0e57] via-[#13062b] to-[#080312] text-white"
     >
       <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -711,7 +714,38 @@ export function SettingsModal({
             ))}
           </div>
         </div>
+
+        {/* Legal Footer: Terms & Privacy Policy */}
+        <p className="px-4 pb-4 pt-2 text-center text-[0.7rem] leading-relaxed text-white/45">
+          Продовжуючи в TIME CAPITAL, ти приймаєш наші{' '}
+          <button
+            type="button"
+            onClick={() => setLegalTab('terms')}
+            className="cursor-pointer font-bold text-white/85 underline decoration-purple-400/60 underline-offset-2 hover:text-white"
+          >
+            Умови
+          </button>{' '}
+          та{' '}
+          <button
+            type="button"
+            onClick={() => setLegalTab('privacy')}
+            className="cursor-pointer font-bold text-white/85 underline decoration-purple-400/60 underline-offset-2 hover:text-white"
+          >
+            Політику конфіденційності
+          </button>
+          .
+        </p>
       </div>
+
+      <AnimatePresence>
+        {legalTab && (
+          <LegalModal
+            initialTab={legalTab}
+            lang={currentLang === 'en' || currentLang === 'ja' ? currentLang : 'uk'}
+            onClose={() => setLegalTab(null)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Синхронізація та бекап */}
       <AnimatePresence>
@@ -721,7 +755,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2a0e57] via-[#13062b] to-[#080312] text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -815,7 +849,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2a0e57] via-[#13062b] to-[#080312] text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -868,7 +902,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2a0e57] via-[#13062b] to-[#080312] text-white"
           >
             <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
               <BackChevronButton onClick={() => setIsThemeOpen(false)} />
@@ -1133,7 +1167,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2a0e57] via-[#13062b] to-[#080312] text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -1474,7 +1508,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2a0e57] via-[#13062b] to-[#080312] text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-60 w-60 -translate-x-1/2 rounded-full bg-purple-600/25 blur-3xl" />
 
@@ -1629,7 +1663,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2a0e57] via-[#13062b] to-[#080312] text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -1733,16 +1767,123 @@ export function SettingsModal({
                       <span className="text-[0.88rem] font-bold text-white/90">
                         Час нагадування
                       </span>
-                      <input
-                        type="time"
+                      <button
+                        type="button"
                         disabled={notifPrefs.autoReminders}
-                        value={notifPrefs.reminderTime}
-                        onChange={(e) =>
-                          updateNotifPrefs((prev) => ({ ...prev, reminderTime: e.target.value }))
-                        }
-                        className="rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 font-mono text-[0.84rem] font-bold text-white outline-none disabled:cursor-not-allowed"
-                      />
+                        onClick={() => {
+                          if (!notifPrefs.autoReminders) setIsTimePickerOpen(true);
+                        }}
+                        className="cursor-pointer rounded-xl border border-purple-400/35 bg-purple-500/15 px-3 py-1.5 font-mono text-[0.86rem] font-black text-purple-100 transition hover:bg-purple-500/25 disabled:cursor-not-allowed"
+                      >
+                        {notifPrefs.reminderTime || '17:00'}
+                      </button>
                     </div>
+
+                    {isTimePickerOpen && !notifPrefs.autoReminders && (() => {
+                      const [hStr, mStr] = (notifPrefs.reminderTime || '17:00').split(':');
+                      const curH = Number.isFinite(Number(hStr)) ? Number(hStr) : 17;
+                      const curM = Number.isFinite(Number(mStr)) ? Number(mStr) : 0;
+                      const setHM = (nh: number, nm: number) => {
+                        const hh = String(((nh % 24) + 24) % 24).padStart(2, '0');
+                        const mm = String(((nm % 60) + 60) % 60).padStart(2, '0');
+                        updateNotifPrefs((prev) => ({ ...prev, reminderTime: `${hh}:${mm}` }));
+                      };
+                      return (
+                        <div
+                          className="fixed inset-0 z-[150] mx-auto flex max-w-[430px] items-center justify-center bg-[#080412]/75 p-5 backdrop-blur-md"
+                          onClick={() => setIsTimePickerOpen(false)}
+                        >
+                          <div
+                            className="tc-card w-full space-y-4 border border-purple-400/35 bg-gradient-to-b from-[#231042]/95 via-[#150929]/95 to-[#0e061d]/98 p-5 shadow-[0_20px_60px_rgba(124,58,237,0.38)]"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="flex items-center justify-between">
+                              <p className="text-[0.76rem] font-extrabold uppercase tracking-widest text-white">
+                                Час нагадування
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setIsTimePickerOpen(false)}
+                                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-xs text-white/70"
+                              >
+                                ✕
+                              </button>
+                            </div>
+
+                            <div className="flex items-center justify-center gap-4 py-2">
+                              <div className="flex flex-col items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setHM(curH + 1, curM)}
+                                  className="flex h-9 w-14 cursor-pointer items-center justify-center rounded-xl border border-purple-400/30 bg-purple-500/15 text-lg font-black text-white active:scale-95"
+                                >
+                                  +
+                                </button>
+                                <span className="font-mono text-4xl font-black text-white">
+                                  {String(curH).padStart(2, '0')}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setHM(curH - 1, curM)}
+                                  className="flex h-9 w-14 cursor-pointer items-center justify-center rounded-xl border border-purple-400/30 bg-purple-500/15 text-lg font-black text-white active:scale-95"
+                                >
+                                  −
+                                </button>
+                              </div>
+
+                              <span className="font-mono text-3xl font-black text-purple-300">:</span>
+
+                              <div className="flex flex-col items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setHM(curH, curM + 5)}
+                                  className="flex h-9 w-14 cursor-pointer items-center justify-center rounded-xl border border-purple-400/30 bg-purple-500/15 text-lg font-black text-white active:scale-95"
+                                >
+                                  +
+                                </button>
+                                <span className="font-mono text-4xl font-black text-white">
+                                  {String(curM).padStart(2, '0')}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setHM(curH, curM - 5)}
+                                  className="flex h-9 w-14 cursor-pointer items-center justify-center rounded-xl border border-purple-400/30 bg-purple-500/15 text-lg font-black text-white active:scale-95"
+                                >
+                                  −
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-4 gap-1.5">
+                              {['09:00', '13:00', '17:00', '20:00'].map((preset) => (
+                                <button
+                                  key={preset}
+                                  type="button"
+                                  onClick={() =>
+                                    updateNotifPrefs((prev) => ({ ...prev, reminderTime: preset }))
+                                  }
+                                  className={`cursor-pointer rounded-xl border py-1.5 font-mono text-[0.74rem] font-extrabold transition ${
+                                    notifPrefs.reminderTime === preset
+                                      ? 'border-purple-400 bg-purple-600/40 text-white'
+                                      : 'border-white/12 bg-white/[0.04] text-white/65'
+                                  }`}
+                                >
+                                  {preset}
+                                </button>
+                              ))}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setIsTimePickerOpen(false)}
+                              className="tc-btn-primary py-3 text-[0.82rem]"
+                            >
+                              Готово
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="tc-card divide-y divide-white/8 overflow-hidden">
@@ -1960,7 +2101,7 @@ export function SettingsModal({
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
+            className="fixed inset-0 z-[70] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2a0e57] via-[#13062b] to-[#080312] text-white"
           >
             <div className="pointer-events-none absolute left-1/2 top-10 h-56 w-56 -translate-x-1/2 rounded-full bg-purple-600/20 blur-3xl" />
 
@@ -2109,7 +2250,7 @@ export function SettingsModal({
             initial={{ opacity: 0, x: 24 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 24 }}
-            className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] flex-col bg-transparent text-white"
+            className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2a0e57] via-[#13062b] to-[#080312] text-white"
           >
             <div className="flex items-center justify-between border-b border-white/10 bg-[#090414]/85 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] backdrop-blur-xl">
               <button

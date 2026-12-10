@@ -21,6 +21,8 @@ import { ReferralSourceScreen } from './screens/ReferralSourceScreen';
 import { ProfileCreatedScreen } from './screens/ProfileCreatedScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { RegistrationStartScreen } from './screens/RegistrationStartScreen';
+import { LegalModal, type LegalTab } from '../../src/components/LegalModal';
+import { isSupabaseConfigured, signInWithOAuthProvider } from '../../src/utils/supabaseClient';
 
 type ScreenId =
   | 'welcome'
@@ -91,6 +93,7 @@ export default function App({
 } = {}) {
   const [screen, setScreen] = useState<ScreenId>('welcome');
   const [lang, setLang] = useState<AppLanguage>(readInitialLang);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const [birthDate, setBirthDate] = useState<string>(
     () => localStorage.getItem('tc3_birth_date') || '2003-02-02'
   );
@@ -279,6 +282,9 @@ export default function App({
               }}
               onContinueWithGoogle={() => {
                 setAuthMethod('google');
+                if (isSupabaseConfigured) {
+                  signInWithOAuthProvider('google').catch(() => {});
+                }
                 setScreen('lifeWeeks');
               }}
             />
@@ -397,10 +403,27 @@ export default function App({
         screen === 'password') && (
         <p className="relative z-10 shrink-0 px-6 pb-2 pt-1 text-center text-[0.68rem] leading-relaxed text-white/45">
           {TRANSLATIONS[lang].nameStep.legalPrefix}{' '}
-          <span className="font-bold text-white/75">{TRANSLATIONS[lang].nameStep.terms}</span>{' '}
+          <button
+            type="button"
+            onClick={() => setLegalTab('terms')}
+            className="cursor-pointer font-bold text-white/85 underline decoration-purple-400/60 underline-offset-2 hover:text-white"
+          >
+            {TRANSLATIONS[lang].nameStep.terms}
+          </button>{' '}
           {TRANSLATIONS[lang].nameStep.and}{' '}
-          <span className="font-bold text-white/75">{TRANSLATIONS[lang].nameStep.privacy}</span>.
+          <button
+            type="button"
+            onClick={() => setLegalTab('privacy')}
+            className="cursor-pointer font-bold text-white/85 underline decoration-purple-400/60 underline-offset-2 hover:text-white"
+          >
+            {TRANSLATIONS[lang].nameStep.privacy}
+          </button>
+          .
         </p>
+      )}
+
+      {legalTab && (
+        <LegalModal initialTab={legalTab} lang={lang} onClose={() => setLegalTab(null)} />
       )}
 
       {/* Mandatory prompt after accepting the rules */}

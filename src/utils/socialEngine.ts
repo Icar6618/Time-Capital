@@ -496,7 +496,7 @@ export function recordSocialActivity(xpDelta: number, userName = 'Ти'): {
   }
   state.league.participants.sort((a, b) => b.xp - a.xp);
   const newRank = state.league.participants.findIndex((p) => p.isCurrentUser) + 1;
-  if (newRank <= 7) {
+  if (newRank <= 3) {
     state.league.overtakeAlert = null;
   }
   state.league.previousRank = newRank;
@@ -579,10 +579,10 @@ export function resolveWeeklyLeagueCycle(userName = 'Ти', userXp = 300): Leagu
   let nextTierNum = oldTier.tier;
   let rewardTime = 0;
 
-  if (rank <= 7) {
+  if (rank <= 3) {
     outcome = 'promoted';
     nextTierNum = Math.min(15, oldTier.tier + 1);
-    rewardTime = rank === 1 ? 150 : rank === 2 ? 100 : rank === 3 ? 60 : 30;
+    rewardTime = rank === 1 ? 150 : rank === 2 ? 100 : 60;
   } else if (rank >= 26 && oldTier.tier > 1) {
     outcome = 'demoted';
     nextTierNum = Math.max(1, oldTier.tier - 1);

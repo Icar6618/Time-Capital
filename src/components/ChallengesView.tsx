@@ -738,26 +738,24 @@ export function ChallengesView({
         <h1 className="text-[1.18rem] font-extrabold tracking-tight text-white">
           Життєві виклики
         </h1>
-        {viewMode === 'list' && (
-          <button
-            type="button"
-            disabled={customChallenges.length >= FREE_LIMITS.maxCustomChallenges}
-            onClick={() => {
-              if (customChallenges.length < FREE_LIMITS.maxCustomChallenges) {
-                setIsAddModalOpen(true);
-              }
-            }}
-            className={`rounded-full border px-3.5 py-1.5 text-[0.74rem] font-extrabold transition-transform ${
-              customChallenges.length >= FREE_LIMITS.maxCustomChallenges
-                ? 'cursor-not-allowed border-white/15 bg-white/[0.05] text-white/45'
-                : 'cursor-pointer border-purple-300/55 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] hover:scale-[1.02] active:scale-95'
-            }`}
-          >
-            {customChallenges.length >= FREE_LIMITS.maxCustomChallenges
-              ? `🔒 Ліміт (${customChallenges.length}/${FREE_LIMITS.maxCustomChallenges})`
-              : '+ Свій виклик'}
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={customChallenges.length >= FREE_LIMITS.maxCustomChallenges}
+          onClick={() => {
+            if (customChallenges.length < FREE_LIMITS.maxCustomChallenges) {
+              setIsAddModalOpen(true);
+            }
+          }}
+          className={`rounded-full border px-3.5 py-1.5 text-[0.74rem] font-extrabold transition-transform ${
+            customChallenges.length >= FREE_LIMITS.maxCustomChallenges
+              ? 'cursor-not-allowed border-white/15 bg-white/[0.05] text-white/45'
+              : 'cursor-pointer border-purple-300/55 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] hover:scale-[1.02] active:scale-95'
+          }`}
+        >
+          {customChallenges.length >= FREE_LIMITS.maxCustomChallenges
+            ? `🔒 Ліміт (${customChallenges.length}/${FREE_LIMITS.maxCustomChallenges})`
+            : '+ Свій виклик'}
+        </button>
       </div>
 
       {rewardBanner && (
