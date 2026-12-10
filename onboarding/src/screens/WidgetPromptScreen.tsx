@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { AppLanguage, TRANSLATIONS } from '../i18n';
+import { getMascotSrc } from '../../../src/utils/mascot';
 
 interface WidgetPromptScreenProps {
   lang: AppLanguage;
@@ -58,34 +59,12 @@ export function WidgetPromptScreen({
             </div>
 
             {/* Project image / mascot slot */}
-            <div className="my-2 flex flex-1 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-white/30 bg-black/20 p-2">
-              {widgetImageSrc ? (
-                <img
-                  src={widgetImageSrc}
-                  alt="TIME CAPITAL"
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <div className="flex flex-col items-center gap-0.5 text-white/60">
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <rect width="18" height="18" x="3" y="3" rx="3" />
-                    <circle cx="9" cy="9" r="2" />
-                    <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
-                  </svg>
-                  <span className="text-[0.55rem] font-bold uppercase tracking-wider">
-                    {lang === 'en' ? 'Project photo' : 'Місце під фото'}
-                  </span>
-                </div>
-              )}
+            <div className="my-2 flex h-20 items-center justify-center overflow-hidden rounded-2xl border border-white/25 bg-black/25">
+              <img
+                src={widgetImageSrc || getMascotSrc('top', lang)}
+                alt="TIME CAPITAL"
+                className="h-full w-full object-cover"
+              />
             </div>
 
             <div>
