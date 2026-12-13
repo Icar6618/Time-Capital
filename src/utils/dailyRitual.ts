@@ -1,6 +1,9 @@
 export interface MorningRitualEntry {
   energy: number; // 1..5
-  sleepHours?: number; // 4..10
+  sleepHours?: number; // auto-calculated hours
+  sleepStart?: string; // "HH:MM"
+  sleepEnd?: string; // "HH:MM"
+  sleepPeriod?: string; // e.g. "Нічний сон" | "Пізній сон" | "Денний сон"
   mood?: number; // 1..5
   mainGoal: string;
   addedToSchedule?: boolean;

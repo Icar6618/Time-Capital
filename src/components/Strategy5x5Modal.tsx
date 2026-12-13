@@ -569,7 +569,7 @@ export function Strategy5x5Modal({
           <button
             type="button"
             onClick={() => setPhase(phase === 'dashboard' ? 'intro' : 'dashboard')}
-            className="cursor-pointer rounded-full border border-purple-400/35 bg-purple-500/15 px-2.5 py-1 text-[0.68rem] font-bold text-purple-200"
+            className="cursor-pointer rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[0.7rem] font-bold text-white/90 transition hover:bg-white/[0.12] active:scale-95"
           >
             {phase === 'dashboard' ? 'Інтро' : 'Карта'}
           </button>
@@ -738,7 +738,7 @@ export function Strategy5x5Modal({
                 }}
                 className="tc-card cursor-pointer !rounded-full py-3 text-[0.8rem] font-bold text-white/80"
               >
-                ← Назад
+                Назад
               </button>
               <button
                 type="button"
@@ -752,7 +752,7 @@ export function Strategy5x5Modal({
                 }}
                 className="tc-btn-primary py-3 text-[0.8rem]"
               >
-                {pastStepIdx < pastSteps.length - 1 ? 'Далі ↓' : 'До Якоря прогресу →'}
+                {pastStepIdx < pastSteps.length - 1 ? 'Далі' : 'До Якоря прогресу →'}
               </button>
             </div>
           </div>
@@ -930,7 +930,7 @@ export function Strategy5x5Modal({
                 }}
                 className="tc-card cursor-pointer !rounded-full py-3 text-[0.8rem] font-bold text-white/80"
               >
-                ← Назад
+                Назад
               </button>
               <button
                 type="button"
@@ -995,7 +995,7 @@ export function Strategy5x5Modal({
                 onClick={() => setPhase('future')}
                 className="tc-card cursor-pointer !rounded-full py-3 text-[0.8rem] font-bold text-white/80"
               >
-                ← Назад
+                Назад
               </button>
               <button
                 type="button"

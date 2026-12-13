@@ -283,7 +283,7 @@ export function HabitTrackerModal({ onClose, onHabitCompleted }: HabitTrackerMod
           type="button"
           onClick={() => setIsCreating((v) => !v)}
           aria-label="Додати звичку"
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-purple-400/50 bg-purple-600/30 text-white shadow-[0_0_16px_rgba(168,85,247,0.35)] transition active:scale-95"
+          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/90 transition hover:bg-white/[0.12] active:scale-95"
         >
           {isCreating ? (
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

@@ -206,12 +206,6 @@ export function LifeWeeksScreen({
               })}
             </div>
           </div>
-
-          {/* Amber urgency callout */}
-          <div className="shrink-0 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-center text-[0.72rem] font-extrabold leading-snug text-amber-300">
-            {t.warningPrefix} ({stats.remainingWeeks.toLocaleString('en-US')})
-            {t.warningSuffix}
-          </div>
         </div>
       </div>
 

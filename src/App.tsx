@@ -11,6 +11,11 @@ import {
 } from './utils/userPrefs';
 import { TopBar } from './components/TopBar';
 import { BottomNav, MainTabId } from './components/BottomNav';
+import {
+  BOTTOM_NAV_CHANGED_EVENT,
+  getBottomNavSlots,
+  type NavSlotId
+} from './utils/bottomNavConfig';
 import { DayBalanceCard } from './components/DayBalanceCard';
 import { ScheduleView } from './components/ScheduleView';
 import { MoreView } from './components/MoreView';
@@ -290,6 +295,20 @@ export default function App() {
     return () => window.removeEventListener(SOCIAL_CHANGED_EVENT, syncSocial);
   }, []);
   const [isStrategy5x5Open, setIsStrategy5x5Open] = useState(false);
+  const [bottomNavSlots, setBottomNavSlots] = useState<NavSlotId[]>(() => getBottomNavSlots());
+  useEffect(() => {
+    const syncNav = () => setBottomNavSlots(getBottomNavSlots());
+    window.addEventListener(BOTTOM_NAV_CHANGED_EVENT, syncNav);
+    window.addEventListener('storage', syncNav);
+    return () => {
+      window.removeEventListener(BOTTOM_NAV_CHANGED_EVENT, syncNav);
+      window.removeEventListener('storage', syncNav);
+    };
+  }, []);
+  const [recipeVaultLaunchOpts, setRecipeVaultLaunchOpts] = useState<{
+    tab?: 'official' | 'unlocked' | 'user';
+    openCreate?: boolean;
+  } | null>(null);
   const [isHabitsOpen, setIsHabitsOpen] = useState(false);
   const [isHabitsPinnedHome, setIsHabitsPinnedHome] = useState<boolean>(
     () => localStorage.getItem('tc3_habits_home_pin') === '1'
@@ -404,15 +423,17 @@ export default function App() {
     return (
       <div
         key={id}
-        style={{ order: orderIdx >= 0 ? orderIdx : 99 }}
+        style={{
+          order: orderIdx >= 0 ? orderIdx : 99
+        }}
         onPointerDown={startHomeLongPress}
         onPointerUp={cancelHomeLongPress}
         onPointerLeave={cancelHomeLongPress}
         onPointerCancel={cancelHomeLongPress}
-        className={`relative ${isHomeEditMode ? 'tc-jiggle pt-4' : ''}`}
+        className={`relative ${isHomeEditMode ? 'tc-jiggle-active pt-4' : ''}`}
       >
         {isHomeEditMode && (
-          <div className="absolute -top-1 right-2 z-30 flex items-center gap-1 rounded-full border border-purple-400/50 bg-[#120826]/95 px-2 py-1 shadow-lg">
+          <div className="absolute -top-1 right-2 z-30 flex items-center gap-1.5 rounded-full border border-purple-300/45 bg-gradient-to-r from-[#2c1159]/92 to-[#190934]/95 px-2 py-1 shadow-[0_8px_24px_rgba(124,58,237,0.45)] backdrop-blur-xl">
             <button
               type="button"
               onClick={(e) => {
@@ -420,7 +441,7 @@ export default function App() {
                 moveHomeWidget(id, -1);
               }}
               aria-label="Вгору"
-              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-white/10 text-xs font-black text-white hover:bg-purple-500/50"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-purple-300/35 bg-purple-500/25 text-xs font-black text-purple-100 transition hover:bg-purple-500/50 active:scale-90"
             >
               ↑
             </button>
@@ -431,7 +452,7 @@ export default function App() {
                 moveHomeWidget(id, 1);
               }}
               aria-label="Вниз"
-              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-white/10 text-xs font-black text-white hover:bg-purple-500/50"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-purple-300/35 bg-purple-500/25 text-xs font-black text-purple-100 transition hover:bg-purple-500/50 active:scale-90"
             >
               ↓
             </button>
@@ -442,7 +463,7 @@ export default function App() {
                 hideHomeWidget(id);
               }}
               aria-label="Прибрати"
-              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-rose-500/30 text-xs font-black text-rose-200 hover:bg-rose-500/60"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-fuchsia-300/35 bg-fuchsia-600/30 text-xs font-black text-white transition hover:bg-rose-500/60 active:scale-90"
             >
               ✕
             </button>
@@ -543,13 +564,13 @@ export default function App() {
     { name: 'Здоровʼя', color: '#f59e0b', icon: '💪' }
   ]);
   const [notes, setNotes] = useState<QuickNoteItem[]>([]);
-  const [firstName, setFirstName] = useState('Віктор');
-  const [lastName, setLastName] = useState('Малєєв');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [nickname, setNickname] = useState('timecapital');
   const [email, setEmail] = useState('user@timecapital.app');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
-  const fullName = `${firstName} ${lastName}`.trim() || 'Віктор Малєєв';
+  const fullName = `${firstName} ${lastName}`.trim() || 'Користувач';
   const [xp, setXp] = useState(100);
   const [level, setLevel] = useState(1);
   const [levelUpReward, setLevelUpReward] = useState<{
@@ -1186,7 +1207,7 @@ export default function App() {
             {isHomeEditMode && (
               <div
                 style={{ order: -1 }}
-                className="tc-card flex items-center justify-between gap-2 !rounded-full !border-purple-400/55 px-3.5 py-2"
+                className="tc-card fixed bottom-[88px] left-1/2 z-[65] flex w-[calc(100%-2rem)] max-w-[398px] -translate-x-1/2 items-center justify-between gap-2 !rounded-full !border-purple-400/65 !bg-[#1a0b33]/92 px-3.5 py-2.5 shadow-[0_10px_32px_rgba(124,58,237,0.45)] backdrop-blur-xl"
               >
                 <span className="text-[0.72rem] font-extrabold text-purple-200">
                   ✨ Редагування Головної
@@ -2141,49 +2162,57 @@ export default function App() {
         )}
       </section>
 
-      {!isProfileOpen &&
-        !isSettingsOpen &&
-        !isStreakOpen &&
-        streakCelebrationDay === null &&
-        !isWeeklyAnalyticsOpen &&
-        !isSocialOpen &&
-        !isRitualOpen &&
-        !isWeeklyReviewOpen &&
-        !isSprintGoalsOpen &&
-        !isRitualOpen &&
-        !isStrategy5x5Open &&
-        !isHabitsOpen &&
-        !isHistoryOpen &&
-        !isStartupCalcOpen &&
-        !isTimeStoreOpen &&
-        !isTravelGearOpen &&
-        !isTimeCapsuleOpen &&
-        !isLifeCalendarOpen &&
-        !isQuickNoteOpen &&
-        !isCompleteProfileOpen &&
-        !isSecretAdminOpen &&
-        !activeCaseRewardId && (
+      {(() => {
+        const activeToolModalId: NavSlotId | null = isTravelGearOpen
+          ? 'travel-gear'
+          : isNotesListOpen
+            ? 'notes'
+            : isFinanceOpen
+              ? 'finance'
+              : isTimersOpen
+                ? 'timers'
+                : isRecipeVaultOpen
+                  ? 'recipe-vault'
+                  : isCookVsBuyOpen
+                    ? 'cook-vs-buy'
+                    : isTimeCapsuleOpen
+                      ? 'time-capsule'
+                      : isTimeStoreOpen
+                        ? 'shop'
+                        : isHabitsOpen
+                          ? 'habits'
+                          : isStrategy5x5Open
+                            ? 'strategy-5x5'
+                            : null;
+
+        const hasBlockingOverlay =
+          isProfileOpen ||
+          isSettingsOpen ||
+          isStreakOpen ||
+          streakCelebrationDay !== null ||
+          isWeeklyAnalyticsOpen ||
+          isSocialOpen ||
+          isRitualOpen ||
+          isWeeklyReviewOpen ||
+          isSprintGoalsOpen ||
+          isHistoryOpen ||
+          isStartupCalcOpen ||
+          isLifeCalendarOpen ||
+          isQuickNoteOpen ||
+          isCompleteProfileOpen ||
+          isSecretAdminOpen ||
+          Boolean(activeCaseRewardId);
+
+        const shouldShowBottomNav =
+          !hasBlockingOverlay &&
+          (activeToolModalId === null || bottomNavSlots.includes(activeToolModalId));
+
+        if (!shouldShowBottomNav) return null;
+
+        return (
       <BottomNav
         activeTab={activeTab}
-        activeToolId={
-          isTravelGearOpen
-            ? 'travel-gear'
-            : isNotesListOpen
-              ? 'notes'
-              : isFinanceOpen
-                ? 'finance'
-                : isTimersOpen
-                  ? 'timers'
-                  : isRecipeVaultOpen
-                    ? 'recipe-vault'
-                    : isCookVsBuyOpen
-                      ? 'cook-vs-buy'
-                      : isTimeCapsuleOpen
-                        ? 'time-capsule'
-                        : isTimeStoreOpen
-                          ? 'shop'
-                          : null
-        }
+        activeToolId={activeToolModalId}
         onChangeTab={(tab) => {
           setIsTravelGearOpen(false);
           setIsNotesListOpen(false);
@@ -2193,6 +2222,8 @@ export default function App() {
           setIsCookVsBuyOpen(false);
           setIsTimeCapsuleOpen(false);
           setIsTimeStoreOpen(false);
+          setIsHabitsOpen(false);
+          setIsStrategy5x5Open(false);
           navigateTab(tab);
           if (tab === 'missions' && missionsBadge > 0) setMissionsBadge(0);
         }}
@@ -2214,7 +2245,8 @@ export default function App() {
           missions: missionsBadge
         }}
       />
-      )}
+        );
+      })()}
 
       <AnimatePresence>
         {isProfileOpen && !isSettingsOpen && !isCompleteProfileOpen && (
@@ -2401,6 +2433,12 @@ export default function App() {
               grantXp(20);
               igniteTodayStreak();
             }}
+            onOpenCreateRecipe={() => {
+              setIsCookVsBuyOpen(false);
+              setCookVsBuyInitialRecipe(null);
+              setRecipeVaultLaunchOpts({ tab: 'user', openCreate: true });
+              setIsRecipeVaultOpen(true);
+            }}
             onClose={() => {
               setIsCookVsBuyOpen(false);
               setCookVsBuyInitialRecipe(null);
@@ -2447,10 +2485,13 @@ export default function App() {
         {isRecipeVaultOpen && (
           <RecipeVaultModal
             timeBalance={timeBalance}
+            initialTab={recipeVaultLaunchOpts?.tab}
+            initialOpenCreate={recipeVaultLaunchOpts?.openCreate}
             onSpendTime={(amount) => setTimeBalance((prev) => Math.max(0, prev - amount))}
             onOpenCookVsBuy={(payload) => {
               setCookVsBuyInitialRecipe(payload);
               setIsRecipeVaultOpen(false);
+              setRecipeVaultLaunchOpts(null);
               setIsCookVsBuyOpen(true);
             }}
             onAddToSchedule={({ dateKey, title, startTime, durationMin }) => {
@@ -2470,9 +2511,13 @@ export default function App() {
             }}
             onJumpToEarn={() => {
               setIsRecipeVaultOpen(false);
+              setRecipeVaultLaunchOpts(null);
               setActiveTab('missions');
             }}
-            onClose={() => setIsRecipeVaultOpen(false)}
+            onClose={() => {
+              setIsRecipeVaultOpen(false);
+              setRecipeVaultLaunchOpts(null);
+            }}
           />
         )}
       </AnimatePresence>

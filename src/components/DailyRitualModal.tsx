@@ -52,10 +52,43 @@ export function DailyRitualModal({
 
   // Morning state
   const [energy, setEnergy] = useState<number>(today.morning?.energy ?? 4);
-  const [sleepHours, setSleepHours] = useState<number>(today.morning?.sleepHours ?? 7);
+  const [sleepStart, setSleepStart] = useState<string>(today.morning?.sleepStart ?? '23:30');
+  const [sleepEnd, setSleepEnd] = useState<string>(today.morning?.sleepEnd ?? '07:00');
+  const [sleepPickerTarget, setSleepPickerTarget] = useState<'start' | 'end' | null>(null);
   const [mood, setMood] = useState<number>(today.morning?.mood ?? 4);
   const [mainGoal, setMainGoal] = useState<string>(today.morning?.mainGoal ?? '');
   const [addToSchedule, setAddToSchedule] = useState<boolean>(true);
+
+  const shiftTime = (val: string, deltaMin: number): string => {
+    const [h, m] = val.split(':').map(Number);
+    const total = (((h || 0) * 60 + (m || 0) + deltaMin) % 1440 + 1440) % 1440;
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  };
+
+  const sleepCalc = (() => {
+    const [sh, sm] = sleepStart.split(':').map(Number);
+    const [eh, em] = sleepEnd.split(':').map(Number);
+    const startMin = (sh || 0) * 60 + (sm || 0);
+    const endMin = (eh || 0) * 60 + (em || 0);
+    let diff = endMin - startMin;
+    if (diff <= 0) diff += 1440;
+    const hrs = Math.floor(diff / 60);
+    const mins = diff % 60;
+    const hoursFloat = Math.round((diff / 60) * 10) / 10;
+    const period =
+      (sh || 0) >= 21 || (sh || 0) < 1
+        ? 'Нічний сон'
+        : (sh || 0) >= 1 && (sh || 0) < 5
+          ? 'Пізній сон'
+          : 'Денний сон';
+    const isInvalid = hoursFloat > 16 || hoursFloat < 1;
+    return {
+      hoursFloat,
+      durationLabel: mins > 0 ? `${hrs}г ${mins}хв` : `${hrs}г`,
+      period,
+      isInvalid
+    };
+  })();
 
   // Evening state
   const [mainGoalDone, setMainGoalDone] = useState<boolean>(today.evening?.mainGoalDone ?? true);
@@ -71,6 +104,10 @@ export function DailyRitualModal({
   };
 
   const handleSaveMorning = () => {
+    if (sleepCalc.isInvalid) {
+      showToast('Перевір час сну (реальний проміжок: 1–16 год)');
+      return;
+    }
     const trimmed = mainGoal.trim();
     if (!trimmed) {
       showToast('Запиши 1 головну перемогу дня');
@@ -79,7 +116,10 @@ export function DailyRitualModal({
     const isFirstToday = !today.morning;
     const saved = saveMorningRitual({
       energy,
-      sleepHours,
+      sleepHours: sleepCalc.hoursFloat,
+      sleepStart,
+      sleepEnd,
+      sleepPeriod: sleepCalc.period,
       mood,
       mainGoal: trimmed,
       addedToSchedule: addToSchedule,
@@ -214,38 +254,184 @@ export function DailyRitualModal({
               ))}
             </div>
 
-            {/* Sleep & Mood Compact Row */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1.5">
-                <span className="block text-[0.7rem] font-extrabold text-white/75">
-                  💤 Сон (год)
-                </span>
-                <div className="grid grid-cols-5 gap-1">
-                  {SLEEP_OPTIONS.map((hrs) => (
-                    <button
-                      key={hrs}
-                      type="button"
-                      onClick={() => {
-                        playAppSound('tap');
-                        setSleepHours(hrs);
-                      }}
-                      className={`cursor-pointer rounded-xl border py-1.5 font-mono text-[0.72rem] font-black transition-all ${
-                        sleepHours === hrs
-                          ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
-                          : 'border-white/10 bg-white/[0.03] text-white/55'
-                      }`}
-                    >
-                      {hrs === 9 ? '9+' : hrs}
-                    </button>
-                  ))}
+            {/* Sleep (Start -> End with auto duration & period) + Mood */}
+            <div className="space-y-3">
+              <div className="space-y-2 rounded-2xl border border-white/10 bg-black/25 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[0.72rem] font-extrabold text-white/85">
+                    Сон
+                  </span>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[0.68rem] font-extrabold ${
+                      sleepCalc.isInvalid
+                        ? 'border-rose-400/45 bg-rose-500/20 text-rose-200'
+                        : 'border-sky-400/35 bg-sky-500/15 text-sky-200'
+                    }`}
+                  >
+                    {sleepCalc.durationLabel} • {sleepCalc.period}
+                  </span>
                 </div>
+
+                {sleepCalc.isInvalid && (
+                  <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 text-[0.7rem] font-bold leading-snug text-rose-200">
+                    ⚠️ Некоректний час сну: ти не можеш заснути о {sleepStart} і прокинутись о {sleepEnd} ({sleepCalc.durationLabel}). Вкажи реальний проміжок (1–16 год).
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playAppSound('tap');
+                      setSleepPickerTarget('start');
+                    }}
+                    className="cursor-pointer rounded-xl border border-purple-400/30 bg-white/[0.04] px-3 py-2.5 text-center transition hover:border-purple-400/60 hover:bg-purple-500/15 active:scale-[0.98]"
+                  >
+                    <p className="text-[0.62rem] font-bold uppercase tracking-wider text-white/55">
+                      Заснув
+                    </p>
+                    <p className="mt-0.5 font-mono text-[1.05rem] font-black text-white">
+                      {sleepStart}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playAppSound('tap');
+                      setSleepPickerTarget('end');
+                    }}
+                    className="cursor-pointer rounded-xl border border-purple-400/30 bg-white/[0.04] px-3 py-2.5 text-center transition hover:border-purple-400/60 hover:bg-purple-500/15 active:scale-[0.98]"
+                  >
+                    <p className="text-[0.62rem] font-bold uppercase tracking-wider text-white/55">
+                      Прокинувся
+                    </p>
+                    <p className="mt-0.5 font-mono text-[1.05rem] font-black text-white">
+                      {sleepEnd}
+                    </p>
+                  </button>
+                </div>
+
+                {sleepPickerTarget && (() => {
+                  const curVal = sleepPickerTarget === 'start' ? sleepStart : sleepEnd;
+                  const [hStr, mStr] = curVal.split(':');
+                  const curH = Number.isFinite(Number(hStr)) ? Number(hStr) : 23;
+                  const curM = Number.isFinite(Number(mStr)) ? Number(mStr) : 0;
+                  const setHM = (nh: number, nm: number) => {
+                    const hh = String(((nh % 24) + 24) % 24).padStart(2, '0');
+                    const mm = String(((nm % 60) + 60) % 60).padStart(2, '0');
+                    const next = `${hh}:${mm}`;
+                    if (sleepPickerTarget === 'start') setSleepStart(next);
+                    else setSleepEnd(next);
+                  };
+                  const presets =
+                    sleepPickerTarget === 'start'
+                      ? ['22:00', '23:00', '00:00', '01:00']
+                      : ['06:00', '07:00', '08:00', '09:00'];
+                  return (
+                    <div
+                      className="fixed inset-0 z-[150] mx-auto flex max-w-[430px] items-center justify-center bg-[#080412]/75 p-5 backdrop-blur-md"
+                      onClick={() => setSleepPickerTarget(null)}
+                    >
+                      <div
+                        className="tc-card w-full space-y-4 border border-purple-400/35 bg-gradient-to-b from-[#231042]/95 via-[#150929]/95 to-[#0e061d]/98 p-5 shadow-[0_20px_60px_rgba(124,58,237,0.38)]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-center justify-between">
+                          <p className="text-[0.76rem] font-extrabold uppercase tracking-widest text-white">
+                            {sleepPickerTarget === 'start' ? 'Час коли заснув' : 'Час коли прокинувся'}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setSleepPickerTarget(null)}
+                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-xs text-white/70"
+                          >
+                            ✕
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-center gap-4 py-2">
+                          <div className="flex flex-col items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setHM(curH + 1, curM)}
+                              className="flex h-9 w-14 cursor-pointer items-center justify-center rounded-xl border border-purple-400/30 bg-purple-500/15 text-lg font-black text-white active:scale-95"
+                            >
+                              +
+                            </button>
+                            <span className="font-mono text-4xl font-black text-white">
+                              {String(curH).padStart(2, '0')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setHM(curH - 1, curM)}
+                              className="flex h-9 w-14 cursor-pointer items-center justify-center rounded-xl border border-purple-400/30 bg-purple-500/15 text-lg font-black text-white active:scale-95"
+                            >
+                              −
+                            </button>
+                          </div>
+
+                          <span className="font-mono text-3xl font-black text-purple-300">:</span>
+
+                          <div className="flex flex-col items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setHM(curH, curM + 5)}
+                              className="flex h-9 w-14 cursor-pointer items-center justify-center rounded-xl border border-purple-400/30 bg-purple-500/15 text-lg font-black text-white active:scale-95"
+                            >
+                              +
+                            </button>
+                            <span className="font-mono text-4xl font-black text-white">
+                              {String(curM).padStart(2, '0')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setHM(curH, curM - 5)}
+                              className="flex h-9 w-14 cursor-pointer items-center justify-center rounded-xl border border-purple-400/30 bg-purple-500/15 text-lg font-black text-white active:scale-95"
+                            >
+                              −
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {presets.map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => {
+                                if (sleepPickerTarget === 'start') setSleepStart(preset);
+                                else setSleepEnd(preset);
+                              }}
+                              className={`cursor-pointer rounded-xl border py-1.5 font-mono text-[0.74rem] font-extrabold transition ${
+                                curVal === preset
+                                  ? 'border-purple-400 bg-purple-600/40 text-white'
+                                  : 'border-white/12 bg-white/[0.04] text-white/65'
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setSleepPickerTarget(null)}
+                          className="tc-btn-primary py-3 text-[0.82rem]"
+                        >
+                          Готово
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="space-y-1.5">
                 <span className="block text-[0.7rem] font-extrabold text-white/75">
-                  🎭 Настрій
+                  Настрій
                 </span>
-                <div className="grid grid-cols-5 gap-1">
+                <div className="grid grid-cols-5 gap-1.5">
                   {MOOD_OPTIONS.map((m) => (
                     <button
                       key={m.val}
@@ -254,7 +440,7 @@ export function DailyRitualModal({
                         playAppSound('tap');
                         setMood(m.val);
                       }}
-                      className={`cursor-pointer rounded-xl border py-1 text-base transition-all ${
+                      className={`cursor-pointer rounded-xl border py-1.5 text-base transition-all ${
                         mood === m.val
                           ? 'border-purple-400/70 bg-purple-500/25'
                           : 'border-white/10 bg-white/[0.03] opacity-60'

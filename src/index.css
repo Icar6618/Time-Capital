@@ -195,7 +195,8 @@ body {
 }
 
 .tc-jiggle {
-  animation: tc-jiggle 0.22s ease-in-out infinite;
+  animation: tc-jiggle 0.22s ease-in-out infinite !important;
+  animation-iteration-count: infinite !important;
   will-change: transform;
 }
 
@@ -286,7 +287,8 @@ body {
 }
 
 .tc-jiggle {
-  animation: tc-jiggle 0.22s ease-in-out infinite;
+  animation: tc-jiggle 0.22s ease-in-out infinite !important;
+  animation-iteration-count: infinite !important;
   will-change: transform;
 }
 
@@ -346,4 +348,16 @@ img.tc-ui-icon {
   );
   background-size: 200% 100%;
   animation: tcShimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes tc-jiggle-fast {
+  0% { transform: rotate(-1.2deg) translateX(-1px); }
+  50% { transform: rotate(1.2deg) translateX(1px); }
+  100% { transform: rotate(-1.2deg) translateX(-1px); }
+}
+
+html .tc-jiggle-active {
+  animation: tc-jiggle-fast 0.22s ease-in-out infinite !important;
+  animation-iteration-count: infinite !important;
+  will-change: transform;
 }

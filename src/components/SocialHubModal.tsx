@@ -800,12 +800,19 @@ export function SocialHubModal({
                           grad: 'from-emerald-500/20 via-teal-600/10 to-transparent border-emerald-400/25',
                           badgeCls: 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
                         }
-                      : {
-                          badge: '⭐ Етап',
-                          heroIcon: '⚡',
-                          grad: 'from-sky-500/20 via-indigo-600/10 to-transparent border-sky-400/25',
-                          badgeCls: 'border-sky-400/35 bg-sky-500/15 text-sky-200'
-                        };
+                      : ev.type === 'RECIPE_SHARED'
+                        ? {
+                            badge: 'Рецепт',
+                            heroIcon: '🍽️',
+                            grad: 'from-sky-500/20 via-purple-600/15 to-transparent border-sky-400/30',
+                            badgeCls: 'border-sky-400/40 bg-sky-500/15 text-sky-200'
+                          }
+                        : {
+                            badge: '⭐ Етап',
+                            heroIcon: '⚡',
+                            grad: 'from-sky-500/20 via-indigo-600/10 to-transparent border-sky-400/25',
+                            badgeCls: 'border-sky-400/35 bg-sky-500/15 text-sky-200'
+                          };
 
               return (
                 <article
@@ -839,10 +846,18 @@ export function SocialHubModal({
                     <div
                       className={`flex items-center gap-3.5 rounded-2xl border bg-gradient-to-br p-3.5 ${meta.grad}`}
                     >
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-black/35 text-2xl shadow-inner">
-                        {meta.heroIcon}
-                      </div>
-                      <div className="min-w-0">
+                      {ev.recipePayload?.image ? (
+                        <img
+                          src={ev.recipePayload.image}
+                          alt={ev.title}
+                          className="h-12 w-12 shrink-0 rounded-2xl border border-white/15 object-cover shadow-inner"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-black/35 text-2xl shadow-inner">
+                          {meta.heroIcon}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
                         <p className="text-[0.92rem] font-black leading-snug text-white">
                           {ev.title}
                         </p>
@@ -851,6 +866,46 @@ export function SocialHubModal({
                         </p>
                       </div>
                     </div>
+                    {ev.recipePayload &&
+                      !ev.isOwnPost &&
+                      ev.actorName !== 'Ти' &&
+                      ev.actorName !== userName && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            const key = 'tc3_saved_other_recipes_v1';
+                            const raw = localStorage.getItem(key);
+                            const list = raw ? JSON.parse(raw) : [];
+                            const rec = ev.recipePayload!;
+                            list.unshift({
+                              id: `saved_recipe_${Date.now()}`,
+                              source: 'user',
+                              title: rec.title,
+                              teaser: `Від ${ev.actorName}`,
+                              image: rec.image,
+                              emoji: '🍽️',
+                              gradient: 'from-sky-950/90 via-indigo-950/80 to-[#140824]',
+                              tags: ['Чужий рецепт'],
+                              priceTime: 0,
+                              prepTimeMinutes: rec.prepTimeMinutes,
+                              servings: rec.servings,
+                              ingredients: rec.ingredients || [],
+                              instructions: rec.instructions || ''
+                            });
+                            localStorage.setItem(key, JSON.stringify(list));
+                            playAppSound('success');
+                            triggerHaptic('success');
+                            showToast(`Рецепт «${rec.title}» збережено в «Чужі» ✓`);
+                          } catch {
+                            showToast('Не вдалося зберегти рецепт');
+                          }
+                        }}
+                        className="mt-2 w-full cursor-pointer rounded-xl border border-sky-400/35 bg-sky-500/15 py-2 text-[0.74rem] font-extrabold text-sky-100 transition hover:bg-sky-500/25"
+                      >
+                        + Зберегти рецепт у «Чужі»
+                      </button>
+                    )}
                   </div>
 
                   {/* Social Proof Row */}

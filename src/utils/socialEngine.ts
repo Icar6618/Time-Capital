@@ -12,7 +12,8 @@ export type FeedEventType =
   | 'STREAK_MILESTONE'
   | 'LEAGUE_TOP_3'
   | 'STAGE_COMPLETED'
-  | 'QUEST_WON';
+  | 'QUEST_WON'
+  | 'RECIPE_SHARED';
 
 export interface SocialInvite {
   inviteId: string;
@@ -100,6 +101,15 @@ export interface LeagueState {
   weekEndsAt: number;
 }
 
+export interface SharedRecipePayload {
+  title: string;
+  prepTimeMinutes: number;
+  servings: number;
+  image?: string;
+  ingredients: { name: string; amount: string }[];
+  instructions?: string;
+}
+
 export interface FeedEvent {
   id: string;
   type: FeedEventType;
@@ -111,6 +121,8 @@ export interface FeedEvent {
   kudosCount: number;
   userSticker: KudosSticker | null;
   unread: boolean;
+  isOwnPost?: boolean;
+  recipePayload?: SharedRecipePayload;
 }
 
 export interface SocialState {
@@ -619,5 +631,40 @@ export function markFeedRead(): SocialState {
     }
   });
   if (changed) saveSocialState(state);
+  return state;
+}
+
+export function shareRecipeToFeed(
+  recipe: SharedRecipePayload,
+  actorName?: string
+): SocialState {
+  const state = loadSocialState();
+  const displayName =
+    actorName?.trim() ||
+    (() => {
+      try {
+        const raw = localStorage.getItem('time_capital_onboarding_profile_v1');
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed?.name || 'Ти';
+      } catch {
+        return 'Ти';
+      }
+    })();
+
+  state.feed.unshift({
+    id: `ev_rec_${Date.now()}`,
+    type: 'RECIPE_SHARED',
+    actorName: displayName,
+    actorAvatar: '🍽️',
+    title: recipe.title,
+    subtitle: `${recipe.prepTimeMinutes} хв · ${recipe.servings} порц. · ${recipe.ingredients.length} інгр.`,
+    createdAt: Date.now(),
+    kudosCount: 1,
+    userSticker: null,
+    unread: true,
+    isOwnPost: true,
+    recipePayload: recipe
+  });
+  saveSocialState(state);
   return state;
 }

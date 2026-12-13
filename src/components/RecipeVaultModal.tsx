@@ -10,6 +10,7 @@ import { localizeRecipe } from '../data/officialRecipesEn';
 import { getMascotSrc } from '../utils/mascot';
 import { APP_LANG_CHANGED_EVENT, getAppLanguage, type SupportedLangCode } from '../utils/appLanguage';
 import { playAppSound, triggerHaptic } from '../utils/userPrefs';
+import { shareRecipeToFeed } from '../utils/socialEngine';
 import { AppIcon } from './AppIcon';
 
 export interface RecipeCookVsBuyPayload {
@@ -32,10 +33,13 @@ interface RecipeVaultModalProps {
     durationMin: number;
   }) => void;
   onJumpToEarn?: () => void;
+  initialTab?: 'official' | 'unlocked' | 'user' | 'saved';
+  initialOpenCreate?: boolean;
   onClose: () => void;
 }
 
 const USER_RECIPES_KEY = 'tc3_user_recipes_v1';
+const SAVED_OTHER_RECIPES_KEY = 'tc3_saved_other_recipes_v1';
 const UNLOCKED_RECIPES_KEY = 'tc3_unlocked_recipes_v1';
 const RECIPE_SCHEDULES_KEY = 'tc3_recipe_schedules_v1';
 
@@ -88,9 +92,11 @@ export function RecipeVaultModal({
   onOpenCookVsBuy,
   onAddToSchedule,
   onJumpToEarn,
+  initialTab,
+  initialOpenCreate,
   onClose
 }: RecipeVaultModalProps) {
-  const [activeTab, setActiveTab] = useState<'official' | 'unlocked' | 'user'>('official');
+  const [activeTab, setActiveTab] = useState<'official' | 'unlocked' | 'user' | 'saved'>(initialTab ?? 'official');
   const [appLang, setAppLang] = useState<SupportedLangCode>(() => getAppLanguage());
   const isUk = appLang === 'uk';
 
@@ -149,9 +155,19 @@ export function RecipeVaultModal({
       return [];
     }
   });
+  const [savedOtherRecipes, setSavedOtherRecipes] = useState<VaultRecipe[]>(() => {
+    try {
+      const raw = localStorage.getItem(SAVED_OTHER_RECIPES_KEY);
+      return raw ? (JSON.parse(raw) as VaultRecipe[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [editorTarget, setEditorTarget] = useState<'user' | 'saved'>('user');
+  const [formSourceUrl, setFormSourceUrl] = useState('');
 
   const [viewingRecipe, setViewingRecipe] = useState<VaultRecipe | null>(null);
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [isEditorOpen, setIsEditorOpen] = useState(Boolean(initialOpenCreate));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteRecipe, setConfirmDeleteRecipe] = useState<VaultRecipe | null>(null);
   const [toast, setToast] = useState<{ text: string; showEarnBtn?: boolean } | null>(null);
@@ -185,6 +201,15 @@ export function RecipeVaultModal({
     }
   };
 
+  const persistSavedOtherRecipes = (next: VaultRecipe[]) => {
+    setSavedOtherRecipes(next);
+    try {
+      localStorage.setItem(SAVED_OTHER_RECIPES_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
   const isRecipeUnlocked = (recipe: VaultRecipe) =>
     recipe.source === 'user' || unlockedIds.includes(recipe.id);
 
@@ -212,9 +237,11 @@ export function RecipeVaultModal({
     showToast(`🔓 Рецепт «${recipe.title}» відкрито назавжди!`);
   };
 
-  const openCreateEditor = () => {
+  const openCreateEditor = (target: 'user' | 'saved' = 'user') => {
+    setEditorTarget(target);
     setEditingId(null);
     setFormTitle('');
+    setFormSourceUrl('');
     setFormPrepMin('20');
     setFormServings('2');
     setFormImage(undefined);
@@ -224,8 +251,11 @@ export function RecipeVaultModal({
   };
 
   const openEditEditor = (recipe: VaultRecipe) => {
+    const isSavedOther = savedOtherRecipes.some((r) => r.id === recipe.id);
+    setEditorTarget(isSavedOther ? 'saved' : 'user');
     setEditingId(recipe.id);
     setFormTitle(recipe.title);
+    setFormSourceUrl(isSavedOther ? recipe.teaser || '' : '');
     setFormPrepMin(String(recipe.prepTimeMinutes));
     setFormServings(String(recipe.servings));
     setFormImage(recipe.image);
@@ -252,15 +282,18 @@ export function RecipeVaultModal({
       .map((i) => ({ name: i.name.trim(), amount: i.amount.trim() }))
       .filter((i) => i.name.length > 0);
 
+    const isSavedOther = editorTarget === 'saved';
     const payload: VaultRecipe = {
-      id: editingId ?? `user_recipe_${Date.now()}`,
+      id: editingId ?? `${isSavedOther ? 'saved_recipe' : 'user_recipe'}_${Date.now()}`,
       source: 'user',
       title: cleanTitle,
-      teaser: '',
+      teaser: isSavedOther ? formSourceUrl.trim() : '',
       image: formImage,
       emoji: '🍽️',
-      gradient: 'from-purple-950/90 via-indigo-950/80 to-[#140824]',
-      tags: ['👨‍🍳 Мій рецепт'],
+      gradient: isSavedOther
+        ? 'from-sky-950/90 via-indigo-950/80 to-[#140824]'
+        : 'from-purple-950/90 via-indigo-950/80 to-[#140824]',
+      tags: isSavedOther ? ['Чужий рецепт'] : ['Мій рецепт'],
       priceTime: 0,
       prepTimeMinutes: Math.max(1, Number(formPrepMin) || 15),
       servings: Math.max(1, Number(formServings) || 1),
@@ -268,7 +301,16 @@ export function RecipeVaultModal({
       instructions: formInstructions.trim()
     };
 
-    if (editingId) {
+    if (isSavedOther) {
+      if (editingId) {
+        persistSavedOtherRecipes(savedOtherRecipes.map((r) => (r.id === editingId ? payload : r)));
+        showToast('Чужий рецепт оновлено ✓');
+      } else {
+        persistSavedOtherRecipes([payload, ...savedOtherRecipes]);
+        setActiveTab('saved');
+        showToast('Збережено в «Чужі» ✓');
+      }
+    } else if (editingId) {
       persistUserRecipes(userRecipes.map((r) => (r.id === editingId ? payload : r)));
       showToast('Рецепт оновлено ✓');
     } else {
@@ -288,7 +330,9 @@ export function RecipeVaultModal({
       ? localizedOfficialRecipes
       : activeTab === 'unlocked'
         ? unlockedOfficialRecipes
-        : userRecipes;
+        : activeTab === 'saved'
+          ? savedOtherRecipes
+          : userRecipes;
   const displayedRecipes = baseRecipes.filter((r) => {
     if (
       (activeTab === 'official' || activeTab === 'unlocked') &&
@@ -321,33 +365,35 @@ export function RecipeVaultModal({
 
       {/* Header */}
       <header
-        className={`relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)] transition-opacity duration-150 ${
+        className={`relative z-10 flex shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-[max(env(safe-area-inset-top,0px),42px)] transition-opacity duration-150 ${
           viewingRecipe || isEditorOpen ? 'pointer-events-none opacity-0' : 'opacity-100'
         }`}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Назад"
-          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/90 hover:bg-white/[0.1]"
-        >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Назад"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/90 hover:bg-white/[0.12] active:scale-95"
           >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
 
-        <h1 className="truncate text-[1.06rem] font-black tracking-tight text-white">
-          Книга Рецептів
-        </h1>
+          <h1 className="truncate text-[1.28rem] font-black tracking-tight text-white">
+            Книга Рецептів
+          </h1>
+        </div>
 
         <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[0.72rem] font-black text-amber-300">
           <AppIcon id="shop" size="xs" className="!rounded-full" />
@@ -391,7 +437,7 @@ export function RecipeVaultModal({
       >
       {/* Tabs + Add CTA */}
       <div className="space-y-2.5 pb-3">
-        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/10 bg-black/40 p-1">
+        <div className="grid grid-cols-4 gap-1 rounded-2xl border border-white/10 bg-black/40 p-1">
           <button
             type="button"
             onClick={() => {
@@ -399,7 +445,7 @@ export function RecipeVaultModal({
               setSelectedCategory('Усі');
               setVisibleCount(20);
             }}
-            className={`cursor-pointer rounded-xl py-2 text-[0.7rem] font-extrabold transition-all ${
+            className={`cursor-pointer rounded-xl py-2 text-[0.66rem] font-extrabold transition-all ${
               activeTab === 'official'
                 ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_14px_rgba(139,92,246,0.4)]'
                 : 'text-white/55 hover:text-white'
@@ -414,7 +460,7 @@ export function RecipeVaultModal({
               setSelectedCategory('Усі');
               setVisibleCount(20);
             }}
-            className={`cursor-pointer rounded-xl py-2 text-[0.7rem] font-extrabold transition-all ${
+            className={`cursor-pointer rounded-xl py-2 text-[0.66rem] font-extrabold transition-all ${
               activeTab === 'unlocked'
                 ? 'border border-emerald-400/55 bg-emerald-500/25 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
                 : 'text-white/55 hover:text-white'
@@ -428,7 +474,7 @@ export function RecipeVaultModal({
               setActiveTab('user');
               setVisibleCount(20);
             }}
-            className={`cursor-pointer rounded-xl py-2 text-[0.7rem] font-extrabold transition-all ${
+            className={`cursor-pointer rounded-xl py-2 text-[0.66rem] font-extrabold transition-all ${
               activeTab === 'user'
                 ? 'border border-purple-300/50 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 text-white shadow-[0_0_14px_rgba(139,92,246,0.4)]'
                 : 'text-white/55 hover:text-white'
@@ -436,16 +482,32 @@ export function RecipeVaultModal({
           >
             Мої ({userRecipes.length})
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('saved');
+              setVisibleCount(20);
+            }}
+            className={`cursor-pointer rounded-xl py-2 text-[0.66rem] font-extrabold transition-all ${
+              activeTab === 'saved'
+                ? 'border border-sky-400/55 bg-sky-500/25 text-sky-100 shadow-[0_0_14px_rgba(56,189,248,0.35)]'
+                : 'text-white/55 hover:text-white'
+            }`}
+          >
+            Чужі ({savedOtherRecipes.length})
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateEditor}
-          className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-purple-300/45 bg-purple-600/20 py-2.5 text-[0.78rem] font-extrabold text-purple-100 transition hover:bg-purple-600/30 active:scale-[0.99]"
-        >
-          <span>+</span>
-          <span>Додати свій рецепт</span>
-        </button>
+        {activeTab !== 'saved' && (
+          <button
+            type="button"
+            onClick={() => openCreateEditor('user')}
+            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-purple-300/45 bg-purple-600/20 py-2.5 text-[0.78rem] font-extrabold text-purple-100 transition hover:bg-purple-600/30 active:scale-[0.99]"
+          >
+            <span>+</span>
+            <span>Додати свій рецепт</span>
+          </button>
+        )}
 
         {/* Search + Category Filters */}
         <div className="space-y-2">
@@ -614,6 +676,42 @@ export function RecipeVaultModal({
 
                       {recipe.source === 'user' && (
                         <>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              shareRecipeToFeed({
+                                title: recipe.title,
+                                prepTimeMinutes: recipe.prepTimeMinutes,
+                                servings: recipe.servings,
+                                image: recipe.image,
+                                ingredients: recipe.ingredients,
+                                instructions: recipe.instructions
+                              });
+                              playAppSound('success');
+                              triggerHaptic('success');
+                              showToast(`Рецепт «${recipe.title}» опубліковано у Стрічці ✓`);
+                            }}
+                            title="Поділитись у Стрічці"
+                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25 hover:text-white"
+                          >
+                            <svg
+                              width="15"
+                              height="15"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <circle cx="18" cy="5" r="3" />
+                              <circle cx="6" cy="12" r="3" />
+                              <circle cx="18" cy="19" r="3" />
+                              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                            </svg>
+                          </button>
                           <button
                             type="button"
                             onClick={(e) => {
@@ -1118,6 +1216,15 @@ export function RecipeVaultModal({
                   placeholder="Назва страви..."
                   className="w-full rounded-xl border border-white/12 bg-black/45 px-3 py-2.5 text-[0.86rem] font-bold text-white placeholder:text-white/35 outline-none focus:border-purple-400/60"
                 />
+                {editorTarget === 'saved' && (
+                  <input
+                    type="text"
+                    value={formSourceUrl}
+                    onChange={(e) => setFormSourceUrl(e.target.value)}
+                    placeholder="Автор або посилання (TikTok, YouTube, сайт)..."
+                    className="w-full rounded-xl border border-sky-400/25 bg-black/45 px-3 py-2 text-[0.78rem] text-sky-100 placeholder:text-white/35 outline-none focus:border-sky-400/60"
+                  />
+                )}
                 <div className="grid grid-cols-2 gap-2.5">
                   <label className="space-y-1">
                     <span className="text-[0.66rem] font-bold text-white/55">Час (хв)</span>
@@ -1252,7 +1359,13 @@ export function RecipeVaultModal({
                 <button
                   type="button"
                   onClick={() => {
-                    persistUserRecipes(userRecipes.filter((r) => r.id !== confirmDeleteRecipe.id));
+                    if (savedOtherRecipes.some((r) => r.id === confirmDeleteRecipe.id)) {
+                      persistSavedOtherRecipes(
+                        savedOtherRecipes.filter((r) => r.id !== confirmDeleteRecipe.id)
+                      );
+                    } else {
+                      persistUserRecipes(userRecipes.filter((r) => r.id !== confirmDeleteRecipe.id));
+                    }
                     setConfirmDeleteRecipe(null);
                   }}
                   className="cursor-pointer rounded-full border border-rose-400/60 bg-rose-500/25 py-2.5 text-[0.78rem] font-extrabold text-rose-200"

@@ -235,8 +235,8 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
         </button>
 
         {activeCalc ? (
-          <div className="min-w-0 flex-1 text-center">
-            <h1 className="truncate text-[0.98rem] font-extrabold text-white">
+          <div className="min-w-0 flex-1 pl-1">
+            <h1 className="truncate text-[1.12rem] font-black tracking-tight text-white">
               {activeCalc.title}
             </h1>
             <p className="truncate text-[0.68rem] text-white/50">
@@ -244,7 +244,9 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
             </p>
           </div>
         ) : (
-          <div className="flex-1" />
+          <h1 className="min-w-0 flex-1 truncate pl-1 text-[1.28rem] font-black tracking-tight text-white">
+            {viewTab === 'catalog' ? 'Калькулятори' : 'Мої розрахунки'}
+          </h1>
         )}
 
         {activeCalc ? (
@@ -283,13 +285,6 @@ export function StartupCalculatorsModal({ onClose }: StartupCalculatorsModalProp
       {/* Body */}
       {!activeCalc ? (
         <div className="flex flex-1 flex-col overflow-hidden">
-          {/* Large Notes-style Title */}
-          <div className="px-4 pb-2 pt-1">
-            <h1 className="text-[1.75rem] font-black tracking-tight text-white">
-              {viewTab === 'catalog' ? 'Калькулятори' : 'Мої розрахунки'}
-            </h1>
-          </div>
-
           {viewTab === 'catalog' ? (
             <>
               {/* Collapsible Search */}

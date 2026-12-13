@@ -59,11 +59,11 @@ export function WidgetPromptScreen({
             </div>
 
             {/* Project image / mascot slot */}
-            <div className="my-2 flex h-20 items-center justify-center overflow-hidden rounded-2xl border border-white/25 bg-black/25">
+            <div className="my-2 flex h-20 items-center justify-center overflow-hidden rounded-2xl border border-white/25 bg-[#0e0a1a]">
               <img
-                src={widgetImageSrc || getMascotSrc('top', lang)}
+                src={widgetImageSrc || getMascotSrc('at_100', lang)}
                 alt="TIME CAPITAL"
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain"
               />
             </div>
 

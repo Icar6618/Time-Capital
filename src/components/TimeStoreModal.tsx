@@ -104,7 +104,7 @@ const STORE_CATEGORIES: StoreCategory[] = [
 export function TimeStoreModal({
   timeBalance,
   freezes,
-  userName = 'Віктор Малєєв',
+  userName = 'Користувач',
   userNickname = '@victor',
   avatarUrl,
   bannerUrl,

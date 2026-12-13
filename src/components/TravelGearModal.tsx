@@ -6,7 +6,7 @@ import { FREE_LIMITS } from '../utils/freeLimits';
 
 export type BagType = 'carry_on' | 'luggage';
 export type TransportType = 'plane' | 'train' | 'car';
-export type AviationTag = 'none' | 'battery_cabin_only' | 'liquid_100ml';
+export type AviationTag = 'none' | 'battery_cabin_only' | 'liquid_100ml' | 'custom';
 
 export interface GearCategory {
   id: string;
@@ -26,6 +26,7 @@ export interface GearItem {
   isPacked: boolean;
   bagType: BagType;
   aviationTag: AviationTag;
+  customTagLabel?: string;
   note: string;
 }
 
@@ -236,6 +237,7 @@ export function TravelGearModal({
   const [itemTake, setItemTake] = useState(1);
   const [itemBag, setItemBag] = useState<BagType>('carry_on');
   const [itemAvTag, setItemAvTag] = useState<AviationTag>('none');
+  const [itemCustomTag, setItemCustomTag] = useState<string>('');
   const [itemNote, setItemNote] = useState('');
   const [itemImage, setItemImage] = useState<string | undefined>(undefined);
 
@@ -296,6 +298,7 @@ export function TravelGearModal({
     setItemTake(1);
     setItemBag('carry_on');
     setItemAvTag('none');
+    setItemCustomTag('');
     setItemNote('');
     setItemImage(undefined);
     setIsItemModalOpen(true);
@@ -309,6 +312,7 @@ export function TravelGearModal({
     setItemTake(item.takeCount);
     setItemBag(item.bagType);
     setItemAvTag(item.aviationTag);
+    setItemCustomTag(item.customTagLabel || '');
     setItemNote(item.note);
     setItemImage(item.image);
     setIsItemModalOpen(true);
@@ -332,6 +336,7 @@ export function TravelGearModal({
                 takeCount: safeTake,
                 bagType: itemBag,
                 aviationTag: itemAvTag,
+        customTagLabel: itemAvTag === 'custom' ? itemCustomTag.trim() : undefined,
                 note: itemNote.trim(),
                 image: itemImage
               }
@@ -348,6 +353,7 @@ export function TravelGearModal({
         isPacked: false,
         bagType: itemBag,
         aviationTag: itemAvTag,
+        customTagLabel: itemAvTag === 'custom' ? itemCustomTag.trim() : undefined,
         note: itemNote.trim(),
         image: itemImage
       };
@@ -616,15 +622,15 @@ export function TravelGearModal({
             <polyline points="15 18 9 12 15 6" />
           </svg>
         </button>
-        <div className="min-w-0 flex-1 px-3 text-center">
-          <h1 className="truncate text-[1.06rem] font-black tracking-tight text-white">
+        <div className="min-w-0 flex-1 px-3">
+          <h1 className="truncate text-[1.28rem] font-black tracking-tight text-white">
             {isUk ? 'Мій Багаж' : 'Travel Gear'}
           </h1>
         </div>
         <button
           type="button"
           onClick={openNewItem}
-          className="cursor-pointer rounded-full border border-purple-300/55 bg-gradient-to-r from-[#7c3aed]/75 to-[#5b21b6]/85 px-3.5 py-1.5 text-[0.74rem] font-extrabold text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] transition-transform hover:scale-[1.02] active:scale-95"
+          className="cursor-pointer rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[0.74rem] font-extrabold text-white/90 transition hover:bg-white/[0.12] active:scale-95"
         >
           + {isUk ? 'Річ' : 'Item'}
         </button>
@@ -1289,12 +1295,13 @@ export function TravelGearModal({
                   <label className="text-[0.7rem] font-extrabold uppercase tracking-wider text-white/55">
                     ✈️ {isUk ? 'Авіа-тег (опціонально)' : 'Aviation Tag (optional)'}
                   </label>
-                  <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  <div className="mt-2 grid grid-cols-2 gap-1.5">
                     {(
                       [
                         ['none', isUk ? 'Немає' : 'None'],
                         ['battery_cabin_only', isUk ? '🔋 Батарея' : '🔋 Battery'],
-                        ['liquid_100ml', isUk ? '💧 Рідина' : '💧 Liquid']
+                        ['liquid_100ml', isUk ? '💧 Рідина' : '💧 Liquid'],
+                        ['custom', isUk ? '+ Свій тег' : '+ Custom tag']
                       ] as const
                     ).map(([val, lbl]) => (
                       <button
@@ -1311,6 +1318,15 @@ export function TravelGearModal({
                       </button>
                     ))}
                   </div>
+                  {itemAvTag === 'custom' && (
+                    <input
+                      type="text"
+                      value={itemCustomTag}
+                      onChange={(e) => setItemCustomTag(e.target.value)}
+                      placeholder={isUk ? 'Назва тегу (напр. Крихке / Важливе)...' : 'Tag name (e.g. Fragile)...'}
+                      className="mt-2 w-full rounded-2xl border border-purple-400/40 bg-black/35 px-3.5 py-2 text-[0.8rem] text-white placeholder:text-white/35 focus:border-purple-400 focus:outline-none"
+                    />
+                  )}
                 </div>
 
                 <div>

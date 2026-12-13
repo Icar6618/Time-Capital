@@ -158,8 +158,8 @@ export default function App({
         onGoRegistration={() => setScreen('honestQuestion')}
         onQuickLogin={(loginEmail) => {
           onFinishOnboarding?.({
-            firstName: firstName || 'Віктор',
-            lastName: lastName || 'Малєєв',
+            firstName: firstName || 'Користувач',
+            lastName: lastName || '',
             nickname: nickname || 'timecapital',
             email: loginEmail,
             xp: Math.max(xp, 100),

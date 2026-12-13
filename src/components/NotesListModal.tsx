@@ -532,6 +532,12 @@ export function NotesListModal({
             </button>
             )}
 
+            {!viewingHidden && (
+              <h1 className="min-w-0 flex-1 truncate pl-1 text-[1.28rem] font-black tracking-tight text-white">
+                {bottomSection === 'notes' ? 'Нотатки' : 'Швидкі задачі'}
+              </h1>
+            )}
+
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -846,15 +852,13 @@ export function NotesListModal({
         )}
       </AnimatePresence>
 
-      {/* Big Title + Top Switcher (Нотатки | Швидкі задачі) */}
-      <div className="relative z-10 shrink-0 space-y-2.5 px-4 pb-2 pt-2">
-        <h1 className="text-[1.72rem] font-extrabold tracking-tight text-white">
-          {isSelectionMode
-            ? formatSelectedLabel(selectedIds.length)
-            : bottomSection === 'notes'
-              ? 'Нотатки'
-              : 'Швидкі задачі'}
-        </h1>
+      {/* Top Switcher (Нотатки | Швидкі задачі) */}
+      <div className="relative z-10 shrink-0 space-y-2.5 px-4 pb-2 pt-1">
+        {isSelectionMode && (
+          <h1 className="text-[1.28rem] font-black tracking-tight text-white">
+            {formatSelectedLabel(selectedIds.length)}
+          </h1>
+        )}
         {!isSelectionMode && (
           <div className="tc-card grid grid-cols-2 gap-1.5 !rounded-full p-1">
             <button

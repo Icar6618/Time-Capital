@@ -2252,7 +2252,7 @@ export function SettingsModal({
             exit={{ opacity: 0, x: 24 }}
             className="fixed inset-0 z-[130] mx-auto flex max-w-[430px] flex-col bg-gradient-to-b from-[#2a0e57] via-[#13062b] to-[#080312] text-white"
           >
-            <div className="flex items-center justify-between border-b border-white/10 bg-[#090414]/85 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] backdrop-blur-xl">
+            <div className="flex items-center justify-between border-b border-white/10 bg-transparent px-4 pb-3.5 pt-[max(env(safe-area-inset-top,0px),42px)]">
               <button
                 type="button"
                 onClick={() => setIsBottomNavOpen(false)}

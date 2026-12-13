@@ -249,7 +249,7 @@ export function TimersModal({ onClose, initialSeconds, initialLabel }: TimersMod
               <polyline points="15 18 9 12 15 6" />
             </svg>
           </button>
-          <h1 className="text-[1.15rem] font-extrabold tracking-tight text-white">Таймери</h1>
+          <h1 className="text-[1.28rem] font-black tracking-tight text-white">Таймери</h1>
         </div>
 
         {clockMode === 'timer' && (
@@ -257,7 +257,7 @@ export function TimersModal({ onClose, initialSeconds, initialLabel }: TimersMod
             type="button"
             onClick={() => setIsCreatePresetOpen(true)}
             aria-label="Створити власний пресет"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-purple-400/50 bg-purple-600/25 text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] transition-transform hover:scale-105"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/90 transition hover:bg-white/[0.12] active:scale-95"
           >
             <svg
               width="17"
