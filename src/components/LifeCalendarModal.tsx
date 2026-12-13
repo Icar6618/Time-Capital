@@ -120,10 +120,48 @@ export function LifeCalendarModal({
   const [activeTab, setActiveTab] = useState<CalendarTab>('life');
 
   // Life Weeks Matrix state
-  const [birthDate, setBirthDate] = useState(
-    () => localStorage.getItem('tc3_birth_date') || '2003-02-02'
-  );
-  const [targetAge, setTargetAge] = useState(80);
+  const [birthDate, setBirthDate] = useState(() => {
+    const direct = localStorage.getItem('tc3_birth_date');
+    if (direct) return direct;
+    try {
+      const raw = localStorage.getItem('time_capital_onboarding_profile_v1');
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed?.birthDate) return String(parsed.birthDate);
+    } catch {
+      // ignore
+    }
+    return '2003-02-02';
+  });
+  const [targetAge, setTargetAgeState] = useState(() => {
+    const direct = Number(localStorage.getItem('tc3_target_age'));
+    if (Number.isFinite(direct) && direct >= 25 && direct <= 95) return direct;
+    try {
+      const raw = localStorage.getItem('time_capital_onboarding_profile_v1');
+      const parsed = raw ? JSON.parse(raw) : null;
+      const fromOnboarding = Number(parsed?.lifeExpectancyYears ?? parsed?.lifeExpectancy);
+      if (Number.isFinite(fromOnboarding) && fromOnboarding >= 25 && fromOnboarding <= 95) {
+        return fromOnboarding;
+      }
+    } catch {
+      // ignore
+    }
+    return 80;
+  });
+  const setTargetAge = (age: number) => {
+    const clamped = Math.min(95, Math.max(25, Math.round(age)));
+    setTargetAgeState(clamped);
+    try {
+      localStorage.setItem('tc3_target_age', String(clamped));
+      const raw = localStorage.getItem('time_capital_onboarding_profile_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        parsed.lifeExpectancyYears = clamped;
+        localStorage.setItem('time_capital_onboarding_profile_v1', JSON.stringify(parsed));
+      }
+    } catch {
+      // ignore
+    }
+  };
   const [isAgePickerOpen, setIsAgePickerOpen] = useState(false);
   const targetDate = useMemo(() => {
     const [y, m, d] = birthDate.split('-');
@@ -132,7 +170,7 @@ export function LifeCalendarModal({
   }, [birthDate, targetAge]);
   const setTargetDate = (iso: string) => {
     const yr = Number(iso.split('-')[0]) - Number(birthDate.split('-')[0]);
-    if (Number.isFinite(yr)) setTargetAge(Math.min(90, Math.max(50, yr)));
+    if (Number.isFinite(yr)) setTargetAge(Math.min(95, Math.max(25, yr)));
   };
   const [isChildhoodExpanded, setIsChildhoodExpanded] = useState(false);
   const [isEarlyAdultExpanded, setIsEarlyAdultExpanded] = useState(false);
@@ -1634,20 +1672,20 @@ export function LifeCalendarModal({
 
               <input
                 type="range"
-                min={50}
-                max={90}
+                min={25}
+                max={95}
                 step={1}
                 value={targetAge}
                 onChange={(e) => setTargetAge(Number(e.target.value))}
                 className="w-full cursor-pointer accent-purple-500"
               />
               <div className="flex justify-between font-mono text-[0.66rem] font-bold text-white/40">
-                <span>50</span>
-                <span>90</span>
+                <span>25</span>
+                <span>95</span>
               </div>
 
               <div className="grid grid-cols-5 gap-1.5">
-                {[50, 60, 70, 80, 90].map((age) => (
+                {[25, 45, 65, 80, 95].map((age) => (
                   <button
                     key={age}
                     type="button"

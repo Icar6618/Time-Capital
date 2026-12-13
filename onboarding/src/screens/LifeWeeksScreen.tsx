@@ -11,7 +11,7 @@ interface LifeWeeksScreenProps {
   onContinue: () => void;
 }
 
-export const MAX_LIFE_EXPECTANCY_YEARS = 80;
+export const MAX_LIFE_EXPECTANCY_YEARS = 95;
 
 function computeWeeksStats(birthIso: string, expectancyYears: number) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((birthIso || '').trim());
