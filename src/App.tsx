@@ -10,6 +10,7 @@ import {
   type UserPrefs
 } from './utils/userPrefs';
 import { TopBar } from './components/TopBar';
+import { Mark1GlassFilter } from './components/Mark1GlassFilter';
 import { BottomNav, MainTabId } from './components/BottomNav';
 import {
   BOTTOM_NAV_CHANGED_EVENT,
@@ -305,6 +306,53 @@ export default function App() {
       window.removeEventListener('storage', syncNav);
     };
   }, []);
+
+  // Native Android Share Target ("Поділитись у TIME CAPITAL") → auto-import into Notes
+  useEffect(() => {
+    const ingestSharedNote = (detail: { title?: string; text?: string } | null) => {
+      const rawText = (detail?.text || '').trim();
+      if (!rawText) return;
+      const lines = rawText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      const title =
+        (detail?.title || '').trim() ||
+        (lines[0] ? lines[0].slice(0, 64) : 'Імпортована нотатка');
+      const newNote: QuickNoteItem = {
+        id: `shared-${Date.now()}`,
+        title,
+        text: rawText,
+        tag: 'Нотатка',
+        isPinned: false,
+        createdAt: new Date().toLocaleTimeString('uk-UA', {
+          hour: '2-digit',
+          minute: '2-digit'
+        })
+      };
+      setNotes((prev) => [newNote, ...prev]);
+      setIsNotesListOpen(true);
+    };
+
+    const onSharedEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ title?: string; text?: string }>).detail;
+      ingestSharedNote(detail);
+    };
+    window.addEventListener('tc-shared-note', onSharedEvent);
+
+    try {
+      const bridge = (
+        window as unknown as {
+          TimeCapitalBridge?: { consumePendingSharedNote?: () => string };
+        }
+      ).TimeCapitalBridge;
+      const pendingRaw = bridge?.consumePendingSharedNote?.();
+      if (pendingRaw) {
+        ingestSharedNote(JSON.parse(pendingRaw) as { title?: string; text?: string });
+      }
+    } catch {
+      // ignore
+    }
+
+    return () => window.removeEventListener('tc-shared-note', onSharedEvent);
+  }, []);
   const [recipeVaultLaunchOpts, setRecipeVaultLaunchOpts] = useState<{
     tab?: 'official' | 'unlocked' | 'user';
     openCreate?: boolean;
@@ -360,9 +408,20 @@ export default function App() {
     }
     return [...DEFAULT_HOME_WIDGETS];
   });
+  const DEFAULT_HIDDEN_HOME_WIDGETS: string[] = [
+    'sundayReview',
+    'microInsight',
+    'sprintGoals',
+    'strategy5x5',
+    'habits',
+    'quests',
+    'motivation',
+    'quickTasks',
+    'pinnedNotes'
+  ];
   const [hiddenHomeWidgets, setHiddenHomeWidgets] = useState<string[]>(() => {
     try {
-      const raw = localStorage.getItem('tc3_home_widget_hidden_v1');
+      const raw = localStorage.getItem('tc3_home_widget_hidden_v2');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) return parsed;
@@ -370,7 +429,7 @@ export default function App() {
     } catch {
       // ignore
     }
-    return [];
+    return [...DEFAULT_HIDDEN_HOME_WIDGETS];
   });
   const [isHomeEditMode, setIsHomeEditMode] = useState(false);
   const homeLongPressTimerRef = useRef<number | null>(null);
@@ -378,7 +437,7 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem('tc3_home_widget_order_v1', JSON.stringify(homeWidgetOrder));
-      localStorage.setItem('tc3_home_widget_hidden_v1', JSON.stringify(hiddenHomeWidgets));
+      localStorage.setItem('tc3_home_widget_hidden_v2', JSON.stringify(hiddenHomeWidgets));
     } catch {
       // ignore
     }
@@ -1074,6 +1133,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={userPrefs.animations ? 'never' : 'always'}>
+    <Mark1GlassFilter />
     <main
       className="tc-screen !pt-0"
       style={

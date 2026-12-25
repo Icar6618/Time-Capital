@@ -52,6 +52,8 @@ import android.database.Cursor;
 import android.os.Environment;
 import android.provider.ContactsContract;
 import android.provider.MediaStore;
+import android.provider.Settings;
+import android.view.ViewGroup;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import androidx.core.content.FileProvider;
@@ -75,6 +77,27 @@ public class MainActivity extends BridgeActivity {
     private boolean isLoadingAd = false;
     private int safeTopDp = 0;
     private int safeBottomDp = 0;
+    private int navBarBottomPx = 0;
+    private String androidNavMode = "buttons";
+    private volatile String pendingSharedNoteJson = null;
+
+    private void applyWebViewNavInset() {
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            final WebView webView = getBridge().getWebView();
+            final int targetBottom = Math.max(0, navBarBottomPx);
+            webView.post(() -> {
+                ViewGroup.LayoutParams lp = webView.getLayoutParams();
+                if (lp instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+                    if (mlp.bottomMargin != targetBottom) {
+                        mlp.bottomMargin = targetBottom;
+                        webView.setLayoutParams(mlp);
+                        webView.requestLayout();
+                    }
+                }
+            });
+        }
+    }
 
     private void injectSafeAreaVars() {
         if (getBridge() != null && getBridge().getWebView() != null) {
@@ -84,9 +107,12 @@ public class MainActivity extends BridgeActivity {
             webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             final int top = Math.max(0, safeTopDp);
             final int bottom = Math.max(0, safeBottomDp);
+            final String mode = androidNavMode;
+            applyWebViewNavInset();
             webView.post(() -> webView.evaluateJavascript(
                     "document.documentElement.style.setProperty('--tc-safe-top','" + top + "px');"
-                            + "document.documentElement.style.setProperty('--tc-safe-bottom','" + bottom + "px');",
+                            + "document.documentElement.style.setProperty('--tc-safe-bottom','" + bottom + "px');"
+                            + "document.documentElement.dataset.androidNavMode='" + mode + "';",
                     null
             ));
         }
@@ -132,8 +158,25 @@ public class MainActivity extends BridgeActivity {
                 Insets bars = windowInsets.getInsets(
                         WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                 );
-                // Keep top edge-to-edge under status bar, but pad bottom above Android Back/Home/Recents bar
-                v.setPadding(0, 0, 0, bars.bottom);
+                Insets navBars = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars());
+                int navModeInt = 0;
+                try {
+                    navModeInt = Settings.Secure.getInt(getContentResolver(), "navigation_mode", 0);
+                } catch (Exception ignored) {
+                }
+                boolean isGestureNav = (navModeInt == 2);
+                androidNavMode = isGestureNav ? "gestures" : "buttons";
+
+                int bottomPx = Math.max(navBars.bottom, bars.bottom);
+                if (bottomPx == 0 && !isGestureNav) {
+                    int resId = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+                    if (resId > 0) {
+                        bottomPx = getResources().getDimensionPixelSize(resId);
+                    }
+                }
+                navBarBottomPx = bottomPx;
+                v.setPadding(0, 0, 0, 0);
+
                 float density = getResources().getDisplayMetrics().density;
                 safeTopDp = Math.round(bars.top / Math.max(1f, density));
                 safeBottomDp = 0;
@@ -263,6 +306,32 @@ public class MainActivity extends BridgeActivity {
 
     private void handleLaunchIntent(Intent intent) {
         if (intent == null) return;
+
+        // Handle Android Share Target ("Поділитись у TIME CAPITAL") for notes/tasks
+        if (Intent.ACTION_SEND.equals(intent.getAction()) && "text/plain".equals(intent.getType())) {
+            String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
+            String sharedSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
+            if (sharedText != null && !sharedText.trim().isEmpty()) {
+                try {
+                    JSONObject payload = new JSONObject();
+                    payload.put("title", sharedSubject != null ? sharedSubject.trim() : "");
+                    payload.put("text", sharedText.trim());
+                    final String jsonStr = payload.toString();
+                    pendingSharedNoteJson = jsonStr;
+                    if (getBridge() != null && getBridge().getWebView() != null) {
+                        WebView wv = getBridge().getWebView();
+                        String quoted = JSONObject.quote(jsonStr);
+                        wv.postDelayed(() -> wv.evaluateJavascript(
+                                "window.dispatchEvent(new CustomEvent('tc-shared-note', { detail: JSON.parse(" + quoted + ") }));",
+                                null
+                        ), 450);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            return;
+        }
+
         String screen = intent.getStringExtra("screen");
         if (screen == null || screen.isEmpty()) return;
 
@@ -320,6 +389,13 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public boolean isAndroidApp() {
             return true;
+        }
+
+        @JavascriptInterface
+        public String consumePendingSharedNote() {
+            String data = pendingSharedNoteJson;
+            pendingSharedNoteJson = null;
+            return data != null ? data : "";
         }
 
         @JavascriptInterface

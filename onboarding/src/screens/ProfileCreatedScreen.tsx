@@ -7,6 +7,10 @@ import {
   setUserPrimaryGoal,
   type UserPrimaryGoal
 } from '../../../src/utils/progressiveDisclosure';
+import {
+  connectGoogleCalendarOAuth,
+  parseIcsEvents
+} from '../../../src/utils/googleCalendarSync';
 
 interface ProfileCreatedScreenProps {
   lang: AppLanguage;
@@ -16,6 +20,63 @@ interface ProfileCreatedScreenProps {
 export function ProfileCreatedScreen({ lang, onContinue }: ProfileCreatedScreenProps) {
   const t = TRANSLATIONS[lang].profileCreatedStep;
   const [selectedGoal, setSelectedGoal] = useState<UserPrimaryGoal>(() => getUserPrimaryGoal());
+  const [importStatus, setImportStatus] = useState<string | null>(null);
+
+  const handleImportIcs = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseIcsEvents(text);
+      if (parsed.length === 0) {
+        setImportStatus('У файлі .ics не знайдено подій');
+        return;
+      }
+      const key = 'tc3_schedule_tasks_v1';
+      const raw = localStorage.getItem(key);
+      const existing = raw ? JSON.parse(raw) : [];
+      localStorage.setItem(key, JSON.stringify([...existing, ...parsed]));
+      setImportStatus(`Імпортовано ${parsed.length} подій у Розклад ✓`);
+    } catch {
+      setImportStatus('Не вдалося імпортувати .ics');
+    }
+  };
+
+  const handleImportNotes = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    try {
+      const key = 'tc3_quick_notes_v1';
+      const raw = localStorage.getItem(key);
+      const existing = raw ? JSON.parse(raw) : [];
+      const added: Array<{
+        id: string;
+        title: string;
+        text: string;
+        tag: string;
+        isPinned: boolean;
+        createdAt: string;
+      }> = [];
+      const nowTime = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const content = (await f.text()).trim();
+        if (!content) continue;
+        added.push({
+          id: `onb-note-${Date.now()}-${i}`,
+          title: f.name.replace(/\.(txt|md)$/i, ''),
+          text: content,
+          tag: 'Нотатка',
+          isPinned: false,
+          createdAt: nowTime
+        });
+      }
+      if (added.length > 0) {
+        localStorage.setItem(key, JSON.stringify([...added, ...existing]));
+        setImportStatus(`Імпортовано ${added.length} нотаток ✓`);
+      }
+    } catch {
+      setImportStatus('Не вдалося імпортувати нотатки');
+    }
+  };
 
   return (
     <section className="relative z-10 flex flex-1 min-h-0 flex-col justify-between px-5 pb-2 pt-4">
@@ -130,6 +191,57 @@ export function ProfileCreatedScreen({ lang, onContinue }: ProfileCreatedScreenP
                 </div>
               );
             })()}
+          </div>
+
+          {/* Optional Quick Import: Calendar & Notes */}
+          <div className="space-y-2 border-t border-white/10 pt-3">
+            <p className="text-[0.66rem] font-extrabold uppercase tracking-wider text-purple-200/80">
+              {lang === 'en'
+                ? 'Sync your data (optional)'
+                : lang === 'ja'
+                  ? 'データを取り込む（任意）'
+                  : 'Перенести свої дані (необов’язково)'}
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={async () => {
+                  const { error } = await connectGoogleCalendarOAuth();
+                  if (error) setImportStatus(error);
+                }}
+                className="cursor-pointer rounded-xl border border-white/15 bg-white/[0.06] px-2 py-2 text-[0.66rem] font-bold text-white/90 hover:bg-white/[0.12]"
+              >
+                Google Cal
+              </button>
+              <label className="flex cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] px-2 py-2 text-[0.66rem] font-bold text-white/90 hover:bg-white/[0.12]">
+                <span>Файл .ics</span>
+                <input
+                  type="file"
+                  accept=".ics,text/calendar"
+                  className="hidden"
+                  onChange={(e) => {
+                    handleImportIcs(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              <label className="flex cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] px-2 py-2 text-[0.66rem] font-bold text-white/90 hover:bg-white/[0.12]">
+                <span>Нотатки</span>
+                <input
+                  type="file"
+                  accept=".txt,.md,text/plain"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    handleImportNotes(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+            {importStatus && (
+              <p className="text-[0.68rem] font-semibold text-emerald-300">{importStatus}</p>
+            )}
           </div>
         </motion.div>
       </div>

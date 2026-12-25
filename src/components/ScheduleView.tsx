@@ -7,6 +7,15 @@ import { AddTaskModal } from './AddTaskModal';
 import { ScheduleTemplatesModal } from './ScheduleTemplatesModal';
 import { incrementTieredBadge } from '../data/tieredAchievements';
 import { recordSocialActivity } from '../utils/socialEngine';
+import {
+  connectGoogleCalendarOAuth,
+  downloadTasksAsIcs,
+  fetchGoogleCalendarEvents,
+  getGoogleCalendarAccessToken,
+  getLastGoogleSyncTime,
+  parseIcsEvents,
+  type CalendarSyncTask
+} from '../utils/googleCalendarSync';
 
 export interface ScheduleTask {
   id: string;
@@ -58,6 +67,17 @@ export function ScheduleView({
   const [topSection, setTopSection] = useState<'schedule' | 'lifeCalendar'>('schedule');
   const [weekOffset, setWeekOffset] = useState<number>(0);
   const [selectedDay, setSelectedDay] = useState<number>(todayMonIndex);
+  const [isGcalOpen, setIsGcalOpen] = useState(false);
+  const [hasGcalToken, setHasGcalToken] = useState(false);
+  const [isGcalSyncing, setIsGcalSyncing] = useState(false);
+  const [gcalStatus, setGcalStatus] = useState<string | null>(null);
+  const [gcalLastSync, setGcalLastSync] = useState<string | null>(() => getLastGoogleSyncTime());
+
+  useEffect(() => {
+    if (!isGcalOpen) return;
+    getGoogleCalendarAccessToken().then((t) => setHasGcalToken(Boolean(t)));
+    setGcalLastSync(getLastGoogleSyncTime());
+  }, [isGcalOpen]);
   const [customDateKey, setCustomDateKey] = useState<string | null>(null);
   const [viewMonthDate, setViewMonthDate] = useState<Date>(() => {
     const d = new Date();
@@ -193,6 +213,76 @@ export function ScheduleView({
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const mergeImportedTasks = (incoming: CalendarSyncTask[]): number => {
+    let addedCount = 0;
+    setTasks((prev) => {
+      const existingKeys = new Set(
+        prev.map((t) => `${t.dateKey}|${t.startTime}|${t.title.trim().toLowerCase()}`)
+      );
+      const fresh: ScheduleTask[] = [];
+      for (const item of incoming) {
+        const sig = `${item.dateKey}|${item.startTime}|${item.title.trim().toLowerCase()}`;
+        if (!existingKeys.has(sig)) {
+          existingKeys.add(sig);
+          fresh.push(item);
+        }
+      }
+      addedCount = fresh.length;
+      return fresh.length > 0 ? [...prev, ...fresh] : prev;
+    });
+    return addedCount;
+  };
+
+  const handleConnectGoogleCalendar = async () => {
+    setIsGcalSyncing(true);
+    setGcalStatus(null);
+    const { error } = await connectGoogleCalendarOAuth();
+    setIsGcalSyncing(false);
+    if (error) {
+      setGcalStatus(error);
+    } else {
+      setGcalStatus('Перенаправлення на Google...');
+    }
+  };
+
+  const handleLiveGoogleSync = async () => {
+    setIsGcalSyncing(true);
+    setGcalStatus(null);
+    const { tasks: imported, error } = await fetchGoogleCalendarEvents(7, 30);
+    setIsGcalSyncing(false);
+    if (error) {
+      setGcalStatus(error);
+      return;
+    }
+    const added = mergeImportedTasks(imported);
+    setGcalLastSync(getLastGoogleSyncTime());
+    setGcalStatus(
+      added > 0
+        ? `Імпортовано нових подій: ${added} (всього знайдено ${imported.length})`
+        : `Усі події (${imported.length}) вже є у твоєму розкладі`
+    );
+  };
+
+  const handleIcsFileUpload = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseIcsEvents(text);
+      if (parsed.length === 0) {
+        setGcalStatus('У файлі .ics не знайдено подій (VEVENT).');
+        return;
+      }
+      const added = mergeImportedTasks(parsed);
+      setGcalStatus(
+        added > 0
+          ? `Імпортовано з .ics: ${added} нових подій (знайдено ${parsed.length})`
+          : `Усі події з файлу (${parsed.length}) вже є у розкладі`
+      );
+    } catch {
+      setGcalStatus('Не вдалося прочитати файл .ics.');
+    }
+  };
+
   return (
     <div className="flex flex-col gap-3">
       {/* Unified Mode Switcher: Weekly Schedule | Life Calendar */}
@@ -247,8 +337,25 @@ export function ScheduleView({
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => {
+              setGcalStatus(null);
+              setIsGcalOpen(true);
+            }}
+            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 text-[0.74rem] font-bold text-white/90 transition-colors hover:bg-white/[0.12] active:scale-95"
+            title="Синхронізація з Google Календарем"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+            <span>Google</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setIsTemplatesOpen(true)}
-            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-3.5 text-[0.76rem] font-bold text-white/90 transition-colors hover:border-purple-400/50 hover:text-white active:scale-95"
+            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 text-[0.76rem] font-bold text-white/90 transition-colors hover:bg-white/[0.12] active:scale-95"
           >
             <span>Шаблони</span>
           </button>
@@ -717,6 +824,115 @@ export function ScheduleView({
           />
         )}
       </AnimatePresence>
+
+      {/* Google Calendar Sync & .ics Modal */}
+      {isGcalOpen && (
+        <div
+          onClick={() => setIsGcalOpen(false)}
+          className="fixed inset-0 z-[140] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[390px] space-y-4 rounded-3xl border border-purple-400/25 bg-[#120922]/95 p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-[1.02rem] font-black text-white">Google Календар</h3>
+                <p className="text-[0.7rem] text-white/55">
+                  Жива синхронізація та імпорт / експорт .ics
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsGcalOpen(false)}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-xs text-white/75 hover:bg-white/10"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Option 1: Live Google Calendar API */}
+            <div className="space-y-2.5 rounded-2xl border border-white/12 bg-white/[0.04] p-3.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[0.78rem] font-extrabold text-white">1. Жива синхронізація (API)</p>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[0.62rem] font-bold ${
+                    hasGcalToken
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-white/10 text-white/60'
+                  }`}
+                >
+                  {hasGcalToken ? 'Підключено' : 'Не підключено'}
+                </span>
+              </div>
+              <p className="text-[0.7rem] leading-relaxed text-white/60">
+                Автоматично підтягує події з твого основного Google Календаря на 30 днів уперед.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={isGcalSyncing}
+                  onClick={handleConnectGoogleCalendar}
+                  className="cursor-pointer rounded-xl border border-white/15 bg-white/[0.06] py-2 text-[0.74rem] font-bold text-white hover:bg-white/12 disabled:opacity-50"
+                >
+                  {hasGcalToken ? 'Перепідключити' : 'Підключити Google'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isGcalSyncing || !hasGcalToken}
+                  onClick={handleLiveGoogleSync}
+                  className="cursor-pointer rounded-xl border border-purple-400/45 bg-purple-600/35 py-2 text-[0.74rem] font-extrabold text-white hover:bg-purple-600/50 disabled:opacity-40"
+                >
+                  {isGcalSyncing ? 'Синхронізація...' : 'Синхронізувати'}
+                </button>
+              </div>
+              {gcalLastSync && (
+                <p className="text-[0.64rem] text-white/45">
+                  Остання синхронізація: {new Date(gcalLastSync).toLocaleString('uk-UA')}
+                </p>
+              )}
+            </div>
+
+            {/* Option 2: .ics File Import / Export */}
+            <div className="space-y-2.5 rounded-2xl border border-white/12 bg-white/[0.04] p-3.5">
+              <p className="text-[0.78rem] font-extrabold text-white">2. Файл .ics (iCal)</p>
+              <p className="text-[0.7rem] leading-relaxed text-white/60">
+                Працює миттєво без додаткових налаштувань: імпортуй експорт із Google / Apple Календаря або збережи свій розклад у .ics.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex cursor-pointer items-center justify-center rounded-xl border border-purple-400/35 bg-purple-500/20 py-2 text-[0.74rem] font-extrabold text-purple-100 hover:bg-purple-500/30">
+                  <span>Імпорт .ics</span>
+                  <input
+                    type="file"
+                    accept=".ics,text/calendar"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleIcsFileUpload(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadTasksAsIcs(tasks);
+                    setGcalStatus(`Експортовано ${tasks.length} подій у файл .ics`);
+                  }}
+                  className="cursor-pointer rounded-xl border border-white/15 bg-white/[0.06] py-2 text-[0.74rem] font-bold text-white/90 hover:bg-white/12"
+                >
+                  Експорт .ics ({tasks.length})
+                </button>
+              </div>
+            </div>
+
+            {gcalStatus && (
+              <div className="rounded-xl border border-purple-400/30 bg-purple-500/15 px-3 py-2 text-[0.74rem] font-semibold text-purple-100">
+                {gcalStatus}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Add Task Modal */}
       <AnimatePresence>
