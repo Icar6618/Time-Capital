@@ -101,7 +101,6 @@ body {
 /* iOS 26 Liquid / Frosted Glass card */
 /* Apple Liquid Glass — Марк 1 (Deep Bevel Prism Warp) */
 .tc-card {
-  position: relative;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 1.75rem;
   background: rgba(255, 255, 255, 0.02);

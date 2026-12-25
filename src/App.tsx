@@ -1258,7 +1258,7 @@ export default function App() {
           hasAnyModalOpen ? 'pointer-events-none opacity-0' : 'opacity-100'
         } ${
           activeTab === 'home'
-            ? 'pt-[116px]'
+            ? 'pt-[110px]'
             : 'pt-[max(env(safe-area-inset-top,0px),42px)]'
         }`}
       >
